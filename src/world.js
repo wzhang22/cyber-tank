@@ -1,0 +1,132 @@
+// Tank dimensions, swim bounds, themes and tuning constants. Units are arbitrary
+// "tank metres": the glass box is 10 wide, 6 tall and 6 deep.
+export const T = { W: 10, H: 6, D: 6, WATER: 5.5, HX: 5, HZ: 3 };
+
+// Where fish may swim (kept clear of the glass and the floor).
+export const IN = { X: 4.5, Z: 2.5, Y0: 0.42, Y1: 5.0 };
+
+export const LIMITS = { FISH: 40, DECOR: 24, FOOD: 80 };
+
+// Satiety points lost per second for a fish with decay 1.0 (100 → 0 in six hours).
+export const HUNGER_PER_SEC = 100 / (6 * 3600);
+
+// Care tuning. Growth is a fraction of the species' growMax, so every species takes the same
+// real time. It used to be "+1 point per bite", and because a fish only chases food below 92%
+// satiety that worked out to roughly one point every 25 minutes: a ten-minute feeding session
+// produced no visible growth at all. The first retune went the other way (5%/h), which made a
+// well-kept fish an adult in under five hours and credited three days of absence at once.
+export const CARE = {
+  GROW_PER_HOUR: 0.004,     // natural growth: ~20 days left alone, ~2 days when well kept
+  GROW_HUNGRY: 0.4,         // growth multiplier while the fish is hungry (satiety < 25)
+  GROW_PER_BITE: 0.01,      // one pellet
+  GROW_AFFECTION: 1,        // extra natural growth at 100 affection (so ×2)
+  AFFECTION_PER_BITE: 2,
+  AFFECTION_PER_PET: 3,     // was 2: twenty points to 熟悉 took ten pets, which felt like nothing
+  PET_COOLDOWN: 2.5,
+  FULL_SATIETY: 96,         // above this a fish ignores food
+  BUFF_CAP: 0.6,            // decoration bonuses stack up to +60%
+  AFF_CAP: 1.0,             // everything that speeds up affection together caps at +100%
+  OFFLINE_CAP: 86400,       // seconds of absence credited when the tank is reopened (one day)
+  LEADER_BONUS: 0.25,       // extra growth for a young fish following a 领航鱼
+  LEADER_AFF_PER_FRY: 0.05, // the 领航鱼 itself gets attached faster for every fry it leads
+  LEADER_AFF_CAP: 0.25,
+  LEADER_WAIT_DIST: 3,      // a 领航鱼 slows down when its fry fall this far behind
+  LEADER_WAIT_SPEED: 0.6,
+  BOND_AFFECTION: 1,        // petting a fish also cheers its partner up
+  BOND_LEVEL_SECS: 600,     // time together per level of 默契
+  BOND_LEVEL_MAX: 3,
+  BOND_PET_SECS: 30,        // petting either partner counts as time together
+  BOND_PET_AFF: 1,          // extra affection per pet per level of 默契
+  BOND_REJOIN: 1.6,         // partners drift back together once they are this far apart
+  PLAY_AFF_SECS: 5,         // a lively fish being played with gains affection this often
+  PLAY_AFF_DIST: 1.2,
+  PLAY_AFF: 1,
+  INHERIT_TRAIT: 0.5,       // chance that a hatchling takes one parent's personality
+};
+
+// Personalities. speed scales cruising speed, beg is how often a hungry fish comes to the front
+// glass, follow scales how tightly it trails the cursor in 逗鱼, full is the satiety above which
+// it ignores food. The rest are the small bonuses that make each personality worth having;
+// every one of them only ever helps.
+export const TRAITS = [
+  { id: 'glutton', name: '贪吃', tip: '看到食物就冲，吃到 100% 才停，每口多长 20%', speed: 1.05, beg: 0.9, follow: 1, full: 100, biteGrow: 1.2 },
+  { id: 'shy', name: '害羞', tip: '怕生，逗鱼时离得远一些，混熟了才肯靠近；抚摸多给 50% 亲密', speed: 0.95, beg: 0.25, follow: 0.45, full: 96, shy: true, petAff: 1.5 },
+  { id: 'lively', name: '活泼', tip: '游得快、到处串，最爱跟着光标跑；逗它玩会慢慢变亲近', speed: 1.3, beg: 0.6, follow: 1.3, full: 96, playAff: true },
+  { id: 'clingy', name: '粘人', tip: '总想待在你身边，讨食也最勤；抚摸多给 25% 亲密', speed: 1, beg: 0.85, follow: 1.5, full: 96, petAff: 1.25 },
+  { id: 'lazy', name: '慵懒', tip: '慢吞吞，喜欢贴着缸底歇着，饿得也比别人慢', speed: 0.7, beg: 0.4, follow: 0.6, full: 96, bottom: true, hunger: 0.85 },
+];
+
+// Two fish that stay close for a while become 伙伴; a pair of adult fish that like each other
+// and are close together lay an egg.
+export const BOND = { RANGE: 1.6, SECS: 45 };
+export const BREED = {
+  NEED_AFFECTION: 50,       // both parents must be at least 亲近
+  RANGE: 3.2,               // and close to each other
+  COOLDOWN: 1800,           // seconds before the same fish can breed again
+  HATCH: 180,               // seconds an egg takes to hatch
+  MAX_EGGS: 2,
+};
+
+// Economy. Coins buy fish and decorations; a fish that has grown up and got to know you sells
+// for more than it cost, so the loop is: buy a fry, raise it, sell it, buy something better.
+export const ECON = {
+  START_COINS: 60,
+  STAGE_VALUE: { '幼鱼': 0.25, '亚成体': 0.55, '成鱼': 1 },
+  LEVEL_BONUS: { '陌生': 0, '熟悉': 0.1, '亲近': 0.2, '挚友': 0.35 },
+  GEN_BONUS: 0.1,           // per generation above the first
+  MUT_BONUS: 2,             // a mutated individual sells for twice as much
+  DECOR_REFUND: 0.5,        // selling a decoration returns half its price
+  OFFER_MARKUP: [1, 1.5, 2],   // daily special offers by rarity
+  HATCH_MUTATION: 0.12,     // chance that a hatched baby is a mutant
+  OFFER_MUTATION: 0.25,     // chance that a daily offer is a mutant
+  GOAL_REWARD: 15, ALL_GOALS_REWARD: 30, ACH_REWARD: 40,
+  CODEX_REWARD: { sp: [10, 40, 150], decor: [5, 20, 60], mut: [30] },
+  RARITY_NAME: ['普通', '稀有', '史诗'],
+};
+
+// Rare individuals. A mutation changes the look (and the price), never the behaviour.
+export const MUTATIONS = [
+  { id: 'hue', name: '异色', tip: '颜色发生了偏移，和同类不一样' },
+  { id: 'albino', name: '白化', tip: '通体发白，鳞片近乎透明' },
+  { id: 'giant', name: '巨型', tip: '体型比同类大一圈' },
+];
+
+// soft: 0 keeps the full lens treatment, 1 turns it down (less fringe and vignette, a wider
+// glow) so a warm palette reads as candlelight rather than as neon. panel / txt / dim tint the
+// HUD so the interface belongs to the theme instead of staying cold blue under an orange tank.
+export const THEMES = {
+  neon: { name: '霓虹青', a: '#19e6ff', b: '#ff2fd0', c: '#7bffb2', bg0: '#0b1436', bg1: '#03050c', soft: 0 },
+  matrix: { name: '矩阵绿', a: '#3dff7a', b: '#ffb020', c: '#9dffea', bg0: '#07200f', bg1: '#020604', soft: 0 },
+  violet: { name: '紫金', a: '#a56bff', b: '#ffc24a', c: '#ff7ad9', bg0: '#170c30', bg1: '#05030b', soft: 0 },
+  warm: { name: '落日橙', a: '#ffb163', b: '#ff6f8e', c: '#ffe7a3', bg0: '#2e1820', bg1: '#0e070a', soft: 1, panel: 'rgba(30,16,18,.78)', txt: '#fff0df', dim: '#c9a79c' },
+};
+
+// The small behaviours that make the fish feel like they live in the tank: rubbing the front
+// glass, dozing off, playing with each other and using the decorations. None of them can hurt a
+// fish or cost anything; at most they keep it busy for a few seconds.
+export const LIFE = {
+  CUDDLE_MIN_AFF: 20,          // from 熟悉 on, a fish may come to the front glass for a cuddle
+  CUDDLE_CHANCE: 0.1,          // chance per new wander goal
+  CUDDLE_SECS: [4, 7],
+  IDLE_STILL: 1.2,             // seconds the pointer has to rest over the tank …
+  IDLE_MIN_AFF: 50,            // … before fish at 亲近 or above drift over to it
+  IDLE_RANGE: 5,
+  NAP_CHANCE: 0.05,
+  NAP_LAZY_CHANCE: 0.16,       // a 慵懒 fish dozes off more often
+  NAP_SECS: [12, 22],
+  NAP_MIN_SATIETY: 45,
+  NAP_COOLDOWN: [45, 90],
+  SOCIAL_EVERY: [4, 9],        // seconds between attempts to get two fish playing together
+  SOCIAL_MAX: 2,               // pairs playing at once
+  SOCIAL_RANGE: 3.2,
+  DECOR_CHANCE: 0.22,          // chance that a new wander goal is "go and use that decoration"
+  BACK_MIN: 300,               // seconds away before the tank says 回来啦
+};
+
+export const MODES = [
+  { id: 'view', name: '观赏', hint: '拖动旋转视角 · 滚轮缩放 · 点击鱼或装饰查看', hintTouch: '单指拖动旋转视角 · 双指捏合缩放 · 点按鱼或装饰查看' },
+  { id: 'feed', name: '喂食', hint: '点击或按住拖动投下能量块 · 鱼会来抢食', hintTouch: '点按或按住拖动投下能量块 · 鱼会来抢食' },
+  { id: 'fish', name: '放鱼', hint: '先选一种鱼，再点击鱼缸把它放进去（要花金币）', hintTouch: '先选一种鱼，再点按鱼缸把它放进去（要花金币）' },
+  { id: 'decor', name: '装饰', hint: '选一件装饰，点击缸底放置（要花金币）· 拖动移动 · 滚轮旋转', hintTouch: '选一件装饰，点按缸底放置（要花金币）· 拖动移动 · 用 ⟲ ⟳ 旋转' },
+  { id: 'play', name: '逗鱼', hint: '移动鼠标吸引鱼群 · 点击鱼可以抚摸它', hintTouch: '手指在缸里滑动吸引鱼群 · 点按鱼可以抚摸它' },
+];

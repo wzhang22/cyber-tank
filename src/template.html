@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>赛博鱼缸 CYBER TANK</title>
+<style>
+:root{--a:#19e6ff;--b:#ff2fd0;--panel:rgba(6,10,24,.78);--line:color-mix(in srgb,var(--a) 30%,transparent);--txt:#d9f4ff;--dim:#7f9bb5;--r:16px;--r2:11px;--font:"Segoe UI Variable Text","Segoe UI","Yuanti SC","YouYuan","Microsoft YaHei UI",system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#03050c;color:var(--txt);font:13px/1.45 var(--font);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+#stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+button{font:inherit;color:inherit;cursor:pointer}
+/* soft panels: rounded, blurred, no corner brackets */
+.panel{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 10px 30px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.05)}
+
+#bar{position:fixed;left:0;right:0;top:0;height:40px;display:flex;align-items:center;gap:14px;padding:0 6px 0 14px;background:linear-gradient(180deg,rgba(5,8,20,.92),rgba(5,8,20,.55));z-index:20}
+#bar::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,var(--line) 20%,var(--line) 80%,transparent);pointer-events:none}
+#bar .brand{display:flex;align-items:center;gap:8px;white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden}
+#bar .brand i{width:11px;height:11px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,var(--a) 62%);box-shadow:0 0 12px var(--a)}
+#bar .brand b{font-size:14px;letter-spacing:2px}
+#bar .brand span{font-size:10px;letter-spacing:3px;color:var(--dim)}
+#stat{flex:1;display:flex;align-items:center;gap:14px;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden}
+#stat b{color:var(--txt);font-weight:600}
+#stat button{font-size:12px;color:#ffb020;border:1px solid rgba(255,176,32,.5);background:rgba(255,176,32,.1);padding:2px 11px;border-radius:999px;animation:blink 1.2s infinite}
+#stat button[hidden]{display:none}
+@keyframes blink{50%{opacity:.55}}
+.win{display:flex;flex:none}
+.win button{width:34px;height:28px;border:0;background:transparent;color:var(--dim);font-size:14px;border-radius:9px;display:grid;place-items:center}
+.win button svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.win button:hover{background:rgba(255,255,255,.08);color:var(--txt)}
+.win button.on{color:var(--a)}
+.win #btnShop{width:auto;padding:0 8px;display:flex;align-items:center;gap:5px}
+.win #btnShop b{font:11px Consolas,monospace;color:var(--a);font-weight:600}
+.win #btnShop .coin{font-style:normal;font-size:10px;color:var(--a);opacity:.75}
+body.touch .win #btnShop{width:auto;height:32px}
+.win #btnClose:hover{background:#e81123;color:#fff}
+body:not(.host) .host-only{display:none}
+body.host .web-only{display:none}
+body:not(.touch) .touch-only{display:none}
+body.app .web-only{display:none}
+body.touch #modes button kbd{display:none}
+
+#grips i{position:fixed;z-index:5;display:none}
+body.host #grips i{display:block}
+#grips .l{left:0;top:40px;bottom:0;width:5px;cursor:ew-resize}
+#grips .r{right:0;top:40px;bottom:0;width:5px;cursor:ew-resize}
+#grips .b{left:0;right:0;bottom:0;height:5px;cursor:ns-resize}
+#grips .bl{left:0;bottom:0;width:14px;height:14px;cursor:nesw-resize}
+#grips .br{right:0;bottom:0;width:14px;height:14px;cursor:nwse-resize}
+
+#modes{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:3px;padding:5px;z-index:15;border-radius:22px}
+#modes button{width:70px;height:52px;border:0;background:transparent;color:var(--dim);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;letter-spacing:1px;position:relative;border-radius:16px}
+#modes button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#modes button kbd{position:absolute;right:7px;top:4px;font:10px Consolas,monospace;color:var(--dim);opacity:.7}
+#modes button:hover{color:var(--txt);background:rgba(255,255,255,.05)}
+#modes button.on{color:var(--a);background:color-mix(in srgb,var(--a) 14%,transparent);text-shadow:0 0 8px var(--a)}
+#modes button.on::after{content:"";position:absolute;left:20px;right:20px;bottom:5px;height:3px;border-radius:3px;background:var(--a);box-shadow:0 0 8px var(--a)}
+#hint{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);padding:4px 16px;font-size:12px;color:var(--dim);white-space:nowrap;z-index:14;pointer-events:none;border-radius:999px}
+
+#palette{position:fixed;left:12px;top:54px;width:216px;max-height:calc(100% - 150px);overflow:auto;padding:8px;z-index:14;display:none;scrollbar-width:thin}
+#palette.show{display:block}
+#palette h4,#settings h4{margin:2px 4px 8px;font-size:11px;letter-spacing:3px;color:var(--dim);font-weight:400}
+.pick{display:flex;align-items:center;gap:9px;width:100%;padding:6px 8px;margin-bottom:4px;border:1px solid transparent;background:rgba(255,255,255,.03);text-align:left;border-radius:var(--r2)}
+.pick:hover{background:rgba(255,255,255,.07)}
+.pick.on{border-color:var(--a);background:color-mix(in srgb,var(--a) 12%,transparent)}
+.pick .sw{width:26px;height:26px;flex:none;display:grid;place-items:center;font-size:14px;font-style:normal;color:#04121c;border:1px solid rgba(255,255,255,.25);border-radius:9px}
+.pick .tx{flex:1;min-width:0}
+.pick .tx b{display:block;font-weight:600;font-size:13px}
+.pick .tx small{display:block;color:var(--dim);font-size:11px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pick .ct{font:11px Consolas,monospace;color:var(--dim)}
+.pick .coin,.offer .coin{font:11px Consolas,monospace;color:var(--a);flex:none}
+.pick.poor .coin,.offer.poor .coin{color:#ff8080}
+.pick.poor{opacity:.62}
+.offer{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;margin-bottom:4px;border:1px solid var(--line);background:rgba(255,255,255,.03);text-align:left;border-radius:var(--r2)}
+.offer:hover{background:rgba(255,255,255,.08)}
+.offer.poor{opacity:.6}
+.offer .dot{width:9px;height:9px;flex:none;border-radius:50%;background:currentColor;box-shadow:0 0 6px currentColor}
+.offer .tx{flex:1;min-width:0}
+.offer .tx b{display:block;font-weight:600;font-size:13px}
+.offer .tx small{display:block;color:var(--dim);font-size:11px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#iTrait{margin:-2px 0 8px}
+.tl{display:flex;gap:8px;margin:3px 0;font-size:11px;line-height:1.45}
+.tl i{flex:none;width:24px;color:var(--a);font-style:normal;opacity:.85}
+.tl span{flex:1;min-width:0;color:var(--txt)}
+.tl em{display:block;color:var(--dim);font-style:normal}
+#iTrait:empty{display:none}
+.btns button .coin{color:var(--a);font-weight:600}
+
+#info{position:fixed;right:12px;top:54px;width:248px;padding:10px 12px;z-index:14;display:none}
+#info.show{display:block}
+.hd{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+.hd .dot{width:10px;height:10px;flex:none;border-radius:50%;box-shadow:0 0 8px currentColor;background:currentColor}
+.hd b,.hd input{flex:1;min-width:0;font-size:14px;font-weight:600;letter-spacing:1px}
+.hd input{background:transparent;border:0;border-bottom:1px dashed var(--line);color:var(--txt);outline:none;padding:1px 2px;-webkit-user-select:text;user-select:text}
+.hd input:focus{border-color:var(--a)}
+.hd .x{border:0;background:transparent;color:var(--dim);font-size:13px;padding:2px 4px}
+.hd .x:hover{color:var(--txt)}
+.sub{color:var(--dim);font-size:11px;margin-bottom:8px}
+.row{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:11px}
+.row label{width:28px;color:var(--dim)}
+.row .bar{flex:1;height:7px;background:rgba(255,255,255,.08);overflow:hidden;border-radius:999px}
+.row .bar i{display:block;height:100%;width:0;background:var(--a);box-shadow:0 0 8px var(--a);transition:width .3s;border-radius:999px}
+.row .bar.aff i{background:var(--b);box-shadow:0 0 8px var(--b)}
+.row .bar.gr i{background:#7bffb2;box-shadow:0 0 8px #7bffb2}
+.row span{width:40px;text-align:right;font:11px Consolas,monospace}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.btns button{flex:1;min-width:52px;padding:5px 4px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-size:12px;border-radius:var(--r2)}
+.btns button:hover{border-color:var(--a);color:var(--a)}
+.btns button.warn:hover,.btns button.armed{border-color:#ff5a5a;color:#ff8080}
+.btns button.armed{background:rgba(255,90,90,.12)}
+.btns button:disabled{opacity:.6;cursor:default}
+.btns button:disabled:hover{border-color:var(--line);color:inherit}
+/* the pet button shows its cooldown as a bar, so a refused pet never looks like a bug */
+#iPet{position:relative;overflow:hidden}
+#iPet::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:var(--cd,100%);background:var(--a);opacity:.85;border-radius:2px}
+.sellinfo{margin:7px 0 0;font-size:11px;color:var(--dim);line-height:1.4}
+.sellinfo:empty{display:none}
+.hintline{display:flex;gap:8px;margin:0 0 8px;padding:6px 10px;border-radius:var(--r2);background:color-mix(in srgb,var(--a) 9%,transparent);font-size:12px}
+.hintline i{flex:none;color:var(--a);font-style:normal}
+.hintline span{flex:1;min-width:0}
+
+#settings{position:fixed;right:12px;top:50px;width:300px;max-height:calc(100% - 62px);overflow:auto;scrollbar-width:thin;padding:10px 12px;z-index:30;display:none}
+#settings.show{display:block}
+#goals,#roster,#shop,#codex{position:fixed;left:12px;top:54px;width:292px;max-height:calc(100% - 150px);overflow:auto;padding:10px 12px;z-index:30;display:none;scrollbar-width:thin}
+#goals.show,#roster.show,#shop.show,#codex.show{display:block}
+/* panels ease in rather than popping; the offset is tiny so nothing leaves the screen */
+@keyframes panelIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+#goals.show,#roster.show,#shop.show,#codex.show,#settings.show,#info.show,#palette.show{animation:panelIn .18s ease-out}
+body.has-panel #palette{display:none}
+.sec{margin:10px 0 4px;font-size:11px;letter-spacing:3px;color:var(--dim)}
+.sec:first-child{margin-top:2px}
+.gitem{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:12px}
+.gitem .bar{flex:1;height:7px;background:rgba(255,255,255,.08);overflow:hidden;border-radius:999px}
+.gitem .bar i{display:block;height:100%;width:0;background:var(--a);box-shadow:0 0 8px var(--a);transition:width .3s;border-radius:999px}
+.gitem span{font:11px Consolas,monospace;color:var(--dim);min-width:36px;text-align:right}
+.gitem.done{color:var(--dim)}
+.gitem.done .bar i{background:#7bffb2;box-shadow:0 0 8px #7bffb2}
+.ach{display:flex;gap:8px;margin:4px 0;font-size:12px;color:var(--dim)}
+.ach i{flex:none;width:14px;text-align:center;font-style:normal}
+.ach b{color:var(--txt);font-weight:600}
+.ach.got b{color:#7bffb2}
+.rrow{display:flex;align-items:center;gap:8px;width:100%;padding:5px 6px;margin-bottom:3px;border:1px solid transparent;background:rgba(255,255,255,.03);text-align:left;border-radius:var(--r2)}
+.rrow:hover{background:rgba(255,255,255,.07)}
+.rrow.on{border-color:var(--a);background:color-mix(in srgb,var(--a) 12%,transparent)}
+.rrow .dot{width:9px;height:9px;flex:none;border-radius:50%;background:currentColor;box-shadow:0 0 6px currentColor}
+.rrow b{flex:1;min-width:0;font-weight:600;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rrow small{color:var(--dim);font-size:11px;white-space:nowrap}
+.rrow .mini{width:34px;height:5px;flex:none;background:rgba(255,255,255,.1);overflow:hidden;border-radius:999px}
+.rrow .mini i{display:block;height:100%;background:var(--a);border-radius:999px}
+.rrow .mini.aff i{background:var(--b)}
+.rrow .mini.gr i{background:#7bffb2}
+#dlg{position:fixed;left:0;right:0;top:40px;bottom:0;z-index:70;display:none;place-items:center;background:rgba(2,4,10,.6)}
+#dlg.show{display:grid}
+#dlg .box{width:min(520px,92%);padding:14px 16px}
+/* the overlays sit in a centred grid: without a cap a long box grows past the bottom edge and
+   its buttons leave the screen (a landscape phone is only 350px tall below the title bar) */
+#dlg .box,#help .box{max-height:calc(100% - 16px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#dlg textarea{width:100%;height:150px;margin-top:6px;padding:8px;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:var(--r2);color:var(--txt);font:12px/1.4 Consolas,monospace;resize:vertical;-webkit-user-select:text;user-select:text}
+.pick .tx small.fx{color:var(--a);opacity:.85}
+#iBuff{color:var(--a);font-size:11px;margin:-4px 0 6px}
+#iBuff:empty{display:none}
+.btns button.on{border-color:var(--a);color:var(--a);background:color-mix(in srgb,var(--a) 12%,transparent)}
+.grp{display:flex;align-items:center;gap:8px;margin:7px 0}
+.grp>label{width:58px;color:var(--dim);font-size:12px}
+.seg{flex:1;display:flex;gap:2px;padding:2px;border-radius:999px;background:rgba(255,255,255,.04)}
+.seg button{flex:1;padding:4px 2px;border:1px solid transparent;background:transparent;font-size:12px;color:var(--dim);border-radius:999px}
+.seg button.on{border-color:var(--a);color:var(--a);background:color-mix(in srgb,var(--a) 14%,transparent)}
+#settings .btns{margin-top:12px}
+#settings .btns button{min-width:74px;white-space:nowrap}
+
+#toast{position:fixed;left:50%;top:52px;transform:translateX(-50%);padding:6px 18px;font-size:12px;z-index:40;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;border-radius:999px}
+#toast.show{opacity:1}
+
+/* 回来啦: what happened while the tank was closed; it never blocks the tank */
+#back{position:fixed;left:0;right:0;margin:0 auto;top:90px;width:min(340px,92%);padding:10px 14px 12px;z-index:35;display:none;animation:panelIn .22s ease-out}
+#back.show{display:block}
+#back ul{margin:4px 0 0;padding-left:18px}
+#back li{margin:3px 0;font-size:12px;color:var(--txt)}
+#back li b{color:var(--a);font-weight:600}
+
+#help{position:fixed;left:0;right:0;top:40px;bottom:0;z-index:60;display:none;place-items:center;background:rgba(2,4,10,.6)}
+#help.show{display:grid}
+#help .box{width:min(540px,90%);padding:18px 22px;display:flex;flex-direction:column;overflow:hidden}
+#help h3{margin:0 0 10px;font-size:16px;letter-spacing:3px;color:var(--a);flex:none}
+#help ul{margin:0;padding-left:18px;flex:1 1 auto;min-height:0;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+#help li{margin:5px 0;color:var(--txt)}
+#help li b{color:var(--a);font-weight:600}
+#help .go{margin-top:14px;text-align:right;flex:none}
+#help .go button{padding:6px 22px;border:1px solid var(--a);background:color-mix(in srgb,var(--a) 14%,transparent);color:var(--a);border-radius:999px}
+
+#veil{position:fixed;inset:0;z-index:100;background:#03050c;display:grid;place-items:center;transition:opacity .6s}
+#veil.gone{opacity:0;pointer-events:none}
+#veil .boot{text-align:center;color:var(--dim);letter-spacing:4px;font-size:12px}
+#veil .boot i{display:block;width:26px;height:26px;margin:0 auto 14px;border:2px solid var(--a);border-radius:50%;box-shadow:0 0 16px var(--a);animation:pulse 1.4s infinite}
+@keyframes pulse{50%{transform:scale(.7);opacity:.5}}
+
+#peek{position:fixed;right:8px;top:8px;z-index:45;border:0;background:transparent;color:var(--a);opacity:.35;font-size:18px;display:none}
+body.clean #peek{display:block}
+body.clean #bar,body.clean #modes,body.clean #hint,body.clean #palette,body.clean #info,body.clean #settings,body.clean #goals,body.clean #roster,body.clean #shop,body.clean #codex,body.clean #toast,body.clean #back{display:none!important}
+
+@media (max-width:760px){#bar .brand span{display:none}#stat{gap:8px}#palette{width:178px}#info{width:198px}#modes button{width:58px}}
+@media (max-height:520px){#hint{display:none}#modes button{height:44px}#modes button svg{width:18px;height:18px}#palette{max-height:calc(100% - 110px)}#help .box{width:min(760px,94%);padding:10px 14px}#help h3{font-size:14px;margin-bottom:4px}#help li{margin:2px 0;font-size:12px;line-height:1.35}#help .go{margin-top:8px}#dlg .box{padding:10px 14px}#dlg textarea{height:92px}}
+@media (max-width:520px){#stat{display:none}#bar{gap:8px;padding:0 4px 0 10px}body.touch .win button{width:34px}.win #btnShop{padding:0 6px;gap:4px}.win #btnShop .coin{display:none}#info{left:10px;right:10px;width:auto;top:auto;bottom:82px}#palette{max-height:calc(100% - 340px)}#hint{bottom:82px}#info.show ~ #hint{display:none}#help .box{padding:14px 16px}body.has-panel #info{display:none}}
+/* touch devices: the shortcut stand-ins live in the title bar and need a comfortable hit area */
+body.touch .win button{width:40px;height:32px}
+body.touch .win button svg{width:17px;height:17px}
+body.touch #peek{font-size:24px;padding:8px 12px;opacity:.6}
+</style>
+</head>
+<body>
+<canvas id="stage" tabindex="-1"></canvas>
+<div id="grips"><i class="l" data-dir="l"></i><i class="r" data-dir="r"></i><i class="b" data-dir="b"></i><i class="bl" data-dir="bl"></i><i class="br" data-dir="br"></i></div>
+
+<header id="bar">
+  <div class="brand"><i></i><b>赛博鱼缸</b><span>CYBER TANK</span></div>
+  <div id="stat"><span>鱼 <b id="stFish">0</b></span><span>装饰 <b id="stDecor">0</b></span><span>饱食 <b id="stAvg">–</b></span><button id="stHungry" hidden></button></div>
+  <div class="win">
+    <button id="btnReset" class="touch-only" title="复位视角"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/></svg></button>
+    <button id="btnFeed" class="touch-only" title="随机投喂"><svg viewBox="0 0 24 24"><circle cx="12" cy="6" r="2"/><circle cx="6.5" cy="14" r="2"/><circle cx="17" cy="13" r="2"/><circle cx="11" cy="19.5" r="1.6"/></svg></button>
+    <button id="btnHide" class="touch-only" title="隐藏界面"><svg viewBox="0 0 24 24"><path d="M3 12s3.6-6 9-6 9 6 9 6-3.6 6-9 6-9-6-9-6z"/><path d="M4 4l16 16"/></svg></button>
+    <button id="btnGoals" title="今日目标"><svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.3 6-5.4-3-5.4 3 1.3-6L3.4 9.3l6-.7z"/></svg></button>
+    <button id="btnRoster" title="鱼的名册"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+    <button id="btnShop" title="鱼店"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1.6-5H5.6z"/><path d="M5 9v10h14V9"/><path d="M9 19v-5h6v5"/></svg><i class="coin">◈</i><b id="stCoins">0</b></button>
+    <button id="btnCodex" title="图鉴"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M8 4v16"/></svg></button>
+    <button id="btnFull" class="web-only" title="全屏"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button id="btnPin" class="host-only" title="窗口置顶"><svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3zM12 14v7"/></svg></button>
+    <button id="btnMin" class="host-only" title="最小化"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button id="btnSet" title="设置"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button>
+    <button id="btnClose" class="host-only" title="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+</header>
+
+<aside id="palette" class="panel"></aside>
+<aside id="info" class="panel"></aside>
+<div id="hint" class="panel"></div>
+<nav id="modes" class="panel"></nav>
+<div id="toast" class="panel"></div>
+<aside id="back" class="panel"><div class="hd"><b>回来啦</b><button class="x" id="backX" title="关闭">✕</button></div><div class="sub" id="backSub"></div><ul id="backList"></ul></aside>
+<aside id="settings" class="panel"></aside>
+<aside id="goals" class="panel"></aside>
+<aside id="roster" class="panel"></aside>
+<aside id="shop" class="panel"></aside>
+<aside id="codex" class="panel"></aside>
+
+<div id="dlg">
+  <div class="box panel">
+    <div class="hd"><b id="dlgTitle">存档</b><button class="x" data-act="dlgClose" title="关闭">✕</button></div>
+    <div class="sub" id="dlgSub"></div>
+    <textarea id="dlgText" spellcheck="false"></textarea>
+    <div class="btns"><button data-act="dlgCancel" id="dlgCancel">取消</button><button data-act="dlgOk" id="dlgOk">确定</button></div>
+  </div>
+</div>
+
+<div id="help">
+  <div class="box panel">
+    <h3>赛博鱼缸 · 操作说明</h3>
+    <ul>
+      <li><b>观赏</b>：拖动旋转视角，滚轮缩放，点击鱼或装饰查看信息；双击空白处复位视角。</li>
+      <li><b>金币</b>：放鱼、摆装饰都要花金币。把鱼养大、喂熟之后在信息卡里<b>卖出</b>，能赚回比买它更多的金币；装饰卖出返还一半。</li>
+      <li><b>喂食</b>：点击或按住拖动投下能量块，鱼会游过来抢食。喂食回复饱食、增进亲密，也让鱼长大——但长得慢：放养要二十来天成鱼，精心照顾大约两天。吃饱的鱼（饱食 96% 以上）不会来吃。</li>
+      <li><b>放鱼</b>：在左侧选好鱼种（普通鱼种），再点击鱼缸任意位置放入；<b>稀有和史诗鱼种</b>只出现在标题栏的<b>鱼店</b>今日特供里，每天刷新。</li>
+      <li><b>装饰</b>：选好装饰后点击缸底放置；拖动可移动，滚轮或 Q / E 旋转，点选后可缩放、换色、卖出。每件装饰会给游到附近的鱼加成。</li>
+      <li><b>逗鱼</b>：移动鼠标，鱼会跟着游过来；点击鱼可以抚摸它。每条鱼有<b>性格</b>（贪吃、害羞、活泼、粘人、慵懒），待在一起的鱼会结成<b>伙伴</b>。</li>
+      <li><b>领航鱼与繁殖</b>：成鱼可以当<b>领航鱼</b>，小鱼会跟着它并长得更快；两条<b>亲近</b>以上的成鱼靠在一起会产卵，孵出的小鱼是下一代，有小概率<b>变异</b>（异色、白化、巨型），卖价翻倍。</li>
+      <li>标题栏的 <b>★</b> 是今日目标（完成有金币），<b>☰</b> 是鱼的名册，<b>商店</b> 图标是鱼店，书本图标是<b>图鉴</b>（记录见过的鱼种、装饰和变异，解锁有奖励）。</li>
+      <li>鱼会慢慢变饿，但<b>不会死</b>。饿了会游到缸前讨食，也可以打开“自动喂食”。</li>
+      <li><b>它们的小动作</b>：鱼养熟了会自己游到前玻璃<b>贴贴</b>；鼠标在缸上停一会儿，亲近的鱼会<b>靠过来</b>；鱼会<b>打盹</b>（头顶冒 Zz），会两两<b>绕圈、追逐、吐泡泡打招呼</b>，也会<b>钻拱门、停在宝箱上、藏进水草</b>。摸鱼的反应随亲密升级：陌生的鱼会躲一下，挚友会转着圈来蹭玻璃。</li>
+      <li><b>回来啦</b>：离开一阵再回来，会有一张小结，鱼会到前玻璃迎接。每次导入存档或重置鱼缸前都会留一份备份，设置里可以<b>恢复上一版</b>；读不懂的存档不会被覆盖，原文会保留。</li>
+      <li>快捷键：<b>1–5</b> 切换模式，<b>F</b> 随机投喂，<b>H</b> 隐藏界面，<b>R</b> 复位视角，<b>Del</b> 卖出选中的装饰。</li>
+      <li class="touch-only">触屏：单指拖动旋转视角，<b>双指捏合</b>缩放；标题栏右侧的三个按钮分别是复位视角、随机投喂、隐藏界面（隐藏后点右上角 ◈ 恢复）。</li>
+    </ul>
+    <div class="go"><button id="helpGo">开始养鱼</button></div>
+  </div>
+</div>
+
+<button id="peek" title="显示界面（H）">◈</button>
+
+<div id="veil"><div class="boot"><i></i><span id="veilMsg">正在注入水体…</span></div></div>
+<script>/*__BUNDLE__*/</script>
+</body>
+</html>

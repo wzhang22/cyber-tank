@@ -1,0 +1,23 @@
+// Mirrors first, official repositories as a fallback: dl.google.com is slow from mainland China
+// and times out on the larger AGP jars, while the Aliyun mirrors serve the same artifacts.
+pluginManagement {
+    repositories {
+        maven { url = uri('https://maven.aliyun.com/repository/google') }
+        maven { url = uri('https://maven.aliyun.com/repository/public') }
+        maven { url = uri('https://maven.aliyun.com/repository/gradle-plugin') }
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        maven { url = uri('https://maven.aliyun.com/repository/google') }
+        maven { url = uri('https://maven.aliyun.com/repository/public') }
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = 'CyberTank'
+include ':app'

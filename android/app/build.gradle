@@ -1,0 +1,59 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Optional release signing: drop a keystore.properties next to this file with
+//   storeFile=cyber-tank.jks
+//   storePassword=...
+//   keyAlias=cybertank
+//   keyPassword=...
+// and the release build uses it. Without it the release APK falls back to the debug key,
+// which is fine for sideloading but cannot be published or updated later.
+def ksProps = rootProject.file('keystore.properties')
+def ks = new Properties()
+if (ksProps.exists()) ksProps.withInputStream { ks.load(it) }
+
+android {
+    namespace 'com.cybertank.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.cybertank.app'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        if (ksProps.exists()) {
+            release {
+                storeFile rootProject.file(ks['storeFile'])
+                storePassword ks['storePassword']
+                keyAlias ks['keyAlias']
+                keyPassword ks['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        debug { }
+        release {
+            minifyEnabled false
+            signingConfig ksProps.exists() ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// The page is produced by ../build.mjs; copy it in at build time so the APK can never
+// ship a stale copy that was committed by hand.
+tasks.register('syncPage', Copy) {
+    from rootProject.file('../dist/cyber-tank.html')
+    into layout.projectDirectory.dir('src/main/assets')
+}
+tasks.named('preBuild') { dependsOn 'syncPage' }

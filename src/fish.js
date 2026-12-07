@@ -1,0 +1,1232 @@
+// Fish: seven procedurally built species, a hologram-style shader, steering AI
+// (wander / school / beg / chase food / follow the cursor), and the light
+// "care" stats: satiety, affection and growth. Fish never die.
+import * as THREE from 'three';
+import { TAU, clamp, lerp, smoothstep, angleDiff, damp, easeOutBack, uid, rnd, pick } from './util.js';
+import { IN, T, HUNGER_PER_SEC, CARE, TRAITS, BOND, BREED, LIMITS, MUTATIONS, ECON, LIFE } from './world.js';
+import { COMMON_GLSL } from './glsl.js';
+
+// kind: 0 = fish, 1 = ray, 2 = jellyfish, 3 = puffer, 4 = seahorse, 5 = anglerfish.
+// pat: fragment pattern id.
+// depth: preferred swimming height band.  decay: hunger rate multiplier.
+// price: coins for a fry.  rarity: 0 普通, 1 稀有, 2 史诗 (rare and epic fish are only sold as
+// daily special offers, never from the ordinary palette).
+export const SPECIES = [
+  { id: 'neon', name: '霓虹灯鱼', tip: '成群游动的小鱼，侧线发出青色荧光', len: [0.5, 0.62], h: 0.3, w: 0.15, ped: 0.1, tail: { len: 0.3, spread: 0.22, fork: 0.55 }, dorsal: [0.42, 0.6, 0.1], speed: 1.0, depth: [1.4, 4.4], school: true, turn: 3.2, pat: 0, kind: 0, cols: ['#19e6ff', '#ff2fd0', '#0b1830'], decay: 1.2, growMax: 30, price: 20, rarity: 0 },
+  { id: 'gold', name: '量子金鱼', tip: '圆滚滚的双尾金鱼，全身泛起暖光', len: [0.62, 0.8], h: 0.42, w: 0.3, ped: 0.12, tail: { len: 0.5, spread: 0.34, fork: 0.15, double: true }, dorsal: [0.3, 0.66, 0.14], speed: 0.5, depth: [0.9, 3.6], turn: 1.8, pat: 1, kind: 0, cols: ['#ffb347', '#ff5a1f', '#3a1408'], decay: 1.0, growMax: 40, price: 30, rarity: 0 },
+  { id: 'koi', name: '赛博锦鲤', tip: '白底发光斑纹，体内流淌着电路', len: [0.95, 1.25], h: 0.28, w: 0.21, ped: 0.09, tail: { len: 0.3, spread: 0.22, fork: 0.5 }, dorsal: [0.28, 0.62, 0.1], speed: 0.75, depth: [0.8, 3.2], turn: 1.6, pat: 2, kind: 0, cols: ['#ff2fd0', '#19e6ff', '#1a2038'], decay: 1.0, growMax: 50, price: 45, rarity: 0 },
+  { id: 'jelly', name: '数据水母', tip: '半透明全息水母，缓慢脉动着漂浮', len: [0.7, 0.95], jelly: true, speed: 0.2, depth: [1.6, 4.5], turn: 0, pat: 3, kind: 2, cols: ['#b46bff', '#19e6ff', '#140a30'], decay: 0.6, growMax: 30, price: 60, rarity: 0 },
+  { id: 'eel', name: '光纤鳗', tip: '身体像一根流动的光纤，喜欢贴着缸底', len: [1.5, 1.8], h: 0.1, w: 0.09, ped: 0.08, sM: 0.1, eel: true, tail: { len: 0.1, spread: 0.05, fork: 0 }, dorsal: [0.1, 0.95, 0.03], speed: 0.7, depth: [0.5, 1.4], turn: 2.0, pat: 5, kind: 0, cols: ['#7bffb2', '#19e6ff', '#06201a'], decay: 0.9, growMax: 45, price: 70, rarity: 0 },
+  { id: 'betta', name: '霓虹斗鱼', tip: '拖着长长尾鳍的斗鱼，鳍像飘带一样散开', len: [0.55, 0.7], h: 0.3, w: 0.16, ped: 0.07, tail: { len: 0.55, spread: 0.42, fork: 0.1 }, dorsal: [0.25, 0.8, 0.28], pect: 1.6, speed: 0.55, depth: [0.9, 3.4], turn: 2.2, pat: 1, kind: 0, cols: ['#ff2fd0', '#3d7bff', '#1a0b30'], decay: 1.0, growMax: 35, price: 35, rarity: 0 },
+  { id: 'clown', name: '电路小丑鱼', tip: '橙白相间的小丑鱼，喜欢在装饰之间钻来钻去', len: [0.5, 0.62], h: 0.34, w: 0.2, ped: 0.1, tail: { len: 0.28, spread: 0.24, fork: 0.1 }, dorsal: [0.3, 0.7, 0.12], speed: 0.8, depth: [0.8, 3.0], turn: 2.6, pat: 7, kind: 0, cols: ['#ff7a1a', '#ffffff', '#1b1030'], decay: 1.1, growMax: 30, price: 45, rarity: 0 },
+  { id: 'puffer', name: '刺豚', tip: '受惊或吃饱就会鼓成一颗带刺的球', len: [0.42, 0.55], puff: true, speed: 0.45, depth: [0.9, 3.2], turn: 1.6, pat: 8, kind: 3, cols: ['#7bffb2', '#ffe14a', '#0a2a22'], decay: 1.0, growMax: 35, price: 55, rarity: 0 },
+  { id: 'ray', name: '幽灵鳐', tip: '展开光翼的鳐鱼，在水中滑翔', len: [1.3, 1.6], ray: true, speed: 0.6, depth: [0.8, 2.6], turn: 0.9, pat: 6, kind: 1, cols: ['#19e6ff', '#ff2fd0', '#101a36'], decay: 1.1, growMax: 50, price: 150, rarity: 1 },
+  { id: 'shark', name: '机械鲨', tip: '钢铁之躯的霸主，巡视整个鱼缸', len: [1.7, 2.0], h: 0.24, w: 0.2, ped: 0.06, tail: { len: 0.34, spread: 0.3, fork: 0.75 }, dorsal: [0.34, 0.5, 0.2], pect: 2.6, speed: 0.85, depth: [1.6, 4.2], turn: 1.0, pat: 4, kind: 0, cols: ['#19e6ff', '#ff3b5c', '#1b2233'], decay: 1.6, growMax: 60, price: 180, rarity: 1 },
+  { id: 'flying', name: '滑翔飞鱼', tip: '胸鳍像翅膀一样张开，总在水面上方巡游', len: [0.6, 0.75], h: 0.22, w: 0.14, ped: 0.08, tail: { len: 0.3, spread: 0.2, fork: 0.45 }, dorsal: [0.5, 0.7, 0.08], pect: 2.6, speed: 1.25, depth: [2.6, 4.8], turn: 2.4, pat: 0, kind: 0, cols: ['#19e6ff', '#ffe14a', '#0b1830'], decay: 1.3, growMax: 35, price: 220, rarity: 1 },
+  { id: 'angel', name: '全息神仙鱼', tip: '身姿高耸、背鳍如帆，游起来慢悠悠', len: [0.7, 0.85], h: 0.75, w: 0.14, ped: 0.08, tail: { len: 0.4, spread: 0.36, fork: 0.35 }, dorsal: [0.25, 0.75, 0.55], speed: 0.45, depth: [1.2, 4.2], turn: 1.6, pat: 1, kind: 0, cols: ['#b46bff', '#ffc24a', '#160a30'], decay: 0.9, growMax: 40, price: 260, rarity: 1 },
+  { id: 'seahorse', name: '海马', tip: '直立着游，喜欢用尾巴勾住水草和珊瑚', len: [0.55, 0.7], upright: true, perch: true, speed: 0.35, depth: [0.8, 3.6], turn: 1.4, pat: 9, kind: 4, cols: ['#ffc24a', '#19e6ff', '#2a1a06'], decay: 0.9, growMax: 40, price: 240, rarity: 1 },
+  { id: 'dragon', name: '黄金龙鱼', tip: '披着金鳞的长身龙鱼，背鳍像一排船帆', len: [1.5, 1.8], h: 0.26, w: 0.2, ped: 0.1, sM: 0.3, eel: true, tail: { len: 0.1, spread: 0.05, fork: 0 }, dorsal: [0.15, 0.85, 0.14], speed: 0.75, depth: [1.0, 3.4], turn: 1.5, pat: 5, kind: 0, cols: ['#ffe14a', '#ff7a1a', '#a8650f'], decay: 1.2, growMax: 60, price: 600, rarity: 2 },
+  { id: 'angler', name: '灯笼鱼', tip: '深海来的猎手，头顶的光球越养越亮', len: [0.7, 0.9], glow: true, speed: 0.5, depth: [0.6, 2.2], turn: 1.2, pat: 10, kind: 5, cols: ['#b46bff', '#ffe14a', '#120a26'], decay: 1.1, growMax: 55, price: 680, rarity: 2 },
+];
+SPECIES.forEach((s, i) => { s.seed = i * 1.7 + 0.4; s.growMax = s.growMax || 40; });
+
+const NAMES = ['小光', '阿霓', '比特', '零号', '闪闪', '波波', '量子', '像素', '脉冲', '星尘', '回声', '信标', '哈希', '阿福', '泡泡', '豆包', '布丁', '麻薯', '团子', '年糕', '汤圆', '可乐', '雪碧', '奶茶', '咖啡', '芝士', '栗子', '核桃', '花生', '瓜子', '小七', '十一', '阿澈', '小满', '芒种', '冬至', '夏至', '惊蛰', '谷雨', '霜降', '小满', '云朵', '闪电', '磁带', '软盘', '光盘', '路由', '显卡', '风扇', '主板', '电池', '天线', '卫星', '彗星', '流星', '极光', '晨曦', '暮色', '午夜', '黎明'];
+const LEVELS = [[0, '陌生'], [20, '熟悉'], [50, '亲近'], [80, '挚友']];
+
+export const stageOf = (f) => (f.growth < f.sp.growMax * 0.3 ? '幼鱼' : f.growth < f.sp.growMax * 0.75 ? '亚成体' : '成鱼');
+export const levelOf = (f) => { let n = LEVELS[0][1]; for (const [v, name] of LEVELS) if (f.affection >= v) n = name; return n; };
+export const sizeOf = (f) => 1.35 * (0.6 + 0.4 * smoothstep(0, f.sp.growMax, f.growth));
+
+// ───────────────────────────── growth ─────────────────────────────
+// Growth is kept in "points" (0..growMax) so old saves stay valid, but every source adds a
+// fraction of growMax: that way a bite and an hour of waiting are worth the same for a neon
+// tetra and for a shark.
+const NO_BUFF = { grow: 0, aff: 0, hunger: 0 };
+const buffOf = (f) => f.buff || NO_BUFF;
+const grow = (f, frac) => { f.growth = Math.min(f.sp.growMax, f.growth + frac * f.sp.growMax); };
+const growthRate = (f) => CARE.GROW_PER_HOUR / 3600
+  * (f.satiety < 25 ? CARE.GROW_HUNGRY : 1)
+  * (1 + CARE.GROW_AFFECTION * f.affection / 100)
+  * (1 + buffOf(f).grow)
+  * (f.led ? 1 + CARE.LEADER_BONUS : 1);          // following a 领航鱼
+// a glutton keeps eating up to 100%; everybody else stops at FULL_SATIETY
+const fullAt = (f) => (f.trait ? f.trait.full : CARE.FULL_SATIETY);
+const mixHex = (h1, h2, t) => '#' + new THREE.Color(h1).lerp(new THREE.Color(h2), t).getHexString();
+const shiftHue = (hex, d) => { const c = new THREE.Color(hex), hsl = {}; c.getHSL(hsl); c.setHSL((hsl.h + d) % 1, hsl.s, hsl.l); return '#' + c.getHexString(); };
+// what a mutation does to the colours a fish was born with
+const mutCols = (base, mut) => {
+  if (mut === 'hue') return base.map((h, i) => shiftHue(h, i === 0 ? 0.33 : i === 1 ? 0.18 : 0.05));
+  if (mut === 'albino') return ['#f2fbff', '#bfe6ff', '#3a4a66'];
+  return base;
+};
+
+// ───────────────────────────── geometry ─────────────────────────────
+class FB {
+  constructor() { this.pos = []; this.part = []; this.up = []; this.eye = []; this.idx = []; this.n = 0; }
+  v(x, y, z, part, up, ex = 0, ey = 0) { this.pos.push(x, y, z); this.part.push(part); this.up.push(up); this.eye.push(ex, ey); return this.n++; }
+  quad(a, b, c, d) { this.idx.push(a, b, c, a, c, d); }
+  build() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('aPart', new THREE.Float32BufferAttribute(this.part, 1));
+    g.setAttribute('aUp', new THREE.Float32BufferAttribute(this.up, 1));
+    g.setAttribute('aEye', new THREE.Float32BufferAttribute(this.eye, 2));
+    g.setIndex(this.idx);
+    g.computeVertexNormals();
+    return g;
+  }
+}
+
+// Local frame: snout at +0.5, tail stalk at -0.5, +Y up, Z lateral.
+// aPart: 0 body, 1 fin, 2 eye.   aUp: normalised height on the body.
+function fishGeometry(k) {
+  const fb = new FB(), hh = k.h * 0.5, ped = k.ped * 0.5, sM = k.sM || 0.36;
+  const shape = (s) => (s < sM ? Math.sqrt(1 - (1 - s / sM) ** 2) : ped / hh + (1 - ped / hh) * (1 - smoothstep(0, 1, (s - sM) / (1 - sM))));
+  const top = (s) => hh * shape(s), bot = (s) => hh * 0.94 * shape(s), wid = (s) => k.w * 0.5 * Math.pow(shape(s), 0.85);
+  const X = (s) => 0.5 - s;
+  const NS = k.eel ? 44 : 18, NR = k.eel ? 8 : 10, rings = [];
+  for (let j = 0; j <= NS; j++) {
+    const s = j / NS, ring = [];
+    for (let i = 0; i < NR; i++) {
+      const a = (i / NR) * TAU, cy = Math.cos(a), sz = Math.sin(a), y = (cy >= 0 ? top(s) : bot(s)) * cy;
+      ring.push(fb.v(X(s), y, wid(s) * sz * (1 - 0.18 * cy * cy), 0, y / hh));
+    }
+    rings.push(ring);
+  }
+  for (let j = 0; j < NS; j++) for (let i = 0; i < NR; i++) {
+    const i2 = (i + 1) % NR;
+    fb.quad(rings[j][i], rings[j + 1][i], rings[j + 1][i2], rings[j][i2]);
+  }
+  const cap = fb.v(X(1) - 0.015, 0, 0, 0, 0);
+  for (let i = 0; i < NR; i++) fb.idx.push(rings[NS][i], cap, rings[NS][(i + 1) % NR]);
+
+  const strip = (base, edge, n, up) => {
+    const a = [], b = [];
+    for (let i = 0; i <= n; i++) { const t = i / n; a.push(fb.v(base(t)[0], base(t)[1], base(t)[2], 1, up)); b.push(fb.v(edge(t)[0], edge(t)[1], edge(t)[2], 1, up)); }
+    for (let i = 0; i < n; i++) fb.quad(a[i], a[i + 1], b[i + 1], b[i]);
+  };
+  const tl = k.tail;
+  const tailBase = (t) => [X(1) + 0.02, lerp(-ped, ped, t), 0];
+  const tailEdge = (t) => {
+    const u = 2 * t - 1, f = 1 - tl.fork * (1 - Math.pow(Math.abs(u), 1.4));
+    return [X(1) - tl.len * f, lerp(-tl.spread, tl.spread, u), 0];
+  };
+  if (tl.double) for (const side of [-1, 1]) {
+    const r = side * 0.5;
+    strip(tailBase, (t) => { const e = tailEdge(t); return [e[0], e[1] * Math.cos(r), e[1] * Math.sin(r)]; }, 6, 0);
+  } else strip(tailBase, tailEdge, 6, 0);
+
+  const [d0, d1, dh] = k.dorsal;
+  strip((t) => { const s = lerp(d0, d1, t); return [X(s), top(s) * 0.97, 0]; },
+    (t) => { const s = lerp(d0, d1, t), h = dh * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.65)), 0.7) + 0.004; return [X(s) - h * 0.4, top(s) + h, 0]; }, k.eel ? 16 : 6, 1);
+  if (!k.eel) strip((t) => { const s = lerp(0.68, 0.82, t); return [X(s), -bot(s) * 0.97, 0]; },
+    (t) => { const s = lerp(0.68, 0.82, t), h = 0.075 * Math.sin(Math.PI * Math.pow(t, 0.6)) + 0.004; return [X(s) - h * 0.5, -bot(s) - h, 0]; }, 4, -1);
+
+  const pf = k.pect || 1;
+  for (const side of [-1, 1]) {
+    const s = 0.25, ax = X(s), ay = -bot(s) * 0.35, az = side * wid(s) * 0.9;
+    fb.quad(fb.v(ax, ay, az, 1, -0.3), fb.v(ax - 0.06 * pf, ay + 0.035 * pf, az + side * 0.085 * pf, 1, -0.3), fb.v(ax - 0.15 * pf, ay - 0.03 * pf, az + side * 0.06 * pf, 1, -0.3), fb.v(ax - 0.05 * pf, ay - 0.05 * pf, az + side * 0.02, 1, -0.3));
+    if (!k.eel) {
+      const s2 = 0.5, px = X(s2), py = -bot(s2) * 0.85, pz = side * wid(s2) * 0.5;
+      fb.quad(fb.v(px, py, pz, 1, -0.8), fb.v(px - 0.04, py - 0.02, pz + side * 0.04, 1, -0.8), fb.v(px - 0.1, py - 0.07, pz + side * 0.025, 1, -0.8), fb.v(px - 0.03, py - 0.06, pz, 1, -0.8));
+    }
+    // eye
+    const er = 0.022 * (k.h / 0.27) + 0.006, ex = X(0.085), ey = top(0.085) * 0.28, ez = side * wid(0.085) * 0.9, rows = [];
+    for (let j = 0; j <= 3; j++) {
+      const phi = (j / 3) * Math.PI, row = [];
+      for (let i = 0; i < 6; i++) {
+        const th = (i / 6) * TAU;
+        row.push(fb.v(ex + Math.cos(phi) * Math.cos(th) * er, ey + Math.cos(phi) * Math.sin(th) * er, ez + Math.sin(phi) * er * 0.6, 2, 0, Math.cos(phi) * Math.cos(th), Math.cos(phi) * Math.sin(th)));
+      }
+      rows.push(row);
+    }
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) {
+      const i2 = (i + 1) % 6;
+      fb.quad(rows[j][i], rows[j + 1][i], rows[j + 1][i2], rows[j][i2]);
+    }
+  }
+  return fb.build();
+}
+
+// Ray: flat body, snout at +0.5, wings along Z. aUp carries the flap weight (0 at the spine, 1 at the tip).
+function rayGeometry() {
+  const fb = new FB(), NX = 16, NZ = 12, X = (s) => 0.5 - s;
+  const half = (s) => 0.5 * Math.pow(Math.sin(Math.PI * Math.pow(clamp(s / 0.8, 0, 1), 0.62)), 0.8) + 0.012;
+  const thick = (s) => 0.075 * Math.pow(Math.sin(Math.PI * Math.pow(clamp(s / 0.8, 0, 1), 0.5)), 0.8) + 0.004;
+  for (const sign of [1, -1]) {
+    const grid = [];
+    for (let j = 0; j <= NX; j++) {
+      const s = (j / NX) * 0.8, row = [];
+      for (let i = 0; i <= NZ; i++) {
+        const u = (i / NZ) * 2 - 1, a = Math.abs(u);
+        row.push(fb.v(X(s) - a * a * 0.1, sign * thick(s) * Math.pow(1 - a, 1.5) * (sign > 0 ? 1 : 0.7), half(s) * u, 0, a));
+      }
+      grid.push(row);
+    }
+    for (let j = 0; j < NX; j++) for (let i = 0; i < NZ; i++) {
+      if (sign > 0) fb.quad(grid[j][i], grid[j + 1][i], grid[j + 1][i + 1], grid[j][i + 1]);
+      else fb.quad(grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]);
+    }
+  }
+  // tail whip
+  const a = [], b = [];
+  for (let i = 0; i <= 10; i++) { const t = i / 10, x = X(0.8) - t * 0.5, w = 0.016 * (1 - t) + 0.003; a.push(fb.v(x, 0, -w, 0, 0)); b.push(fb.v(x, 0, w, 0, 0)); }
+  for (let i = 0; i < 10; i++) fb.quad(a[i], a[i + 1], b[i + 1], b[i]);
+  return fb.build();
+}
+
+// Jellyfish: dome (aPart 0, aUp 0 at the top → 1 at the rim) plus tentacles (aPart 4, aUp 0 at the root → 1 at the tip).
+function jellyGeometry() {
+  const fb = new FB(), SEG = 22;
+  const lathe = (prof, scallop) => {
+    const rings = [];
+    prof.forEach(([r, y], j) => {
+      const ring = [];
+      for (let i = 0; i < SEG; i++) {
+        const a = (i / SEG) * TAU, rr = r * (1 + (scallop && j >= prof.length - 3 ? 0.06 * Math.sin(a * 8) : 0));
+        ring.push(fb.v(Math.cos(a) * rr, y, Math.sin(a) * rr, 0, j / (prof.length - 1)));
+      }
+      rings.push(ring);
+    });
+    for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < SEG; i++) {
+      const i2 = (i + 1) % SEG;
+      fb.quad(rings[j][i], rings[j + 1][i], rings[j + 1][i2], rings[j][i2]);
+    }
+  };
+  lathe([[0.0, 0.3], [0.13, 0.285], [0.25, 0.24], [0.35, 0.17], [0.42, 0.08], [0.455, 0.0], [0.46, -0.06], [0.41, -0.1]], true);
+  lathe([[0.0, 0.2], [0.14, 0.18], [0.25, 0.11], [0.31, 0.02]], false);
+  const ribbon = (ang, r, y0, y1, w0, w1, n) => {
+    const cx = Math.cos(ang), cz = Math.sin(ang), tx = -cz, tz = cx, a = [], b = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, w = lerp(w0, w1, t), y = lerp(y0, y1, t);
+      a.push(fb.v(cx * r - tx * w, y, cz * r - tz * w, 4, t)); b.push(fb.v(cx * r + tx * w, y, cz * r + tz * w, 4, t));
+    }
+    for (let i = 0; i < n; i++) fb.quad(a[i], a[i + 1], b[i + 1], b[i]);
+  };
+  for (let i = 0; i < 10; i++) ribbon((i / 10) * TAU, 0.38, -0.06, -1.25 - (i % 3) * 0.12, 0.014, 0.004, 10);
+  for (let i = 0; i < 4; i++) ribbon((i / 4) * TAU + 0.4, 0.1, 0.06, -0.85, 0.06, 0.02, 8);
+  return fb.build();
+}
+
+// ── helpers for the shapes below ───────────────────────────────────────────
+// The shaders light the outside of a body only, so every triangle is wound to face away from a
+// point inside the shape instead of trusting the order the vertices happened to be written in.
+function orientTri(fb, k, cx, cy, cz) {
+  const p = fb.pos, idx = fb.idx, a = idx[k] * 3, b = idx[k + 1] * 3, c = idx[k + 2] * 3;
+  const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2];
+  const vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2];
+  const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+  const mx = (p[a] + p[b] + p[c]) / 3 - cx, my = (p[a + 1] + p[b + 1] + p[c + 1]) / 3 - cy, mz = (p[a + 2] + p[b + 2] + p[c + 2]) / 3 - cz;
+  if (nx * mx + ny * my + nz * mz < 0) { const t = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = t; }
+}
+const triOut = (fb, a, b, c, cx, cy, cz) => { fb.idx.push(a, b, c); orientTri(fb, fb.idx.length - 3, cx, cy, cz); };
+const quadOut = (fb, a, b, c, d, cx, cy, cz) => { fb.quad(a, b, c, d); const n = fb.idx.length; orientTri(fb, n - 6, cx, cy, cz); orientTri(fb, n - 3, cx, cy, cz); };
+// close a ring with a fan around one vertex; (ix,iy,iz) is a point inside the shape
+function capFan(fb, ring, vx, vy, vz, part, up, ix, iy, iz) {
+  const c = fb.v(vx, vy, vz, part, up), n = ring.length;
+  for (let i = 0; i < n; i++) triOut(fb, ring[i], ring[(i + 1) % n], c, ix, iy, iz);
+}
+// piecewise-linear profile through [t, value] pairs
+const pl = (t, pts) => {
+  if (t <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++) if (t <= pts[i][0]) { const [t0, v0] = pts[i - 1], [t1, v1] = pts[i]; return v0 + (v1 - v0) * (t - t0) / (t1 - t0); }
+  return pts[pts.length - 1][1];
+};
+// Catmull-Rom through a list of [x, y] points, t in 0..1
+function cr2(pts, t) {
+  const n = pts.length - 1, f = clamp(t, 0, 1) * n, i = Math.min(n - 1, Math.floor(f)), u = f - i;
+  const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n, i + 2)];
+  const c = (k) => 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * u + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * u * u + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * u * u * u);
+  return [c(0), c(1)];
+}
+// sweep an elliptical ring along a path in the XY plane. rx is the radius inside the plane, rz
+// across it; upOf(t) is what the shader gets as aUp.
+function sweep(fb, pts, NS, NR, rxOf, rzOf, part, upOf) {
+  const rings = [], centers = [];
+  for (let j = 0; j <= NS; j++) {
+    const t = j / NS, [x, y] = cr2(pts, t), [xa, ya] = cr2(pts, t - 0.01), [xb, yb] = cr2(pts, t + 0.01);
+    let tx = xb - xa, ty = yb - ya; const tl = Math.hypot(tx, ty) || 1; tx /= tl; ty /= tl;
+    const rx = rxOf(t), rz = rzOf(t), ring = [];
+    for (let i = 0; i < NR; i++) {
+      const a = (i / NR) * TAU, c = Math.cos(a) * rx, s = Math.sin(a) * rz;
+      ring.push(fb.v(x - ty * c, y + tx * c, s, part, upOf(t)));
+    }
+    rings.push(ring); centers.push([x, y]);
+  }
+  for (let j = 0; j < NS; j++) for (let i = 0; i < NR; i++) {
+    const i2 = (i + 1) % NR, cx = (centers[j][0] + centers[j + 1][0]) / 2, cy = (centers[j][1] + centers[j + 1][1]) / 2;
+    quadOut(fb, rings[j][i], rings[j + 1][i], rings[j + 1][i2], rings[j][i2], cx, cy, 0);
+  }
+  return { rings, centers };
+}
+// a small cone standing on (bx,by,bz) and pointing along (dx,dy,dz); aUp runs 0 at the base → 1 at the tip
+function cone(fb, bx, by, bz, dx, dy, dz, rb, h, part) {
+  const dl = Math.hypot(dx, dy, dz) || 1, ox = dx / dl, oy = dy / dl, oz = dz / dl;
+  let e1x = -oz, e1y = 0, e1z = ox, el = Math.hypot(e1x, e1z);
+  if (el < 1e-3) { e1x = 1; e1z = 0; el = 1; }
+  e1x /= el; e1z /= el;
+  const e2x = oy * e1z - oz * e1y, e2y = oz * e1x - ox * e1z, e2z = ox * e1y - oy * e1x;
+  const base = [];
+  for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU, c = Math.cos(a) * rb, s = Math.sin(a) * rb; base.push(fb.v(bx + e1x * c + e2x * s, by + e1y * c + e2y * s, bz + e1z * c + e2z * s, part, 0)); }
+  const tip = fb.v(bx + ox * h, by + oy * h, bz + oz * h, part, 1);
+  for (let i = 0; i < 5; i++) triOut(fb, base[i], base[(i + 1) % 5], tip, bx - ox * 0.05, by - oy * 0.05, bz - oz * 0.05);
+}
+function ball(fb, cx, cy, cz, r, part, up) {
+  const NS = 8, NR = 10, rings = [];
+  for (let j = 0; j <= NS; j++) {
+    const ph = (j / NS) * Math.PI, ring = [];
+    for (let i = 0; i < NR; i++) { const th = (i / NR) * TAU; ring.push(fb.v(cx + r * Math.sin(ph) * Math.cos(th), cy + r * Math.cos(ph), cz + r * Math.sin(ph) * Math.sin(th), part, up)); }
+    rings.push(ring);
+  }
+  for (let j = 0; j < NS; j++) for (let i = 0; i < NR; i++) { const i2 = (i + 1) % NR; quadOut(fb, rings[j][i], rings[j + 1][i], rings[j + 1][i2], rings[j][i2], cx, cy, cz); }
+}
+// a round eye facing sideways; flat < 1 squashes it against the body
+function addEye(fb, ex, ey, ez, er, flat = 0.6) {
+  const rows = [];
+  for (let j = 0; j <= 3; j++) {
+    const phi = (j / 3) * Math.PI, row = [];
+    for (let i = 0; i < 6; i++) {
+      const th = (i / 6) * TAU;
+      row.push(fb.v(ex + Math.cos(phi) * Math.cos(th) * er, ey + Math.cos(phi) * Math.sin(th) * er, ez + Math.sin(phi) * er * flat, 2, 0, Math.cos(phi) * Math.cos(th), Math.cos(phi) * Math.sin(th)));
+    }
+    rows.push(row);
+  }
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) { const i2 = (i + 1) % 6; fb.quad(rows[j][i], rows[j + 1][i], rows[j + 1][i2], rows[j][i2]); }
+}
+const finStrip = (fb, base, edge, n, up = 0) => {
+  const a = [], b = [];
+  for (let i = 0; i <= n; i++) { const t = i / n, p = base(t), q = edge(t); a.push(fb.v(p[0], p[1], p[2], 1, up)); b.push(fb.v(q[0], q[1], q[2], 1, up)); }
+  for (let i = 0; i < n; i++) fb.quad(a[i], a[i + 1], b[i + 1], b[i]);
+};
+
+// Puffer: a ridged ball with short spikes. kind 3 inflates the whole model and pushes the spikes
+// out, so the spikes are their own part (3) with aUp 0 at the base → 1 at the tip.
+function pufferGeometry() {
+  const fb = new FB(), C = 0.05, R = 0.4, NS = 22, NR = 22, rings = [];
+  for (let j = 0; j <= NS; j++) {
+    const u = (2 * j) / NS - 1, r = R * Math.sqrt(Math.max(0, 1 - u * u)), ring = [];
+    for (let i = 0; i < NR; i++) {
+      const a = (i / NR) * TAU, ridge = 1 + 0.025 * Math.cos(a * 10);
+      ring.push(fb.v(C + R * u, r * ridge * Math.cos(a) * 0.96, r * ridge * Math.sin(a) * 0.9, 0, Math.cos(a)));
+    }
+    rings.push(ring);
+  }
+  for (let j = 0; j < NS; j++) for (let i = 0; i < NR; i++) { const i2 = (i + 1) % NR; quadOut(fb, rings[j][i], rings[j + 1][i], rings[j + 1][i2], rings[j][i2], C, 0, 0); }
+  for (const [u, n, off] of [[-0.72, 6, 0], [-0.4, 8, 0.5], [-0.05, 9, 0], [0.3, 8, 0.5]]) {     // four rows of spikes, none on the face
+    const r = R * Math.sqrt(1 - u * u);
+    for (let i = 0; i < n; i++) {
+      const a = ((i + off) / n) * TAU, x = C + R * u, y = r * Math.cos(a) * 0.96, z = r * Math.sin(a) * 0.9;
+      cone(fb, x, y, z, x - C, y, z, 0.03, 0.045, 3);
+    }
+  }
+  finStrip(fb, (t) => [C - R * 0.88, lerp(-0.06, 0.06, t), 0], (t) => [-0.5, lerp(-0.15, 0.15, t), 0], 4);
+  for (const side of [-1, 1]) {
+    const x = C + 0.02, y = -0.03, z = side * R * 0.86;
+    fb.quad(fb.v(x, y, z, 1, 0), fb.v(x - 0.05, y + 0.05, z + side * 0.09, 1, 0), fb.v(x - 0.14, y - 0.02, z + side * 0.07, 1, 0), fb.v(x - 0.05, y - 0.05, z + side * 0.01, 1, 0));
+    addEye(fb, C + R * 0.6 + 0.012, 0.176 + 0.012, side * (0.236 + 0.014), 0.07, 0.9);
+  }
+  return fb.build();
+}
+
+// Seahorse: an upright S-shaped body swept along a spine, with a snout, a coronet and a dorsal
+// fin. aUp runs 0 at the head → 1 at the tip of the curled tail, which is what the shader sways.
+function seahorseGeometry() {
+  const fb = new FB();
+  const SP = [[0.02, 0.46], [-0.05, 0.37], [-0.07, 0.25], [0.03, 0.13], [0.11, 0.0], [0.07, -0.14], [-0.02, -0.25], [-0.05, -0.35], [0.02, -0.44], [0.11, -0.43], [0.14, -0.36], [0.09, -0.32]];
+  const rx = (t) => pl(t, [[0, 0.078], [0.1, 0.052], [0.28, 0.085], [0.42, 0.105], [0.6, 0.06], [0.8, 0.03], [1, 0.012]]);
+  const rz = (t) => rx(t) * pl(t, [[0, 0.85], [0.3, 0.6], [1, 0.7]]);
+  const body = sweep(fb, SP, 44, 12, rx, rz, 0, (t) => t);
+  const snout = sweep(fb, [[0.04, 0.44], [0.15, 0.42], [0.27, 0.385]], 6, 8, (t) => pl(t, [[0, 0.046], [0.7, 0.024], [1, 0.033]]), (t) => pl(t, [[0, 0.042], [0.7, 0.022], [1, 0.03]]), 0, () => 0.02);
+  const capAt = (sw, j, r, part, up) => {                       // close one end of a swept tube
+    const [x, y] = sw.centers[j], [x2, y2] = sw.centers[j === 0 ? 1 : j - 1], dx = x - x2, dy = y - y2, dl = Math.hypot(dx, dy) || 1;
+    capFan(fb, sw.rings[j], x + (dx / dl) * r, y + (dy / dl) * r, 0, part, up, x2, y2, 0);
+  };
+  capAt(body, 0, 0.07, 0, 0);
+  capAt(body, 44, 0.012, 0, 1);
+  capAt(snout, 6, 0.02, 0, 0.02);
+  const fa = [], fb2 = [];                                       // dorsal fin on the back
+  for (let i = 0; i <= 8; i++) {
+    const k = i / 8, t = lerp(0.26, 0.5, k), [x, y] = cr2(SP, t), r = rx(t) * 0.9, h = 0.1 * Math.sin(Math.PI * k) + 0.004;
+    fa.push(fb.v(x - r, y, 0, 1, t)); fb2.push(fb.v(x - r - h, y - h * 0.25, 0, 1, t));
+  }
+  for (let i = 0; i < 8; i++) fb.quad(fa[i], fa[i + 1], fb2[i + 1], fb2[i]);
+  for (const [x, h] of [[0.0, 0.075], [-0.04, 0.05], [0.035, 0.05]]) triOut(fb, fb.v(x - 0.022, 0.5, 0, 1, 0), fb.v(x + 0.022, 0.5, 0, 1, 0), fb.v(x - 0.012, 0.5 + h, 0, 1, 0), 0, 0, 0);   // coronet
+  for (const side of [-1, 1]) addEye(fb, 0.06, 0.45, side * 0.066, 0.03, 0.85);
+  return fb.build();
+}
+
+// Anglerfish: a big-headed body with a wide mouth, teeth (part 3), a lure (part 4) and the
+// glowing bulb on its end (part 5).
+function anglerGeometry() {
+  const fb = new FB(), NS = 20, NR = 16, rings = [];
+  const prof = (t) => pl(t, [[0, 0.13], [0.12, 0.27], [0.32, 0.36], [0.55, 0.3], [0.8, 0.16], [1, 0.05]]);
+  const X = (t) => 0.45 - 0.85 * t;
+  for (let j = 0; j <= NS; j++) {
+    const t = j / NS, r = prof(t), ring = [];
+    for (let i = 0; i < NR; i++) {
+      const a = (i / NR) * TAU, cy = Math.cos(a);
+      ring.push(fb.v(X(t), r * cy * (cy < 0 ? 1.06 : 1), r * Math.sin(a) * 0.85, 0, cy));
+    }
+    rings.push(ring);
+  }
+  for (let j = 0; j < NS; j++) for (let i = 0; i < NR; i++) { const i2 = (i + 1) % NR; quadOut(fb, rings[j][i], rings[j + 1][i], rings[j + 1][i2], rings[j][i2], X((j + 0.5) / NS), 0, 0); }
+  capFan(fb, rings[0], 0.3, -0.02, 0, 0, -0.9, 0, 0, 0);          // the inside of the mouth
+  capFan(fb, rings[NS], X(1) - 0.02, 0, 0, 0, 0, 0, 0, 0);        // tail root
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU, y = 0.13 * Math.cos(a), z = 0.13 * 0.85 * Math.sin(a);
+    cone(fb, 0.45, y, z, 0.07, -y * 0.55, -z * 0.55, 0.02, 0.075, 3);
+  }
+  finStrip(fb, (t) => [X(1) + 0.02, lerp(-0.05, 0.05, t), 0], (t) => [-0.5, lerp(-0.18, 0.18, t), 0], 4);
+  for (const side of [-1, 1]) {
+    const x = 0.02, y = -0.05, z = side * 0.25;
+    fb.quad(fb.v(x, y, z, 1, 0), fb.v(x - 0.06, y + 0.05, z + side * 0.1, 1, 0), fb.v(x - 0.16, y - 0.03, z + side * 0.08, 1, 0), fb.v(x - 0.06, y - 0.06, z + side * 0.01, 1, 0));
+    addEye(fb, 0.28, 0.145, side * 0.245, 0.045, 0.9);
+  }
+  sweep(fb, [[0.1, 0.28], [0.15, 0.47], [0.29, 0.6], [0.44, 0.57]], 10, 5, (t) => 0.015 - 0.007 * t, (t) => 0.015 - 0.007 * t, 4, (t) => t);
+  ball(fb, 0.47, 0.555, 0, 0.055, 5, 1);
+  return fb.build();
+}
+
+// ───────────────────────────── shaders ─────────────────────────────
+const FISH_VS = /* glsl */ `
+attribute float aPart; attribute float aUp; attribute vec2 aEye;
+uniform float uTime, uPhase, uAmp, uTurn, uWave, uW0, uKind, uSeed, uPuff;
+varying vec3 vLocal; varying vec3 vN; varying vec3 vW; varying float vPart; varying float vUp; varying vec2 vEye;
+${COMMON_GLSL}
+void main(){
+  vec3 p = position;
+  float s = 0.5 - p.x;
+  if (uKind < 0.5) {                       // fish / eel: travelling wave down the body, plus a bend into turns
+    float w = s * (uW0 + (1.0 - uW0) * s);
+    p.z += sin(s * uWave - uPhase) * uAmp * w + uTurn * w * 0.35;
+  } else if (uKind < 1.5) {                // ray: wings flap
+    p.y += sin(uPhase * 0.6 - aUp * 2.4 + 0.8) * aUp * aUp * 0.3 * uAmp;
+    p.z += uTurn * s * s * 0.2;
+  } else if (uKind < 2.5) {                // jellyfish: squeeze the bell, trail the tentacles
+    float c = spow(0.5 + 0.5 * sin(uPhase), 2.0);
+    if (aPart < 0.5) {
+      p.xz *= mix(1.0, 0.72, c * aUp);
+      p.y += c * aUp * 0.09;
+    } else {
+      float t = aUp;
+      p.xz *= mix(1.0, 0.8, c * (1.0 - t));
+      p.xz += vec2(sin(uTime * 1.3 + t * 5.0 + uSeed * 20.0), cos(uTime * 1.1 + t * 4.3 + uSeed * 11.0)) * t * 0.07;
+      p.y -= t * 0.14 * c;
+    }
+  } else if (uKind < 3.5) {                // puffer: the whole body swells and the spikes stand out
+    p *= 1.0 + 0.35 * uPuff;
+    if (aPart > 2.5 && aPart < 3.5) p += normalize(position - vec3(0.05, 0.0, 0.0)) * aUp * 0.09 * uPuff;
+    p.z += sin(s * 5.0 - uPhase) * uAmp * 0.6 * step(0.5, aPart) * step(aPart, 1.5) + uTurn * s * s * 0.15;
+  } else if (uKind < 4.5) {                // seahorse: upright; the tail curls and sways, the dorsal fin flutters
+    float t = aUp * aUp;
+    p.z += sin(uPhase * 0.5 - aUp * 3.2) * uAmp * 1.1 * t;
+    p.x += sin(uPhase * 0.5 - aUp * 3.2 + 1.3) * uAmp * 0.4 * t;
+    p.y += sin(uPhase * 0.5) * 0.02;
+    if (aPart > 0.5 && aPart < 1.5) p.z += sin(uTime * 16.0 + p.y * 26.0) * 0.022;
+  } else {                                 // angler: the lure sways and the bulb follows it
+    p.z += sin(uPhase * 0.5 + aUp * 2.5) * (0.03 + uAmp * 0.7) * aUp * step(3.5, aPart);
+    p.z += sin(s * 4.0 - uPhase) * uAmp * 0.45 * s * s + uTurn * s * s * 0.15;
+  }
+  vLocal = position; vPart = aPart; vUp = aUp; vEye = aEye;
+  vec4 wp = modelMatrix * vec4(p, 1.0);
+  vW = wp.xyz;
+  vN = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+
+const FISH_FS = /* glsl */ `
+uniform vec3 uColA, uColB, uColC;
+uniform vec3 uFloor;
+uniform float uKind, uPat, uTime, uSeed, uPhase, uFlash, uSel, uAlpha, uPuff, uGlow;
+varying vec3 vLocal; varying vec3 vN; varying vec3 vW; varying float vPart; varying float vUp; varying vec2 vEye;
+${COMMON_GLSL}
+void main(){
+  vec3 N = safeN(vN); vec3 V = safeN(cameraPosition - vW);
+  float fres = fresnel(N, V, 2.2);
+  float s = 0.5 - vLocal.x;
+  vec3 col; vec3 g = vec3(0.0); float alpha = 1.0;
+  if (uKind > 1.5 && uKind < 2.5) {        // jellyfish
+    if (vPart < 0.5) {
+      float band = smoothstep(0.35, 0.5, abs(fract(vLocal.y * 9.0) - 0.5));
+      g = uColA * (0.12 + 0.6 * fres + 0.4 * band * vUp) + uColB * 0.6 * spow(vUp, 4.0);
+      alpha = 0.14 + 0.5 * fres + 0.3 * spow(vUp, 3.0);
+    } else {
+      float t = vUp;
+      g = mix(uColA, uColB, t) * (0.3 + 0.8 * t) * (0.6 + 0.4 * sin(t * 30.0 - uTime * 3.0));
+      alpha = 0.6 * (1.0 - t * 0.6);
+    }
+    col = uColC * 0.3 + g;
+    alpha *= uAlpha;
+  } else {
+    if (uKind > 0.5 && uKind < 1.5) {       // ray: circuit lattice on the wings
+      vec2 cell = vec2(abs(vLocal.z) * 10.0, s * 8.0);
+      vec2 cf = abs(fract(cell) - 0.5);
+      float line = ss(0.44, 0.5, max(cf.x, cf.y));
+      float dots = step(0.8, hash21(vec2(floor(cell.x) * 13.0 + floor(cell.y) * 7.0, uSeed * 50.0))) * (1.0 - ss(0.1, 0.2, length(fract(cell) - 0.5)));
+      g = uColA * (line * 0.45 + dots * 1.2) * ss(0.03, 0.22, abs(vLocal.z));
+      g += uColB * ss(0.4, 0.5, abs(vLocal.z)) * 0.6 + uColA * fres * 0.35;
+      g += uColB * (1.0 - ss(0.0, 0.03, abs(vLocal.z))) * 0.35;
+      col = uColC;
+    } else if (vPart > 4.5) {              // angler: the bulb on the lure, brighter as the fish gets to know you
+      col = uColC * 0.4; g = uColB * (0.9 + 2.4 * uGlow) * (0.75 + 0.25 * sin(uTime * 3.0 + uSeed * 20.0));
+    } else if (vPart > 3.5) {              // angler: the lure
+      col = uColC; g = uColA * (0.25 + 0.5 * vUp);
+    } else if (vPart > 2.5) {              // puffer spikes / angler teeth: the tips glow
+      col = uColC * 0.5; g = uColB * (0.25 + 1.1 * vUp) * (1.0 + 0.9 * uPuff);
+    } else if (vPart > 1.5) {              // eye
+      col = vec3(0.0); g = (uColA * 1.3 + 0.25) * ss(0.36, 0.58, length(vEye));      // dark pupil, glowing iris
+    } else if (vPart > 0.5) {              // fins
+      float st = 0.55 + 0.45 * sin(s * 46.0 - uTime * 2.0);
+      g = uColB * st * (0.45 + 0.45 * smoothstep(0.9, 1.5, s));
+      if (uKind > 2.5 && uKind < 3.5) g = uColB * (0.3 + 0.3 * st);      // a puffer's fins sit mid-body, where the tail glow would not reach
+      col = uColC * 0.6;
+    } else if (uPat < 0.5) {               // neon tetra: glowing lateral stripe
+      float stripe = (1.0 - ss(0.06, 0.24, abs(vUp - 0.12))) * (1.0 - ss(0.75, 1.0, s));
+      g = uColA * stripe * 1.25 + uColB * smoothstep(0.72, 1.0, s) * 0.9 + uColA * fres * 0.4;
+      col = uColC;
+    } else if (uPat < 1.5) {               // goldfish: warm gradient, bright back line
+      g = mix(uColB, uColA, smoothstep(-0.6, 0.9, vUp)) * (0.4 + 0.6 * fres);
+      g += uColA * (1.0 - ss(0.0, 0.3, abs(vUp - 0.6))) * 0.7;
+      col = uColC;
+    } else if (uPat < 2.5) {               // koi: glowing patches over circuit traces
+      float n = vnoise(vLocal * vec3(3.0, 4.0, 4.0) + uSeed * 37.0);
+      float blotch = ss(0.54, 0.6, n);
+      float n2 = vnoise(vLocal * vec3(7.0, 9.0, 9.0) + uSeed * 11.0);
+      float circuit = smoothstep(0.47, 0.5, n2) * (1.0 - blotch);
+      col = mix(uColC, vec3(0.9, 0.92, 1.0) * 0.3, 0.55);
+      g = uColA * blotch * 1.05 + uColB * circuit * 0.95 + uColA * fres * 0.4;
+    } else if (uPat < 4.5) {               // shark: armour seams and gills
+      float seam = smoothstep(0.44, 0.5, abs(fract(s * 6.0 - vUp * 0.6) - 0.5));
+      float gill = 1.0 - ss(0.0, 0.03, abs(s - 0.25 - 0.03 * sin(vUp * 6.0)));
+      g = uColA * (seam * 0.4 + gill * 1.2) + uColB * fres * 0.7;
+      col = uColC * (0.8 + 0.4 * vUp);
+    } else if (uPat < 6.5) {               // eel: travelling light rings
+      float ring = smoothstep(0.38, 0.5, abs(fract(s * 14.0 - uTime * 0.8) - 0.5));
+      g = uColA * ring * 0.85 + uColB * fres * 0.6 + uColB * (1.0 - ss(0.0, 0.25, abs(vUp))) * 0.3;
+      col = uColC;
+    } else if (uPat < 7.5) {               // clownfish: three pale bands over a glowing body
+      float band = min(min(abs(s - 0.22) * 4.0, abs(s - 0.52) * 3.6), abs(s - 0.82) * 4.5);
+      float white = 1.0 - ss(0.16, 0.24, band);
+      g = uColA * (1.0 - white) * (0.5 + 0.5 * fres) + uColB * white * 0.8;
+      col = uColC;
+    } else if (uPat < 8.5) {               // puffer: spots on the back, pale belly, brighter when puffed
+      vec2 cell = vec2(abs(atan(vLocal.z, vLocal.x - 0.05)) * 3.2, vUp * 3.0);
+      vec2 id = floor(cell), f = fract(cell) - 0.5;
+      float spot = (1.0 - ss(0.14, 0.3, length(f))) * step(0.4, hash21(id + uSeed * 9.0));
+      float belly = 1.0 - ss(0.1, 0.55, vUp);
+      g = (uColA * (0.22 + 0.55 * spot + 0.3 * fres) * (1.0 - 0.7 * belly) + uColB * 0.2 * belly) * (1.0 + 0.6 * uPuff);
+      col = uColC * (0.75 + 0.45 * vUp);
+    } else if (uPat < 9.5) {               // seahorse: bony rings down the body, bright belly ridge
+      float ring = smoothstep(0.4, 0.5, abs(fract(vUp * 15.0) - 0.5));
+      float ridge = (1.0 - ss(0.0, 0.05, abs(vLocal.z))) * (1.0 - ss(0.0, 0.3, vUp));
+      g = uColA * (0.14 + ring * 0.5) + uColB * fres * 0.55 + uColA * ridge * 0.5;
+      col = uColC * (0.7 + 0.5 * vUp);
+    } else {                               // angler: dark body, glowing freckles, a lit jaw
+      vec2 cell = vLocal.xy * 7.0;
+      float fr = (1.0 - ss(0.1, 0.24, length(fract(cell) - 0.5))) * step(0.62, hash21(floor(cell) + uSeed * 7.0));
+      float jaw = (1.0 - ss(0.0, 0.07, abs(vLocal.y + 0.05))) * ss(0.15, 0.4, vLocal.x);
+      g = uColA * (fr * 0.6 + fres * 0.4) + uColB * jaw * 0.45;
+      col = uColC * (0.65 + 0.4 * vUp);
+    }
+    col = col * (0.35 + 0.65 * max(dot(N, normalize(vec3(0.3, 1.0, 0.5))), 0.0)) + g;
+    col += uFloor * 0.09 * max(-N.y, 0.0);                 // light bounced up from the glowing floor
+  }
+  col += uFlash * vec3(1.0, 0.85, 0.5) * 0.45;
+  col += uSel * vec3(0.8, 1.0, 1.0) * fres * 1.6;
+  col *= mix(0.7, 1.0, clamp(vW.y / 5.5, 0.0, 1.0));             // darker towards the bottom
+  gl_FragColor = vec4(col, alpha);
+}`;
+
+function makeFishMaterial(sp, U, cols) {
+  const c = (cols || sp.cols).map((h) => new THREE.Color(h));
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: U.uTime, uPhase: { value: 0 }, uAmp: { value: 0.08 }, uTurn: { value: 0 },
+      uWave: { value: sp.eel ? 11 : 4.6 }, uW0: { value: sp.eel ? 0.25 : 0 },
+      uKind: { value: sp.kind }, uPat: { value: sp.pat }, uSeed: { value: Math.random() },
+      uColA: { value: c[0] }, uColB: { value: c[1] }, uColC: { value: c[2] }, uFloor: U.uB,
+      uFlash: { value: 0 }, uSel: { value: 0 }, uAlpha: { value: sp.jelly ? 0.85 : 1 },
+      uPuff: { value: 0 }, uGlow: { value: 0.4 },
+    },
+    vertexShader: FISH_VS, fragmentShader: FISH_FS,
+    side: THREE.DoubleSide, transparent: !!sp.jelly, depthWrite: !sp.jelly,
+  });
+}
+
+function textTexture(text, color) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 96;
+  const g = c.getContext('2d');
+  g.font = 'bold 62px "Microsoft YaHei UI", "Segoe UI Symbol", sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.shadowColor = color; g.shadowBlur = 12;
+  g.fillStyle = color;
+  g.fillText(text, 48, 50);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// ───────────────────────────── system ─────────────────────────────
+export function createFishSystem(scene, U, hooks) {
+  const fishes = [];
+  const geoCache = new Map();
+  const tex = { hungry: textTexture('饿', '#ffb020'), heart: textTexture('♥', '#ff5fa2'), grow: textTexture('✦', '#7bffb2'), zz: textTexture('Zz', '#bfe6ff') };
+  const _e = new THREE.Euler(), _q = new THREE.Quaternion();
+  const schoolCache = {};
+  let rescued = 0, mended = 0;      // fish put back in the water / saves whose positions had to be replaced
+
+  const geometry = (sp) => {
+    if (!geoCache.has(sp.id)) geoCache.set(sp.id, sp.kind === 2 ? jellyGeometry() : sp.kind === 1 ? rayGeometry() : sp.kind === 3 ? pufferGeometry() : sp.kind === 4 ? seahorseGeometry() : sp.kind === 5 ? anglerGeometry() : fishGeometry(sp));
+    return geoCache.get(sp.id);
+  };
+
+  function add(spId, o = {}) {
+    const sp = SPECIES.find((s) => s.id === spId) || SPECIES[0];
+    // baseCols are the colours the fish was born with (species colours, or a blend of its
+    // parents'); a mutation is applied on top of them, so a save can store both.
+    const baseCols = Array.isArray(o.cols) && o.cols.length === 3 ? o.cols.slice() : sp.cols;
+    const mut = MUTATIONS.some((m) => m.id === o.mut) ? o.mut : null;
+    // a save may carry a position that is missing or not a number (JSON has no NaN, it becomes
+    // null): anything that is not a finite number gets a fresh spot in the water instead
+    const num = (v, d) => (Number.isFinite(v) ? v : d);
+    if (['x', 'y', 'z', 'h'].some((k) => o[k] !== undefined && !Number.isFinite(o[k]))) mended++;
+    const f = {
+      id: o.id || uid(), kind: 'fish', sp, name: o.name || pick(NAMES),
+      x: num(o.x, rnd(-IN.X, IN.X)), y: num(o.y, rnd(sp.depth[0], sp.depth[1])), z: num(o.z, rnd(-IN.Z, IN.Z)),
+      heading: num(o.h, rnd(0, TAU)), pitch: 0, bank: 0, speed: sp.speed * 0.6, phase: rnd(0, TAU), amp: 0.08, turn: 0,
+      gx: 0, gy: 0, gz: 0, retarget: 0, target: null, retargetFood: 0, cooldown: 0, excited: 0,
+      satiety: num(o.sat, 72), affection: num(o.aff, 0), growth: num(o.gr, 0), born: o.born || Date.now(),
+      seed: Math.random(), flash: 0, joy: 0, spawn: o.instant ? 1 : 0, petCd: 0, spriteT: 0, spriteKind: '',
+      len: num(o.len, rnd(sp.len[0], sp.len[1])) * (mut === 'giant' ? 1.3 : 1),
+      vx: 0, vy: 0, vz: 0, cycle: rnd(0, TAU),
+      buff: { grow: 0, aff: 0, hunger: 0 },          // decoration aura, refreshed by main.js
+      ox: rnd(-0.9, 0.9), oy: rnd(-0.6, 0.6), oz: rnd(-0.7, 0.7),
+      // personality, generation, inherited colours and the relationship fields
+      trait: TRAITS.find((t) => t.id === o.tr) || pick(TRAITS),
+      gen: o.gen || 1, baseCols, cols: mutCols(baseCols, mut), mut,
+      bond: o.bond || null, partner: null, bondCand: null, bondT: 0,
+      bondLv: clamp(Math.floor(o.bl) || 0, 0, CARE.BOND_LEVEL_MAX), bondSecs: 0,          // 默契, earned by time together
+      parents: Array.isArray(o.pn) && o.pn.length === 2 ? [String(o.pn[0]), String(o.pn[1])] : null,
+      breedAt: o.ba || 0, led: false, leadBonus: 0, leadN: 0, waiting: false,
+      puff: 0, playT: 0, inherited: !!o.inherited,
+      // the little behaviours: a cuddle at the front glass, a nap, greeting you at the glass,
+      // an activity with another fish or with a decoration
+      cuddleT: 0, cx: 0, cy: 0, napT: 0, napCd: rnd(20, 70), greetT: 0, greetX: 0, greetY: 0,
+      act: null, scootT: 0, scootH: 0, heartAt: 0,
+    };
+    f.bondSecs = f.bondLv * CARE.BOND_LEVEL_SECS;
+    f.gx = f.x; f.gy = f.y; f.gz = f.z;
+    const mat = makeFishMaterial(sp, U, f.cols);
+    const mesh = new THREE.Mesh(geometry(sp), mat);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = sp.jelly ? 3 : 0;
+    scene.add(mesh);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex.hungry, transparent: true, depthTest: false, depthWrite: false, opacity: 0 }));
+    sprite.renderOrder = 10; sprite.visible = false; sprite.scale.setScalar(0.42);
+    scene.add(sprite);
+    f.mesh = mesh; f.mat = mat; f.sprite = sprite;
+    fishes.push(f);
+    place(f, 0);
+    return f;
+  }
+
+  function remove(f) {
+    const i = fishes.indexOf(f);
+    if (i < 0) return;
+    fishes.splice(i, 1);
+    if (f.bond) { const p = fishes.find((o) => o.id === f.bond); if (p) { p.bond = null; p.partner = null; p.bondLv = 0; p.bondSecs = 0; } }
+    scene.remove(f.mesh); scene.remove(f.sprite);
+    f.mat.dispose(); f.sprite.material.dispose();
+  }
+
+  function clear() { for (const f of [...fishes]) remove(f); for (const e of [...eggs]) removeEgg(e); }
+
+  function place(f, dt) {
+    const L = f.len * sizeOf(f), k = f.sp;
+    const sc = L * (f.spawn < 1 ? Math.max(0.001, easeOutBack(clamp(f.spawn, 0, 1))) : 1);
+    f.mesh.scale.setScalar(sc);
+    if (k.jelly) f.mesh.rotation.set(f.vz * 1.2, f.seed * 6, -f.vx * 1.2);
+    else if (k.upright) f.mesh.rotation.set(0, -f.heading, 0);
+    else { _e.set(f.bank, -f.heading, f.pitch, 'YZX'); f.mesh.quaternion.setFromEuler(_e); }
+    f.mesh.position.set(f.x, f.y, f.z);
+    const u = f.mat.uniforms;
+    u.uPhase.value = k.jelly ? f.cycle : f.phase;
+    u.uAmp.value = f.amp; u.uTurn.value = f.turn;
+    u.uPuff.value = f.puff; u.uGlow.value = 0.4 + 0.6 * f.affection / 100;
+    u.uFlash.value = f.flash; u.uSel.value = f.sel ? 0.6 + 0.4 * Math.sin(U.uTime.value * 5) : 0;
+    let sy = f.y + L * (k.upright ? 0.5 : k.jelly ? 0.35 : 0.28) + 0.32;
+    if (f.spriteKind === 'zz' && f.spriteT > 0) sy += 0.1 + 0.08 * Math.sin(U.uTime.value * 1.6 + f.seed * 9);   // a sleeping fish breathes out its Zs
+    f.sprite.position.set(f.x, sy, f.z);
+    const sm = f.sprite.material;
+    const want = f.spriteT > 0 ? 0.95 * Math.min(1, f.spriteT * 2) : (f.satiety < 25 ? 0.75 + 0.2 * Math.sin(U.uTime.value * 4 + f.seed * 9) : 0);
+    sm.opacity = damp(sm.opacity, want, 8, dt || 0.016);
+    f.sprite.visible = sm.opacity > 0.02;
+  }
+
+  function showSprite(f, kind, secs) {
+    f.sprite.material.map = tex[kind];
+    f.spriteKind = kind; f.spriteT = secs;
+  }
+
+  // A single bad frame must never cost a fish. Anything non-finite is put straight back into the
+  // water, so a fish can never end up with a NaN position (which renders as nothing at all) and
+  // can never pass that NaN on to the fish it plays with.
+  function rescue(f) {
+    const sp = f.sp;
+    f.x = rnd(-IN.X, IN.X); f.y = rnd(sp.depth[0], sp.depth[1]); f.z = rnd(-IN.Z, IN.Z);
+    f.heading = rnd(0, TAU); f.pitch = 0; f.bank = 0; f.turn = 0; f.speed = sp.speed * 0.6;
+    f.vx = 0; f.vy = 0; f.vz = 0;
+    f.gx = f.x; f.gy = f.y; f.gz = f.z; f.retarget = 0;
+    f.target = null; f.act = null; f.cuddleT = 0; f.greetT = 0; f.napT = 0; f.scootT = 0;
+    if (f.spriteKind === 'zz') f.spriteT = 0;
+    if (++rescued <= 5) console.warn(`[fish] ${f.name} 的坐标出现了非法值，已放回水里`);
+  }
+  const sane = (f) => Number.isFinite(f.x + f.y + f.z + f.heading);
+
+  // ── little behaviours ───────────────────────────────────────────────────────
+  const busy = (f) => !!(f.act || f.napT > 0 || f.cuddleT > 0 || f.greetT > 0);
+  const endAct = (f) => { if (f.act) { f.act = null; f.retarget = 0; } };
+  function wake(f) { if (f.napT > 0) { f.napT = 0; f.napCd = rnd(LIFE.NAP_COOLDOWN[0], LIFE.NAP_COOLDOWN[1]); f.retarget = 0; } if (f.spriteKind === 'zz') f.spriteT = 0; }
+  // 贴贴: swim to the front glass and rub along it
+  function startCuddle(f, x) {
+    if (f.sp.jelly) return false;
+    wake(f); endAct(f); f.greetT = 0;
+    f.cuddleT = rnd(LIFE.CUDDLE_SECS[0], LIFE.CUDDLE_SECS[1]);
+    f.cx = clamp(x ?? f.x + rnd(-1, 1), -IN.X * 0.8, IN.X * 0.8);
+    f.cy = clamp(f.y, IN.Y0 + 0.6, IN.Y1 - 0.5);
+    return true;
+  }
+  // 打盹: doze off where it is; a 伙伴 that is close by dozes off with it
+  function startNap(f, alone) {
+    if (f.sp.jelly || f.satiety < LIFE.NAP_MIN_SATIETY) return false;
+    endAct(f); f.cuddleT = 0; f.greetT = 0;
+    f.napT = rnd(LIFE.NAP_SECS[0], LIFE.NAP_SECS[1]);
+    f.napCd = f.napT + rnd(LIFE.NAP_COOLDOWN[0], LIFE.NAP_COOLDOWN[1]);
+    showSprite(f, 'zz', f.napT);
+    const p = f.partner;
+    if (!alone && p && !busy(p) && Math.hypot(p.x - f.x, p.y - f.y, p.z - f.z) < BOND.RANGE * 2) startNap(p, true);
+    return true;
+  }
+  // which decorations a fish may use, and how
+  const USE = { arch: 'through', portal: 'through', treasure: 'perch', kelp: 'hide' };
+  function startDecorUse(f, d) {
+    const sub = d && USE[d.def.id];
+    if (!sub || busy(f) || f.satiety < 30 || f.sp.jelly) return false;
+    f.act = { type: 'decor', sub, d, t: sub === 'through' ? 10 : rnd(6, 12), stage: 0 };
+    return true;
+  }
+  // two fish that are both free start something together
+  let socialT = rnd(3, 6);
+  function trySocial() {
+    let pairs = 0;
+    for (const f of fishes) if (f.act && f.act.pair && f.act.other && f.id < f.act.other.id) pairs++;
+    if (pairs >= LIFE.SOCIAL_MAX) return;
+    const cand = fishes.filter((f) => !f.sp.jelly && !f.target && !f.led && !busy(f) && f.satiety >= 30 && f.excited < 0.3 && sane(f));
+    if (cand.length < 2) return;
+    const a = pick(cand);
+    let b = null, bd = LIFE.SOCIAL_RANGE;
+    for (const o of cand) { if (o === a) continue; const d = Math.hypot(o.x - a.x, o.y - a.y, o.z - a.z); if (d < bd) { bd = d; b = o; } }
+    if (!b) return;
+    const mates = a.partner === b;
+    const type = pick(mates ? ['circle', 'circle', 'greet', 'nap'] : ['circle', 'chase', 'greet', 'greet']);
+    if (type === 'nap') { if (startNap(a, true)) startNap(b, true); return; }
+    const pair = {}, t = type === 'circle' ? rnd(6, 9) : type === 'chase' ? rnd(5, 8) : rnd(3.5, 5);
+    const dir = Math.random() < 0.5 ? 1 : -1, th = rnd(0, TAU), r = rnd(0.55, 0.8), w = rnd(0.9, 1.3);
+    const mid = [clamp((a.x + b.x) / 2, -IN.X + 1.2, IN.X - 1.2), clamp((a.y + b.y) / 2, IN.Y0 + 0.6, IN.Y1 - 0.4), clamp((a.z + b.z) / 2, -IN.Z + 1.1, IN.Z - 1.1)];
+    const mk = (o, ph, role) => ({ type, other: o, pair, t, cx: mid[0], cy: mid[1], cz: mid[2], r, w, dir, th: ph, role, bub: 0 });
+    a.act = mk(b, th, 'chase'); b.act = mk(a, th + Math.PI, 'run');
+  }
+  // 回来啦: the fish come to the front glass to say hello
+  function greet() {
+    const list = fishes.filter((f) => !f.sp.jelly && !f.target).slice(0, 10);
+    list.forEach((f, i) => {
+      wake(f); endAct(f); f.cuddleT = 0;
+      f.greetT = rnd(6, 9);
+      f.greetX = list.length === 1 ? 0 : -IN.X * 0.72 + (i / (list.length - 1)) * IN.X * 1.44;
+      f.greetY = clamp(rnd(1.3, 3.6), f.sp.depth[0], f.sp.depth[1]);
+      showSprite(f, 'heart', 1.6);
+    });
+    return list.length;
+  }
+
+  function pickGoal(f, hunger, env) {
+    const k = f.sp, tr = f.trait;
+    const decor = env && env.decor ? env.decor : [];
+    if (hunger && Math.random() < (tr ? tr.beg : 0.6)) {       // beg at the front glass, just under the surface
+      f.gx = rnd(-IN.X * 0.8, IN.X * 0.8); f.gy = T.WATER - rnd(0.45, 0.9); f.gz = IN.Z - 0.3;
+      f.retarget = rnd(4, 8);
+    } else if (k.perch && decor.length && Math.random() < 0.5) {
+      // a seahorse hangs beside the nearest decoration
+      let best = null, bd = 1e9;
+      for (const d of decor) { const dd = Math.hypot(d.x - f.x, d.z - f.z); if (dd < bd) { bd = dd; best = d; } }
+      const a = rnd(0, TAU), r = best.r + 0.25;
+      f.gx = clamp(best.x + Math.cos(a) * r, -IN.X, IN.X); f.gz = clamp(best.z + Math.sin(a) * r, -IN.Z, IN.Z);
+      f.gy = clamp(best.h + 0.3, k.depth[0], k.depth[1]);
+      f.retarget = rnd(6, 12);
+    } else if (decor.length && Math.random() < LIFE.DECOR_CHANCE && startDecorUse(f, pick(decor.filter((d) => USE[d.def.id])))) {
+      f.retarget = 99;                                          // the activity steers; this only keeps wander from taking over
+    } else if (f.affection >= LIFE.CUDDLE_MIN_AFF && Math.random() < LIFE.CUDDLE_CHANCE && startCuddle(f)) {
+      f.retarget = 99;
+    } else if (f.napCd <= 0 && !hunger && Math.random() < (tr && tr.bottom ? LIFE.NAP_LAZY_CHANCE : LIFE.NAP_CHANCE) && startNap(f)) {
+      f.retarget = 99;
+    } else {
+      f.gx = rnd(-IN.X, IN.X); f.gz = rnd(-IN.Z, IN.Z);
+      f.gy = tr && tr.bottom ? rnd(k.depth[0], k.depth[0] + 0.35) : rnd(k.depth[0], k.depth[1]);   // a lazy fish stays near the floor
+      f.retarget = rnd(5, 11);
+    }
+  }
+
+  // everything that makes affection grow faster, capped so that nothing runs away
+  const affMul = (f) => 1 + Math.min(CARE.AFF_CAP, buffOf(f).aff + (f.leadBonus || 0));
+  function addAff(f, n) {
+    const lvl = levelOf(f);
+    f.affection = Math.min(100, f.affection + n * affMul(f));
+    if (levelOf(f) !== lvl) hooks.onLevel(f, lvl, levelOf(f));
+  }
+
+  function eat(f, p) {
+    p.dead = true; f.target = null;
+    const before = stageOf(f), tr = f.trait;
+    f.satiety = Math.min(100, f.satiety + 7);
+    addAff(f, CARE.AFFECTION_PER_BITE);
+    grow(f, CARE.GROW_PER_BITE * (tr && tr.biteGrow ? tr.biteGrow : 1));
+    f.flash = 1; f.joy = 0.35; f.cooldown = rnd(2, 4.5);
+    if (f.sp.puff) f.puff = 1;
+    const grew = stageOf(f) !== before;
+    if (grew) showSprite(f, 'grow', 2.2);
+    hooks.onEat(f, p, grew);
+  }
+
+  // How a pet lands depends on how well the fish knows you: a stranger scoots off, an old
+  // friend spins, comes to the front glass and rubs against it. Every tier only ever adds.
+  // Returns 0 when the pet was refused (cooldown), otherwise 1..4 for 陌生 / 熟悉 / 亲近 / 挚友.
+  function pet(f) {
+    if (f.petCd > 0) return 0;
+    const tr = f.trait, p = f.partner;
+    // personality and 默契 make a pet worth more; both only ever add
+    addAff(f, CARE.AFFECTION_PER_PET * (tr && tr.petAff ? tr.petAff : 1) + (p ? Math.min(f.bondLv, p.bondLv) * CARE.BOND_PET_AFF : 0));
+    f.flash = 0.8; f.petCd = CARE.PET_COOLDOWN;
+    wake(f); endAct(f); f.greetT = 0;
+    if (f.sp.puff) f.puff = 1;
+    const tier = f.affection < 20 ? 0 : f.affection < 50 ? 1 : f.affection < 80 ? 2 : 3;
+    if (tier === 0) {                                   // 陌生: still a little shy, it darts away and comes back
+      f.scootT = 0.55; f.scootH = f.heading + Math.PI + rnd(-0.6, 0.6);
+      showSprite(f, 'heart', 0.8);
+    } else {
+      f.joy = [0, 0.45, 0.8, 1.1][tier];
+      showSprite(f, 'heart', 1.1 + tier * 0.3);
+      if (tier >= 2) startCuddle(f, f.x);
+      if (tier === 3 && p) showSprite(p, 'heart', 1.2);
+    }
+    if (p) {                                   // its 伙伴 is pleased to see it, and it counts as time together
+      addAff(p, CARE.BOND_AFFECTION);
+      f.bondSecs += CARE.BOND_PET_SECS; p.bondSecs = f.bondSecs;
+    }
+    return tier + 1;
+  }
+
+  function updateFish(f, dt, time, env) {
+    const k = f.sp, L = f.len * sizeOf(f), tr = f.trait;
+    const hunger = f.satiety < 25;
+    const energy = 0.55 + 0.45 * clamp(f.satiety / 60, 0, 1);
+    let want = k.speed * energy * (0.85 + 0.2 * Math.sin(time * 0.4 + f.seed * 9)) * (tr ? tr.speed : 1);
+    if (env.leader === f && f.waiting) want *= CARE.LEADER_WAIT_SPEED;      // the 领航鱼 waits for its fry
+    // Every branch below must set all three. They start out as "stay where you are", so a branch
+    // that ends early (an activity that just finished, a nap that was just woken up) can never
+    // leave them undefined — an undefined goal used to turn f.y into NaN and the fish vanished.
+    let gx = f.x, gy = f.y, gz = f.z, arrive = 0.7;
+
+    // food
+    f.cooldown -= dt;
+    if (f.cooldown <= 0 && f.satiety < fullAt(f) && env.food.length && (f.target || env.chasers < 12)) {
+      f.retargetFood -= dt;
+      if (!f.target || f.target.dead || f.retargetFood <= 0) {
+        let best = null, bs = 1e9;
+        for (const p of env.food) {
+          if (p.dead || p.claims >= 2) continue;
+          const d = Math.hypot(p.x - f.x, p.y - f.y, p.z - f.z) + p.claims * 1.5;
+          if (d < bs) { bs = d; best = p; }
+        }
+        if (best) { if (!f.target) env.chasers++; best.claims++; f.target = best; f.retargetFood = rnd(0.6, 1.4); }
+      }
+    } else f.target = null;
+
+    let front = false;                                       // heading for the front glass: the wall check is skipped
+    if (f.target) {
+      const p = f.target, d = Math.hypot(p.x - f.x, p.y - f.y, p.z - f.z);
+      f.cuddleT = 0; f.greetT = 0; wake(f); endAct(f);
+      gx = p.x; gy = p.y; gz = p.z; arrive = 0;
+      f.excited = Math.min(1, f.excited + dt * 1.5);
+      want = k.speed * (1.2 + 1.3 * f.excited) * clamp(d / 0.8, 0.45, 1.2);
+      if (d < 0.14 + L * 0.3) { eat(f, p); }
+    } else {
+      const at = env.attractor, follow = !!(at && at.active);
+      const idleAt = env.idle && env.idle.active ? env.idle : null;
+      if (!follow) f.excited = Math.max(0, f.excited - dt * 0.4);
+      const ld = env.leader && env.leader !== f && stageOf(f) !== '成鱼' ? env.leader : null;
+      if (follow) {
+        f.cuddleT = 0; f.greetT = 0; wake(f); endAct(f);
+        // every fish follows, from the first second; affection and personality tighten the circle
+        const w = Math.min(1.3, (0.55 + 0.45 * f.affection / 100) * (tr ? tr.follow : 1));
+        const a = time * 0.8 + f.seed * 40;
+        let r = 0.7 * (1.25 - Math.min(1, w));
+        if (tr && tr.shy && f.affection < 20) r = Math.max(r, 1.5);       // a shy fish keeps its distance until it knows you
+        gx = at.x + Math.cos(a) * r; gy = at.y + Math.sin(a * 1.3) * 0.4; gz = at.z + Math.sin(a) * r * 0.8;
+        arrive = 0.25; want *= 1 + 0.7 * w;
+        f.excited = Math.min(1, f.excited + dt * 0.5 * w);
+        if (tr && tr.playAff && Math.hypot(at.x - f.x, at.y - f.y, at.z - f.z) < CARE.PLAY_AFF_DIST) {
+          f.playT += dt;                                  // a lively fish grows fond of whoever plays with it
+          if (f.playT >= CARE.PLAY_AFF_SECS) { f.playT = 0; addAff(f, CARE.PLAY_AFF); }
+        }
+      } else if (f.napT > 0) {
+        // 打盹: it just drifts to a stop until something worth waking up for turns up
+        f.napT -= dt;
+        if (hunger || (idleAt && f.affection >= LIFE.IDLE_MIN_AFF)) { wake(f); pickGoal(f, hunger, env); gx = f.gx; gy = f.gy; gz = f.gz; }
+        else { gx = f.x; gy = f.y; gz = f.z; arrive = 0; want = 0; }
+      } else if (f.greetT > 0) {
+        // 回来啦: it comes up to the front glass and wiggles at you
+        f.greetT -= dt;
+        if (f.greetT <= 0) f.retarget = 0;
+        gx = f.greetX + Math.sin(time * 2.4 + f.seed * 30) * 0.35; gy = f.greetY + Math.sin(time * 1.7 + f.seed * 11) * 0.15;
+        gz = T.HZ - 0.3 - L * 0.12; arrive = 0.25; want = Math.max(want, k.speed * 1.15); front = true;
+      } else if (f.cuddleT > 0) {
+        // 贴贴: it rubs along the front glass
+        f.cuddleT -= dt;
+        if (f.cuddleT <= 0) f.retarget = 0;
+        gx = f.cx + Math.sin(time * 1.6 + f.seed * 20) * 0.4; gy = f.cy + Math.sin(time * 2.3 + f.seed * 7) * 0.12;
+        gz = T.HZ - 0.28 - L * 0.1; arrive = 0.2; want = Math.max(want, k.speed * 0.9); front = true;
+        if (time - f.heartAt > 2.4) { f.heartAt = time; showSprite(f, 'heart', 1.0); }
+      } else if (f.act) {
+        const A = f.act, o = A.other;
+        A.t -= dt;
+        const live = A.t > 0 && (!A.pair || (o && fishes.includes(o) && o.act && o.act.pair === A.pair));
+        if (!live || (A.d && !env.decor.includes(A.d))) { endAct(f); pickGoal(f, hunger, env); gx = f.gx; gy = f.gy; gz = f.gz; }
+        else if (A.type === 'decor') {
+          const d = A.d;
+          if (A.sub === 'through') {                     // in one side of the arch or portal, out of the other
+            const s = A.stage ? -1 : 1, off = d.r + 0.55;
+            gx = d.x + Math.sin(d.rot) * off * s; gz = d.z + Math.cos(d.rot) * off * s; gy = Math.max(d.h * 0.45, IN.Y0 + 0.25);
+            arrive = 0.2; want = Math.max(want, k.speed * 1.2);
+            if (Math.hypot(gx - f.x, gz - f.z) < 0.4) { if (A.stage) endAct(f); else A.stage = 1; }
+          } else if (A.sub === 'perch') {                 // settle on top of the chest
+            gx = d.x + f.ox * 0.25; gz = d.z + f.oz * 0.25; gy = d.h + 0.3 + L * 0.12;
+            // it slows down as it gets there, or it would keep circling a spot it cannot turn into
+            want = Math.min(want, k.speed * 0.6) * clamp(Math.hypot(gx - f.x, gz - f.z) / 0.6, 0.1, 1);
+            arrive = 0.3; f.excited = 0;
+          } else {                                        // tuck itself in among the kelp
+            const a = time * 0.3 + f.seed * 30;
+            gx = d.x + Math.cos(a) * d.r * 0.35; gz = d.z + Math.sin(a) * d.r * 0.35;
+            gy = clamp(d.h * 0.45 + Math.sin(time * 0.5 + f.seed * 9) * d.h * 0.2, IN.Y0 + 0.4, IN.Y1);
+            want = Math.min(want, k.speed * 0.5) * clamp(Math.hypot(gx - f.x, gz - f.z) / 0.6, 0.2, 1);
+            arrive = 0.3; f.excited = 0;
+          }
+        } else if (A.type === 'circle') {                 // 绕圈: the two of them swim a ring around a shared centre
+          A.th += A.dir * A.w * dt;
+          gx = A.cx + Math.cos(A.th) * A.r; gz = A.cz + Math.sin(A.th) * A.r; gy = A.cy + Math.sin(A.th * 2) * 0.12;
+          arrive = 0; want = Math.max(want, k.speed * 1.3);
+        } else if (A.type === 'chase') {                  // 追逐: one runs, the other runs after it
+          if (A.role === 'chase') {
+            gx = o.x; gy = o.y; gz = o.z; arrive = 0; want = Math.max(want, k.speed * 1.55);
+            if (Math.hypot(o.x - f.x, o.z - f.z) < 0.35 + L * 0.3) { endAct(o); endAct(f); showSprite(f, 'heart', 1.2); }
+          } else {
+            const ax = f.x - o.x, az = f.z - o.z, al = Math.hypot(ax, az) || 1;
+            gx = f.x + (ax / al) * 1.6 + Math.sin(time * 1.3 + f.seed * 20) * 0.6; gz = f.z + (az / al) * 1.6 + Math.cos(time * 1.1 + f.seed * 17) * 0.6;
+            gy = f.y + Math.sin(time * 0.9 + f.seed * 5) * 0.3; arrive = 0; want = Math.max(want, k.speed * 1.35);
+          }
+        } else {                                          // 打招呼: they meet face to face and blow bubbles
+          const ax = f.x - o.x, az = f.z - o.z, al = Math.hypot(ax, az) || 1, gap = 0.42 + (L + o.len) * 0.3;
+          gx = o.x + (ax / al) * gap; gz = o.z + (az / al) * gap; gy = lerp(f.y, o.y, 0.5);
+          arrive = 0.15; want = Math.max(want, k.speed * 0.9); f.excited = 0;
+          if (al < gap + 0.35) { A.bub -= dt; if (A.bub <= 0) { A.bub = 0.45; hooks.onBubbles?.(f); } }
+        }
+      } else if (ld) {
+        // young fish trail the 领航鱼 and grow faster for it
+        const back = 0.9 + L;
+        gx = ld.x - Math.cos(ld.heading) * back + f.ox * 0.5;
+        gy = clamp(ld.y + f.oy * 0.4, k.depth[0] * 0.7, k.depth[1]);
+        gz = ld.z - Math.sin(ld.heading) * back + f.oz * 0.5;
+        arrive = 0.6; want *= 1.15; f.led = true;
+      } else if (idleAt && f.affection >= LIFE.IDLE_MIN_AFF && Math.hypot(idleAt.x - f.x, idleAt.y - f.y, idleAt.z - f.z) < LIFE.IDLE_RANGE) {
+        // 跟手: the pointer has been resting over the tank, so fish that like you come over
+        const a = f.seed * 40 + time * 0.3;
+        gx = idleAt.x + Math.cos(a) * 0.6; gy = idleAt.y + Math.sin(a * 1.7) * 0.3; gz = idleAt.z + Math.sin(a) * 0.45;
+        arrive = 0.4; want *= 0.95;
+      } else if (k.school) {
+        const c = schoolCache[k.id] || (schoolCache[k.id] = { x: 0, y: 0, z: 0 });
+        c.x = 3.0 * Math.sin(time * 0.19 + k.seed); c.z = 1.7 * Math.sin(time * 0.27 + 1.3 + k.seed); c.y = 2.7 + 1.3 * Math.sin(time * 0.13 + k.seed * 2);
+        gx = c.x + f.ox * 1.1 + Math.sin(time * 0.7 + f.seed * 30) * 0.3;
+        gy = c.y + f.oy * 0.8;
+        gz = c.z + f.oz + Math.cos(time * 0.6 + f.seed * 17) * 0.25;
+        arrive = 0.3; want *= clamp(Math.hypot(gx - f.x, gz - f.z) * 1.1, 0.6, 1.9);
+      } else {
+        f.retarget -= dt;
+        if (f.retarget <= 0 || Math.hypot(f.gx - f.x, f.gy - f.y, f.gz - f.z) < 0.6) pickGoal(f, hunger, env);
+        gx = f.gx; gy = f.gy; gz = f.gz;
+      }
+      // a bonded pair drifts back together when they have drifted apart
+      const pt = f.partner;
+      if (pt && sane(pt) && !follow && !ld && !busy(f) && Math.hypot(pt.x - f.x, pt.z - f.z) > CARE.BOND_REJOIN) { gx = lerp(gx, pt.x, 0.6); gy = lerp(gy, pt.y, 0.3); gz = lerp(gz, pt.z, 0.6); }
+    }
+    if (f.scootT > 0) {                                   // a stranger that was petted darts off for a moment
+      f.scootT -= dt;
+      gx = f.x + Math.cos(f.scootH) * 2; gz = f.z + Math.sin(f.scootH) * 2; gy = f.y; arrive = 0; front = false;
+      want = Math.max(want, k.speed * 2.4);
+    }
+
+    // horizontal steering vector
+    let dx = gx - f.x, dz = gz - f.z;
+    const gd = Math.hypot(dx, dz);
+    if (gd > 1e-3) { dx /= gd; dz /= gd; }
+    if (arrive > 0 && gd < arrive) { dx *= gd / arrive; dz *= gd / arrive; }
+    const mx = IN.X - L * 0.5, mz = IN.Z - L * 0.5;
+    dx -= (smoothstep(mx - 0.9, mx + 0.3, f.x) - smoothstep(mx - 0.9, mx + 0.3, -f.x)) * 2.6;
+    dz -= (smoothstep(mz - 0.9, mz + 0.3, f.z) - smoothstep(mz - 0.9, mz + 0.3, -f.z)) * (front ? 0 : 2.6);
+    let floorY = IN.Y0 + L * 0.2;
+    for (const d of env.decor) {
+      if (d.ghost || (f.act && f.act.d === d)) continue;      // the decoration it is busy with does not push it away
+      const ox = f.x - d.x, oz = f.z - d.z, od = Math.hypot(ox, oz), reach = d.r + L * 0.45;
+      if (od < reach && f.y < d.h + 0.25) {
+        const push = (1 - od / reach) * 2.4;
+        if (od > 1e-3) { dx += (ox / od) * push; dz += (oz / od) * push; } else { dx += Math.cos(f.seed * 50) * push; dz += Math.sin(f.seed * 50) * push; }
+        floorY = Math.max(floorY, d.h + 0.2);
+      }
+    }
+    const weak = k.school ? 0.2 : 0.34;
+    for (const o of fishes) {
+      if (o === f || (f.act && f.act.other === o)) continue;   // two fish playing together do not shove each other apart
+      const sx = f.x - o.x, sy = f.y - o.y, sz = f.z - o.z;
+      const min = (L + o.len * sizeOf(o)) * (o.sp.school ? weak : 0.34);
+      const d2 = sx * sx + sy * sy + sz * sz;
+      if (d2 < min * min && d2 > 1e-6) { const d = Math.sqrt(d2), w = (1 - d / min) * 1.3; dx += (sx / d) * w; dz += (sz / d) * w; }
+    }
+
+    let desired = f.heading;
+    if (Math.hypot(dx, dz) > 0.05) desired = Math.atan2(dz, dx);
+    if (f.joy > 0) { f.joy -= dt; f.heading += dt * 9; }
+    const dh = angleDiff(desired, f.heading), maxTurn = (k.turn + 2.5 * f.excited) * dt;
+    f.heading += clamp(dh, -maxTurn, maxTurn);
+    f.bank = damp(f.bank, clamp((-dh / Math.max(dt, 1e-3)) * 0.09, -0.45, 0.45), 5, dt);
+    f.turn = damp(f.turn, clamp((dh / Math.max(dt, 1e-3)) * 0.14, -0.7, 0.7), 6, dt);
+    f.speed = damp(f.speed, want, 2, dt);
+    f.x += Math.cos(f.heading) * f.speed * dt;
+    f.z += Math.sin(f.heading) * f.speed * dt;
+    f.x = clamp(f.x, -T.HX + L * 0.4 + 0.1, T.HX - L * 0.4 - 0.1);
+    // at the front glass a long fish has to stay further back, or its snout pokes out through it
+    f.z = clamp(f.z, -T.HZ + 0.25, T.HZ - 0.25 - (front ? Math.max(0, L * 0.5 - 0.25) : 0));
+
+    const ty = clamp(gy, floorY, IN.Y1 - (f.target ? 0 : L * 0.15)), py = f.y;
+    f.y = damp(f.y, ty, f.target ? 2.6 : 0.8, dt);
+    f.pitch = damp(f.pitch, clamp(Math.atan2(f.y - py, Math.max(f.speed * dt, 1e-4)) * 0.7, -0.55, 0.55), 6, dt);
+    if (!Number.isFinite(f.x + f.y + f.z + f.heading + f.speed + f.pitch + f.bank)) rescue(f);
+
+    const rel = f.speed / Math.max(k.speed, 0.01);
+    if (k.ray) { f.phase += dt * (2.4 + rel * 2.2); f.amp = damp(f.amp, 0.55 + 0.45 * rel, 3, dt); }
+    else { f.phase += dt * (k.eel ? 5 : 7) * (0.35 + rel * 0.75); f.amp = damp(f.amp, 0.05 + 0.075 * Math.min(1.6, rel), 4, dt); }
+  }
+
+  function updateJelly(f, dt, time, env) {
+    const k = f.sp;
+    f.cycle += dt * (1.5 + 0.5 * f.seed);
+    const c = 0.5 + 0.5 * Math.sin(f.cycle);
+    f.retarget -= dt;
+    const at = env.attractor && env.attractor.active ? env.attractor : null;
+    if (at) { f.gx = at.x; f.gy = at.y; f.gz = at.z; }
+    else if (f.retarget <= 0 || Math.hypot(f.gx - f.x, f.gy - f.y, f.gz - f.z) < 0.5) pickGoal(f, false, env);
+    let dx = f.gx - f.x, dy = f.gy - f.y, dz = f.gz - f.z;
+    const d = Math.hypot(dx, dy, dz) || 1;
+    const sp = k.speed * (0.35 + 2.0 * c * c * c);
+    f.vx = damp(f.vx, (dx / d) * sp, 1.5, dt); f.vy = damp(f.vy, (dy / d) * sp, 1.5, dt); f.vz = damp(f.vz, (dz / d) * sp, 1.5, dt);
+    for (const o of env.decor) {
+      if (o.ghost) continue;
+      const ox = f.x - o.x, oz = f.z - o.z, od = Math.hypot(ox, oz), reach = o.r + f.len * 0.5;
+      if (od < reach && f.y < o.h + 0.4) { f.vx += (ox / (od || 1)) * dt * 0.6; f.vz += (oz / (od || 1)) * dt * 0.6; f.vy += dt * 0.5; }
+    }
+    f.x = clamp(f.x + f.vx * dt, -IN.X, IN.X); f.y = clamp(f.y + f.vy * dt, IN.Y0 + 0.6, IN.Y1 + 0.1); f.z = clamp(f.z + f.vz * dt, -IN.Z, IN.Z);
+    if (f.satiety < fullAt(f)) for (const p of env.food) {
+      if (p.dead) continue;
+      if (Math.hypot(p.x - f.x, p.y - f.y, p.z - f.z) < 0.2 + f.len * sizeOf(f) * 0.3) { eat(f, p); break; }
+    }
+    if (!Number.isFinite(f.x + f.y + f.z + f.vx + f.vy + f.vz)) rescue(f);
+  }
+
+  // hunger and natural growth for one step of time
+  function tickCare(f, dt) {
+    f.satiety = Math.max(0, f.satiety - k_decay(f) * (f.trait.hunger || 1) * HUNGER_PER_SEC * dt * (1 - buffOf(f).hunger));
+    if (f.growth < f.sp.growMax) {
+      const before = stageOf(f);
+      grow(f, growthRate(f) * dt);
+      if (stageOf(f) !== before) { showSprite(f, 'grow', 2.2); hooks.onGrow?.(f); }
+    }
+  }
+
+  // ── relationships: two fish that stay close become 伙伴
+  function updateBonds(dt) {
+    for (const f of fishes) {
+      f.partner = f.bond ? fishes.find((o) => o.id === f.bond) || null : null;
+      if (f.bond && !f.partner) f.bond = null;
+    }
+    // time spent close together raises the pair's 默契, which both partners share
+    for (const f of fishes) {
+      const p = f.partner;
+      if (!p || f.id > p.id) continue;                     // each pair once
+      if (Math.hypot(p.x - f.x, p.y - f.y, p.z - f.z) < BOND.RANGE * 1.5) f.bondSecs += dt;
+      f.bondLv = p.bondLv = Math.min(CARE.BOND_LEVEL_MAX, Math.floor(f.bondSecs / CARE.BOND_LEVEL_SECS));
+    }
+    for (const f of fishes) {
+      if (f.bond || f.sp.jelly) continue;
+      let best = null, bd = BOND.RANGE;
+      for (const o of fishes) {
+        if (o === f || o.bond || o.sp.jelly) continue;
+        const d = Math.hypot(o.x - f.x, o.y - f.y, o.z - f.z);
+        if (d < bd) { bd = d; best = o; }
+      }
+      if (best) {
+        if (f.bondCand !== best.id) { f.bondCand = best.id; f.bondT = 0; }
+        f.bondT += dt;
+        if (f.bondT >= BOND.SECS && !best.bond) {
+          f.bond = best.id; best.bond = f.id; f.partner = best; best.partner = f;
+          f.bondT = 0; f.bondCand = null;
+          hooks.onBond?.(f, best);
+        }
+      } else if (f.bondT > 0) f.bondT = Math.max(0, f.bondT - dt * 0.5);
+    }
+  }
+
+  // ── eggs: two adult fish that like each other and are close together lay one
+  const eggs = [];
+  const eggGeo = new THREE.SphereGeometry(0.1, 14, 10);
+  function eggMesh(egg) {
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(egg.cols[0]), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+    egg.mesh = new THREE.Mesh(eggGeo, mat);
+    egg.mesh.position.set(egg.x, 0.14, egg.z);
+    scene.add(egg.mesh);
+  }
+  function layEgg(a, b) {
+    const sp = Math.random() < 0.5 ? a.sp : b.sp;
+    const egg = {
+      id: uid(), x: clamp((a.x + b.x) / 2, -IN.X + 0.5, IN.X - 0.5), z: clamp((a.z + b.z) / 2, -IN.Z + 0.5, IN.Z - 0.5),
+      t: BREED.HATCH, pulse: 0, sp: sp.id, gen: Math.max(a.gen || 1, b.gen || 1) + 1, a: a.id, b: b.id, an: a.name, bn: b.name,
+      cols: [mixHex(a.baseCols[0], b.baseCols[0], 0.5), mixHex(a.baseCols[1], b.baseCols[1], 0.5), Math.random() < 0.5 ? a.baseCols[2] : b.baseCols[2]],
+    };
+    eggMesh(egg);
+    eggs.push(egg);
+    a.breedAt = b.breedAt = Date.now() + BREED.COOLDOWN * 1000;
+    hooks.onEgg?.(egg, a, b);
+    return egg;
+  }
+  function removeEgg(egg) {
+    const i = eggs.indexOf(egg);
+    if (i < 0) return;
+    eggs.splice(i, 1);
+    scene.remove(egg.mesh); egg.mesh.material.dispose();
+  }
+  function hatch(egg) {
+    const mut = Math.random() < ECON.HATCH_MUTATION ? pick(MUTATIONS).id : null;
+    // a hatchling takes after one parent half the time; either way it remembers who they were
+    const a = fishes.find((o) => o.id === egg.a), b = fishes.find((o) => o.id === egg.b);
+    const inherit = !!(a && b && Math.random() < CARE.INHERIT_TRAIT);
+    const tr = inherit ? (Math.random() < 0.5 ? a.trait.id : b.trait.id) : undefined;
+    const pn = [egg.an || (a && a.name) || '', egg.bn || (b && b.name) || ''];
+    const baby = add(egg.sp, { x: egg.x, y: IN.Y0 + 0.6, z: egg.z, gr: 0, sat: 80, aff: 20, gen: egg.gen, cols: egg.cols, mut, tr, inherited: inherit, pn: pn[0] && pn[1] ? pn : null });
+    removeEgg(egg);
+    hooks.onHatch?.(baby, egg);
+    return baby;
+  }
+  function updateEggs(dt) {
+    for (const e of [...eggs]) {
+      e.t -= dt; e.pulse += dt;
+      const s = 1 + 0.18 * Math.sin(e.pulse * 4);
+      e.mesh.scale.set(s, s * 1.25, s);
+      e.mesh.material.opacity = 0.55 + 0.3 * Math.sin(e.pulse * 4);
+      if (e.t <= 0) hatch(e);
+    }
+  }
+  const serializeEggs = () => eggs.map((e) => ({ id: e.id, x: +e.x.toFixed(3), z: +e.z.toFixed(3), t: Math.round(e.t), sp: e.sp, gen: e.gen, cols: e.cols, a: e.a, b: e.b, an: e.an, bn: e.bn }));
+  function loadEggs(list) {
+    for (const e of [...eggs]) removeEgg(e);
+    for (const o of list || []) {
+      if (!SPECIES.some((s) => s.id === o.sp) || !Array.isArray(o.cols)) continue;
+      const egg = { ...o, pulse: 0 };
+      eggMesh(egg);
+      eggs.push(egg);
+    }
+  }
+  const canBreed = (f) => stageOf(f) === '成鱼' && f.affection >= BREED.NEED_AFFECTION && (f.breedAt || 0) <= Date.now();
+  const canLead = (f) => stageOf(f) === '成鱼';
+  let breedT = 3;
+  function breedTick(dt) {
+    breedT -= dt;
+    if (breedT > 0) return;
+    breedT = 4;
+    if (eggs.length >= BREED.MAX_EGGS || fishes.length + eggs.length >= LIMITS.FISH) return;
+    const ready = fishes.filter(canBreed);
+    for (const a of ready) {
+      const b = ready.find((o) => o !== a && Math.hypot(o.x - a.x, o.y - a.y, o.z - a.z) < BREED.RANGE);
+      if (b) { layEgg(a, b); return; }
+    }
+  }
+  const breedNow = () => { breedT = 0; breedTick(0); };
+
+  function update(dt, time, env) {
+    for (const p of env.food) p.claims = 0;
+    env.chasers = 0;
+    for (const f of fishes) if (f.target) { f.target.claims++; env.chasers++; }
+    for (const f of fishes) { f.leadBonus = 0; f.leadN = 0; f.waiting = false; f.puff = damp(f.puff, 0, 0.5, dt); f.napCd = Math.max(0, f.napCd - dt); }
+    socialT -= dt;
+    if (socialT <= 0) { socialT = rnd(LIFE.SOCIAL_EVERY[0], LIFE.SOCIAL_EVERY[1]); trySocial(); }
+    // the 领航鱼 grows attached faster for every fry it leads, and waits when they fall behind
+    const lead = env.leader && fishes.includes(env.leader) && canLead(env.leader) ? env.leader : null;
+    if (lead) {
+      let n = 0, far = false;
+      for (const o of fishes) {
+        if (o === lead || stageOf(o) === '成鱼') continue;
+        n++;
+        if (Math.hypot(o.x - lead.x, o.y - lead.y, o.z - lead.z) > CARE.LEADER_WAIT_DIST) far = true;
+      }
+      lead.leadN = n; lead.leadBonus = Math.min(CARE.LEADER_AFF_CAP, n * CARE.LEADER_AFF_PER_FRY); lead.waiting = far;
+    }
+    updateBonds(dt);
+    for (const f of fishes) {
+      f.led = false;
+      tickCare(f, dt);
+      f.flash = Math.max(0, f.flash - dt * 3.2);
+      f.petCd = Math.max(0, f.petCd - dt);
+      f.spriteT = Math.max(0, f.spriteT - dt);
+      if (f.spawn < 1) f.spawn = Math.min(1, f.spawn + dt / 0.6);
+      if (f.sp.jelly) updateJelly(f, dt, time, env); else updateFish(f, dt, time, env);
+      place(f, dt);
+    }
+    breedTick(dt);
+    updateEggs(dt);
+  }
+
+  // Hunger and growth for a stretch when the tank was closed, in short chunks so that a long
+  // absence is not credited with growth at a satiety the fish never had.
+  function offline(sec) {
+    const step = 600;
+    for (let t = 0; t < sec; t += step) {
+      const dt = Math.min(step, sec - t);
+      for (const f of fishes) tickCare(f, dt);
+    }
+    for (const e of [...eggs]) { e.t -= sec; if (e.t <= 0) hatch(e); }      // eggs keep incubating
+  }
+
+  // true while at least one fish would still chase food
+  const anyHungry = () => fishes.some((f) => f.satiety < fullAt(f));
+
+  const k_decay = (f) => f.sp.decay || 1;
+
+  // nothing non-finite is ever written out: a save with a null coordinate would come back as a
+  // fish that cannot be placed
+  const r = (v, n, d = 0) => (Number.isFinite(v) ? +v.toFixed(n) : d);
+  const serialize = () => fishes.map((f) => ({
+    id: f.id, sp: f.sp.id, name: f.name, x: r(f.x, 3), y: r(f.y, 3), z: r(f.z, 3), h: r(f.heading, 3),
+    sat: r(f.satiety, 1, 72), aff: r(f.affection, 1), gr: r(f.growth, 3), born: f.born, len: r(f.len, 3, 0.6),
+    tr: f.trait.id, gen: f.gen, mut: f.mut || undefined, bond: f.bond || undefined, bl: f.bondLv || undefined, pn: f.parents || undefined, ba: f.breedAt || undefined,
+    cols: f.baseCols !== f.sp.cols ? f.baseCols : undefined,
+  }));
+  const load = (list) => { for (const o of list || []) if (SPECIES.some((s) => s.id === o.sp)) add(o.sp, { ...o, instant: true }); };
+
+  return { fishes, eggs, add, remove, clear, update, pet, serialize, load, serializeEggs, loadEggs, layEgg, breedNow, canBreed, canLead, showSprite, offline, anyHungry, greet, trySocial, startCuddle, startNap, startDecorUse, rescues: () => rescued, mended: () => mended };
+}

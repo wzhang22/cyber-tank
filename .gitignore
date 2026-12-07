@@ -1,0 +1,22 @@
+# 依赖（用 npm ci 还原）
+node_modules/
+
+# 你的存档和 WebView2 配置目录，绝不入库
+dist/data/
+
+# 安卓构建产物与本机路径
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+
+# 正式签名用的密钥和密码，绝不入库
+keystore.properties
+*.jks
+*.keystore
+*.p12
+
+# 系统杂物
+Thumbs.db
+.DS_Store
+*.log
