@@ -6,7 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { T, IN, THEMES, MODES, LIMITS, CARE, ECON, BREED, MUTATIONS, LIFE } from './world.js';
+import { T, IN, THEMES, MODES, LIMITS, CARE, ECON, BREED, MUTATIONS, LIFE, TANKS, setTankTier } from './world.js';
 import { clamp, damp, rnd, pick, uid } from './util.js';
 import { createTank } from './tank.js';
 import { createFishSystem, SPECIES, stageOf, levelOf } from './fish.js';
@@ -55,7 +55,7 @@ function start() {
   const state = {
     mode: 'view', sel: null, pickFish: SPECIES[0].id, pickDecor: 'kelp', pin: false, clean: false, time: 0,
     settings: { theme: 'neon', bloom: true, sound: true, autoFeed: false, quality: 'high' },
-    coins: ECON.START_COINS, leader: null,
+    coins: ECON.START_COINS, leader: null, tank: 0,
     codex: { sp: {}, decor: {}, mut: {} },          // what has been discovered so far
     offers: [], offerDay: '',                       // the fish shop's daily specials
   };
@@ -118,7 +118,7 @@ function start() {
   const liveCounts = () => ({ fish: fishSys.fishes.length, decor: decorSys.items.length });
 
   // ── camera rig
-  const cam = { az: 0.3, el: 0.1, zoom: 1, tAz: 0.3, tEl: 0.1, tZoom: 1, target: new THREE.Vector3(0, 2.85, 0), follow: null };
+  const cam = { az: 0.3, el: 0.1, zoom: 1, tAz: 0.3, tEl: 0.1, tZoom: 1, target: new THREE.Vector3(0, T.H * 0.475, 0), follow: null };
   function fitDist() {
     const f = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
     const freeV = Math.max(0.35, 1 - (44 + 96) / Math.max(1, window.innerHeight));
@@ -155,7 +155,13 @@ function start() {
 
   // ── picking
   const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2(), _v = new THREE.Vector3();
-  const tankBox = new THREE.Box3(new THREE.Vector3(-T.HX, 0, -T.HZ), new THREE.Vector3(T.HX, T.H, T.HZ));
+  // the tank can grow, so its box is recomputed whenever it is upgraded
+  const tankBox = new THREE.Box3();
+  function updateTankBox() {
+    tankBox.min.set(-T.HX, 0, -T.HZ);
+    tankBox.max.set(T.HX, T.H, T.HZ);
+  }
+  updateTankBox();
   const rayAt = (x, y) => { ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1); raycaster.setFromCamera(ndc, camera); return raycaster.ray; };
   // where the pointer's ray enters the water volume (or the mid-plane if it misses)
   function tankEntry(ray) {
@@ -173,7 +179,7 @@ function start() {
     let best = null, bd = 1e9;
     for (const f of fishSys.fishes) {
       const [sx, sy] = toScreen(f.x, f.y, f.z);
-      const rad = Math.max(16, f.len * (0.6 + 0.4 * f.growth / f.sp.growMax) * (f.sp.upright ? 0.55 : f.sp.jelly ? 0.6 : 0.5) * (1 + 0.35 * f.puff) * pxPerUnit(f.x, f.y, f.z));
+      const rad = Math.max(16, f.len * (0.6 + 0.4 * f.growth / f.sp.growMax) * (f.sp.upright ? 0.55 : (f.sp.jelly || f.sp.float) ? 0.6 : 0.5) * (1 + 0.35 * f.puff) * pxPerUnit(f.x, f.y, f.z));
       const d = Math.hypot(sx - px, sy - py);
       if (d < rad && d < bd) { bd = d; best = f; }
     }
@@ -265,6 +271,7 @@ function start() {
   // one actionable suggestion for the goals panel. It only restates rules the tank already has.
   function nextHint() {
     const fs = fishSys.fishes, st = stats();
+    const nextTank = TANKS[state.tank + 1];
     if (st.hungry > 0) return `有 ${st.hungry} 条鱼饿了，${IS_TOUCH ? '点它们或点标题栏的投喂按钮' : '点它们或按 F 投喂'}`;
     if (fs.length < 3 && fishRoom() > 0 && state.coins >= cheapestFish()) return '再放几条鱼，鱼多了才热闹';
     const adult = fs.find((f) => stageOf(f) === '成鱼');
@@ -273,6 +280,7 @@ function start() {
     if (fishSys.eggs.length) return `卵还要 ${Math.max(1, Math.ceil(Math.min(...fishSys.eggs.map((e) => e.t)) / 60))} 分钟孵化`;
     const offer = shopData().offers.find((o) => o.price <= state.coins);
     if (offer && fishRoom() > 0) return `鱼店今天有 ${offer.name}，买得起`;
+    if (nextTank && state.coins >= nextTank.price) return `鱼缸可以升级成${nextTank.name}了，去设置里换一个大一点的`;
     return '慢慢养，鱼不会死';
   }
   function refreshCounts() {
@@ -479,7 +487,7 @@ function start() {
   const snapshot = () => ({
     fish: fishSys.serialize(), decor: decorSys.serialize(), eggs: fishSys.serializeEggs(),
     settings: { ...state.settings }, goals: goals.serialize(),
-    coins: state.coins, codex: state.codex, offers: state.offers, offerDay: state.offerDay,
+    coins: state.coins, codex: state.codex, offers: state.offers, offerDay: state.offerDay, tank: state.tank,
   });
   const save = (keepBackup) => writeSave(snapshot(), { keepBackup: !!keepBackup });
   const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(save, 1200); };
@@ -533,6 +541,7 @@ function start() {
         .map((o) => ({ id: o.id || uid(), sp: o.sp, mut: MUTATIONS.some((m) => m.id === o.mut) ? o.mut : null, price: Math.max(1, Math.floor(o.price)) }))
       : [];
     state.offerDay = typeof data.offerDay === 'string' ? data.offerDay : '';
+    state.tank = Number.isFinite(data.tank) ? Math.max(0, Math.min(TANKS.length - 1, Math.floor(data.tank))) : 0;
   }
   // whatever the tank already holds counts as seen, so an old save does not open with an empty codex
   function backfillCodex() {
@@ -546,10 +555,11 @@ function start() {
   function applySave(data) {
     fishSys.clear(); decorSys.clear(); select(null);
     state.leader = null; cam.follow = null;
+    loadMeta(data); applyTank(state.tank);            // the tank is built at its size before the fish go in
     fishSys.load(data.fish); decorSys.load(data.decor); fishSys.loadEggs(data.eggs);
     Object.assign(state.settings, data.settings || {});
     goals.load(data.goals);
-    loadMeta(data); backfillCodex(); rollOffers();
+    backfillCodex(); rollOffers();
     applySettings(); refreshCounts(); refreshBuffs(); syncPanels();
   }
   // a fresh tank: nothing in it but one free fry and enough coins for a first decoration
@@ -564,6 +574,34 @@ function start() {
     rollOffers();
     applySettings(); refreshCounts(); refreshBuffs(); syncPanels();
     return f;
+  }
+  // ── the tank itself can be upgraded: a bigger glass box, more swimming room, more fish and
+  // more decorations. Every step only grows, so nothing that is already in the tank is lost.
+  function tankState() {
+    const t = TANKS[state.tank] || TANKS[0], next = TANKS[state.tank + 1] || null;
+    return {
+      tier: state.tank, name: t.name, tip: t.tip, size: [t.W, t.H, t.D], fish: t.fish, decor: t.decor,
+      next: next ? { name: next.name, tip: next.tip, price: next.price, size: [next.W, next.H, next.D], fish: next.fish, decor: next.decor } : null,
+    };
+  }
+  function applyTank(tier) {
+    const t = setTankTier(tier);
+    state.tank = TANKS.indexOf(t);
+    tank.setSize();                                     // the glass box, the water and the light shafts are rebuilt at the new size
+    updateTankBox();
+    cam.target.set(0, T.H * 0.475, 0);
+    fishSys.setTankHeight?.(T.H / 6);                  // a taller tank gives the fish a taller band to swim in
+    if (ui) ui.setTank(tankState());
+    refreshCounts();
+  }
+  function upgradeTank() {
+    const next = TANKS[state.tank + 1];
+    if (!next) { toast('这已经是最大的缸了'); return false; }
+    if (!pay(next.price)) { sfx.error(); toast(`金币不够（${next.name}要 ${next.price} 金币）`); return false; }
+    applyTank(state.tank + 1);
+    save();
+    toast(`鱼缸换成了${next.name} · ${next.W} × ${next.H} × ${next.D}`);
+    return true;
   }
   // a full demo tank, used by the automated checks
   function seedDefault() {
@@ -634,6 +672,7 @@ function start() {
     reset: resetView,
     buy: (id) => buyOffer(id),
     roster: () => rosterRows(),
+    tankState: () => tankState(),
     clean: (on) => { if (ui.dlgOpen()) return; state.clean = on; ui.setClean(on); },
     pin: () => host.send({ type: 'topmost', value: !state.pin }),
     rosterPick(id) {
@@ -653,6 +692,7 @@ function start() {
       if (a === 'export') { exportSave(); return; }
       if (a === 'import') { importSave(); return; }
       if (a === 'restore') { restoreBackup(); return; }
+      if (a === 'upgradeTank') { upgradeTank(); return; }
       if (a === 'broken') { const raw = readBroken(); if (raw) showBroken(raw); else toast('没有损坏的存档'); return; }
       if (a === 'reset') { backupNow(); clearSave(); newGame(); goals.reset(); syncPanels(); save(); toast('鱼缸已重置：裸缸 + 一条小鱼'); return; }
       if (!s) return;
@@ -882,10 +922,11 @@ function start() {
   const rd = readSave();
   const saved = rd.data;
   if (saved) {
+    loadMeta(saved); applyTank(state.tank);            // build the tank at the size it was left at
     fishSys.load(saved.fish); decorSys.load(saved.decor); fishSys.loadEggs(saved.eggs);
     Object.assign(state.settings, saved.settings || {});
     goals.load(saved.goals);
-    loadMeta(saved); backfillCodex(); rollOffers();
+    backfillCodex(); rollOffers();
   } else {
     newGame();
     if (rd.broken) { keepBroken(rd.raw); showBroken(rd.raw); }       // never silently thrown away
@@ -978,6 +1019,7 @@ function start() {
     ready: true, state, cam, U, renderer, scene, camera, composer, bloom, cyber, attractor, idle, preview, species: SPECIES, life: LIFE,
     addFish: (sp, o) => fishSys.add(sp, o), addDecor: (t, o) => decorSys.add(t, o),
     feed: (x, z, n) => fx.dropFood(x, z, n), frame, save, snapshot, seedDefault, newGame, applySave, applyOffline, restoreBackup,
+    applyTank, upgradeTank, tankState, tanks: TANKS,
     readSave, readBackup, backupNow, greet: () => fishSys.greet(),
     setMode, select, pickFish, pickDecor, fish: fishSys.fishes, decor: decorSys.items, fx, fishSys, decorSys,
     goals, refreshBuffs, decorReach, ui, nextHint, priceParts,

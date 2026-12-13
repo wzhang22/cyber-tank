@@ -7,6 +7,28 @@ export const IN = { X: 4.5, Z: 2.5, Y0: 0.42, Y1: 5.0 };
 
 export const LIMITS = { FISH: 40, DECOR: 24, FOOD: 80 };
 
+// The tank itself can be upgraded: a bigger glass box means more swimming room, more fish and
+// more decorations. Every step only ever grows, so whatever is already in the tank stays exactly
+// where it is and nothing is ever thrown away.
+export const TANKS = [
+  { id: 'std', name: '标准缸', tip: '第一只玻璃缸', W: 10, H: 6, D: 6, fish: 40, decor: 24, price: 0 },
+  { id: 'wide', name: '宽屏缸', tip: '更宽更深，鱼游得更开', W: 12, H: 6.8, D: 7.2, fish: 52, decor: 30, price: 600 },
+  { id: 'grand', name: '巨缸', tip: '一面墙那么大的缸', W: 14, H: 7.6, D: 8.4, fish: 64, decor: 36, price: 2400 },
+];
+
+// Applies a tank size to the world constants. Everything else reads them when it runs, so the
+// whole tank grows in one call: the glass box, the swim bounds and the room for fish and props.
+export function setTankTier(i) {
+  const t = TANKS[Math.max(0, Math.min(TANKS.length - 1, Math.floor(i) || 0))];
+  T.W = t.W; T.H = t.H; T.D = t.D;
+  T.HX = t.W / 2; T.HZ = t.D / 2;
+  T.WATER = t.H - 0.5;                 // the water always stops half a unit below the rim
+  IN.X = T.HX - 0.5; IN.Z = T.HZ - 0.5;
+  IN.Y0 = 0.42; IN.Y1 = T.WATER - 0.5;
+  LIMITS.FISH = t.fish; LIMITS.DECOR = t.decor;
+  return t;
+}
+
 // Satiety points lost per second for a fish with decay 1.0 (100 → 0 in six hours).
 export const HUNGER_PER_SEC = 100 / (6 * 3600);
 

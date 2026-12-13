@@ -139,6 +139,9 @@ export function createUI(cb) {
     const seg = (k, opts) => `<div class="seg">${opts.map(([v, label]) => `<button data-k="${k}" data-v="${v}" class="${String(settings[k]) === String(v) ? 'on' : ''}">${label}</button>`).join('')}</div>`;
     const sv = cb.saveState ? cb.saveState() : { backupAt: 0, broken: false };
     const when = sv.backupAt ? new Date(sv.backupAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    const tk = cb.tankState ? cb.tankState() : null;
+    const tankGrp = tk ? `<div class="grp"><label>鱼缸</label><div class="tankinfo">现在是 <b>${tk.name}</b> · ${tk.size.join(' × ')}<br>最多 ${tk.fish} 条鱼 · ${tk.decor} 件装饰${tk.next ? `<br>下一缸 <b>${tk.next.name}</b> · ${tk.next.size.join(' × ')} · 最多 ${tk.next.fish} 条鱼 / ${tk.next.decor} 件装饰` : '<br>已经是最大的缸了'}</div></div>` : '';
+    const upBtn = tk && tk.next ? `<button data-act="upgradeTank" data-confirm="1" data-label="升级鱼缸 · ${tk.next.price}">升级鱼缸 · ${tk.next.price}</button>` : '';
     $('settings').innerHTML = `
       <div class="hd"><b>设置</b><button class="x" data-act="closeSet" title="关闭">✕</button></div>
       <div class="grp"><label>主题</label>${seg('theme', Object.entries(THEMES).map(([k, t]) => [k, t.name]))}</div>
@@ -146,7 +149,8 @@ export function createUI(cb) {
       <div class="grp"><label>声音</label>${seg('sound', [[true, '开'], [false, '关']])}</div>
       <div class="grp"><label>自动喂食</label>${seg('autoFeed', [[true, '开'], [false, '关']])}</div>
       <div class="grp"><label>画质</label>${seg('quality', [['high', '高'], ['low', '省电']])}</div>
-      <div class="btns"><button data-act="help">操作说明</button><button data-act="export">导出存档</button><button data-act="import">导入存档</button><button data-act="restore"${sv.backupAt ? '' : ' disabled'} title="${sv.backupAt ? `回到 ${when} 的鱼缸` : '还没有备份：导入存档或重置鱼缸时会自动留一份'}">恢复上一版</button>${sv.broken ? '<button data-act="broken">损坏的存档</button>' : ''}<button data-act="reset" class="warn" data-confirm="1" data-label="重置鱼缸">重置鱼缸</button></div>`;
+      ${tankGrp}
+      <div class="btns"><button data-act="help">操作说明</button>${upBtn}<button data-act="export">导出存档</button><button data-act="import">导入存档</button><button data-act="restore"${sv.backupAt ? '' : ' disabled'} title="${sv.backupAt ? `回到 ${when} 的鱼缸` : '还没有备份：导入存档或重置鱼缸时会自动留一份'}">恢复上一版</button>${sv.broken ? '<button data-act="broken">损坏的存档</button>' : ''}<button data-act="reset" class="warn" data-confirm="1" data-label="重置鱼缸">重置鱼缸</button></div>`;
   }
   $('settings').addEventListener('click', (e) => {
     const k = e.target.closest('[data-k]'), a = e.target.closest('[data-act]');
@@ -345,6 +349,7 @@ export function createUI(cb) {
     },
     showDlg, closeDlg, showBack, hideBack,
     setSettings(st) { settings = { ...st }; if ($('settings').classList.contains('show')) renderSettings(); },
+    setTank() { if ($('settings').classList.contains('show')) renderSettings(); },
     setTheme(th) {
       const s = document.documentElement.style;
       s.setProperty('--a', th.a); s.setProperty('--b', th.b);

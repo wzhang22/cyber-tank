@@ -27,8 +27,26 @@ export const SPECIES = [
   { id: 'seahorse', name: '海马', tip: '直立着游，喜欢用尾巴勾住水草和珊瑚', len: [0.55, 0.7], upright: true, perch: true, speed: 0.35, depth: [0.8, 3.6], turn: 1.4, pat: 9, kind: 4, cols: ['#ffc24a', '#19e6ff', '#2a1a06'], decay: 0.9, growMax: 40, price: 240, rarity: 1 },
   { id: 'dragon', name: '黄金龙鱼', tip: '披着金鳞的长身龙鱼，背鳍像一排船帆', len: [1.5, 1.8], h: 0.26, w: 0.2, ped: 0.1, sM: 0.3, eel: true, tail: { len: 0.1, spread: 0.05, fork: 0 }, dorsal: [0.15, 0.85, 0.14], speed: 0.75, depth: [1.0, 3.4], turn: 1.5, pat: 5, kind: 0, cols: ['#ffe14a', '#ff7a1a', '#a8650f'], decay: 1.2, growMax: 60, price: 600, rarity: 2 },
   { id: 'angler', name: '灯笼鱼', tip: '深海来的猎手，头顶的光球越养越亮', len: [0.7, 0.9], glow: true, speed: 0.5, depth: [0.6, 2.2], turn: 1.2, pat: 10, kind: 5, cols: ['#b46bff', '#ffe14a', '#120a26'], decay: 1.1, growMax: 55, price: 680, rarity: 2 },
+  // ── 新鱼种一律追加在末尾：SPECIES 的下标决定每条鱼的游动节奏，改动顺序会改掉已有鱼的摆动
+  { id: 'sword', name: '霓虹剑鱼', tip: '吻部拖着一柄发光长剑，偶尔会朝一个方向直线猛冲', len: [1.4, 1.75], h: 0.22, w: 0.13, ped: 0.05, sM: 0.4, bill: 0.35, tail: { len: 0.32, spread: 0.26, fork: 0.72 }, dorsal: [0.36, 0.66, 0.12], pect: 1.6, speed: 1.15, depth: [1.6, 4.4], turn: 2.6, pat: 16, kind: 0, cols: ['#bfe6ff', '#19e6ff', '#0b1830'], decay: 1.1, growMax: 55, price: 260, rarity: 1, dash: true },
+  { id: 'sail', name: '量子旗鱼', tip: '背鳍高得像一面旗，靠着水面游时会跃出水面', len: [1.5, 1.8], h: 0.3, w: 0.14, ped: 0.05, sM: 0.42, sailFin: true, tail: { len: 0.34, spread: 0.28, fork: 0.78 }, dorsal: [0.24, 0.76, 0.46], pect: 2.4, speed: 1.35, depth: [2.6, 4.9], turn: 2.4, pat: 17, kind: 0, cols: ['#ff7a1a', '#19e6ff', '#1a2038'], decay: 1.2, growMax: 60, price: 520, rarity: 2, jump: true },
+  { id: 'guppy', name: '光谱孔雀鱼', tip: '身上会闪过一片光谱的斑点，便宜到可以养一大群', len: [0.25, 0.35], h: 0.2, w: 0.09, ped: 0.05, tail: { len: 0.34, spread: 0.24, fork: 0.2 }, dorsal: [0.4, 0.72, 0.12], speed: 1.0, depth: [1.6, 4.2], turn: 3.4, pat: 18, kind: 0, school: true, cols: ['#ff5fa2', '#ffe14a', '#1a0b30'], decay: 1.3, growMax: 20, price: 25, rarity: 0 },
+  { id: 'catfish', name: '电路鲶鱼', tip: '贴着缸底慢慢爬，嘴角两撇触须一直晃', len: [1.0, 1.3], h: 0.24, w: 0.24, ped: 0.08, sM: 0.45, barbel: 0.18, tail: { len: 0.24, spread: 0.2, fork: 0.15 }, dorsal: [0.45, 0.68, 0.08], speed: 0.45, depth: [0.5, 1.6], turn: 1.6, pat: 19, kind: 0, cols: ['#7bffb2', '#3a2a1a', '#06201a'], decay: 0.9, growMax: 45, price: 190, rarity: 1 },
+  { id: 'salamander', name: '霓虹娃娃鱼', tip: '细长的身子贴着缸底爬，身上亮着一串霓虹灯', len: [1.3, 1.6], h: 0.17, w: 0.17, ped: 0.06, sM: 0.5, eel: true, legs: 4, tail: { len: 0.1, spread: 0.05, fork: 0 }, dorsal: [0.1, 0.95, 0.04], speed: 0.4, depth: [0.5, 2.0], turn: 2.0, pat: 20, kind: 0, cols: ['#b46bff', '#19e6ff', '#140a30'], decay: 0.9, growMax: 55, price: 460, rarity: 2 },
+  { id: 'mech-crab', name: '机械蟹', tip: '永远横着爬着走，两只大钳子偶尔开合', len: [0.7, 0.9], h: 0.26, w: 0.62, ped: 0.08, speed: 0.5, depth: [0.4, 1.6], turn: 1.6, pat: 11, kind: 6, mech: 'crab', cols: ['#ff9a3d', '#5d6c92', '#1a0b04'], decay: 0.9, growMax: 40, price: 240, rarity: 1, sideways: true },
+  { id: 'mech-turtle', name: '机械海龟', tip: '拱壳下面藏着四片金属桨鳍，慢慢划着水', len: [1.2, 1.5], h: 0.34, w: 0.5, ped: 0.08, speed: 0.35, depth: [0.6, 2.6], turn: 1.2, pat: 12, kind: 6, mech: 'turtle', cols: ['#7bffb2', '#34405e', '#06201a'], decay: 0.8, growMax: 55, price: 480, rarity: 2 },
+  { id: 'mech-octopus', name: '机械章鱼', tip: '六条金属触手慢慢摆动，还会换上别的霓虹配色', len: [0.9, 1.2], h: 0.4, w: 0.4, ped: 0.08, speed: 0.55, depth: [1.0, 4.0], turn: 1.4, pat: 13, kind: 7, mech: 'octopus', cols: ['#ff5fa2', '#b46bff', '#140a30'], decay: 0.9, growMax: 50, price: 540, rarity: 2 },
+  { id: 'mech-jelly', name: '机械水母', tip: '金属钟罩有节律地开合，上上下下慢慢漂着', len: [0.8, 1.05], h: 0.4, w: 0.4, ped: 0.08, float: true, speed: 0.25, depth: [2.0, 4.8], turn: 0, pat: 14, kind: 7, mech: 'jelly', cols: ['#19e6ff', '#c8d8ff', '#0b1830'], decay: 0.6, growMax: 40, price: 420, rarity: 2 },
+  { id: 'mech-drone', name: '潜航无人机', tip: '沿着一条缓慢的环形航线巡逻，顶灯一闪一闪', len: [0.8, 1.0], h: 0.3, w: 0.34, ped: 0.08, speed: 0.7, depth: [1.2, 4.6], turn: 1.6, pat: 15, kind: 8, cols: ['#ffe14a', '#5d6c92', '#1b2233'], decay: 0.8, growMax: 50, price: 700, rarity: 2, patrol: true },
 ];
-SPECIES.forEach((s, i) => { s.seed = i * 1.7 + 0.4; s.growMax = s.growMax || 40; });
+SPECIES.forEach((s, i) => { s.seed = i * 1.7 + 0.4; s.growMax = s.growMax || 40; s.baseDepth = s.depth.slice(); });
+
+// A taller tank gives the fish a taller band to swim in: every species keeps its own shape of
+// band, only stretched with the water column. The base band is kept so this can be called again.
+export function setTankHeight(k) {
+  const f = Number.isFinite(k) && k > 0 ? k : 1;
+  for (const s of SPECIES) s.depth = [s.baseDepth[0] * f, s.baseDepth[1] * f];
+}
 
 const NAMES = ['小光', '阿霓', '比特', '零号', '闪闪', '波波', '量子', '像素', '脉冲', '星尘', '回声', '信标', '哈希', '阿福', '泡泡', '豆包', '布丁', '麻薯', '团子', '年糕', '汤圆', '可乐', '雪碧', '奶茶', '咖啡', '芝士', '栗子', '核桃', '花生', '瓜子', '小七', '十一', '阿澈', '小满', '芒种', '冬至', '夏至', '惊蛰', '谷雨', '霜降', '小满', '云朵', '闪电', '磁带', '软盘', '光盘', '路由', '显卡', '风扇', '主板', '电池', '天线', '卫星', '彗星', '流星', '极光', '晨曦', '暮色', '午夜', '黎明'];
 const LEVELS = [[0, '陌生'], [20, '熟悉'], [50, '亲近'], [80, '挚友']];
@@ -36,6 +54,16 @@ const LEVELS = [[0, '陌生'], [20, '熟悉'], [50, '亲近'], [80, '挚友']];
 export const stageOf = (f) => (f.growth < f.sp.growMax * 0.3 ? '幼鱼' : f.growth < f.sp.growMax * 0.75 ? '亚成体' : '成鱼');
 export const levelOf = (f) => { let n = LEVELS[0][1]; for (const [v, name] of LEVELS) if (f.affection >= v) n = name; return n; };
 export const sizeOf = (f) => 1.35 * (0.6 + 0.4 * smoothstep(0, f.sp.growMax, f.growth));
+
+// 漂浮型：真正的水母（半透明、跟着水母的钟罩脉动）和机械水母（金属罩、上下漂）共用同一套漂动逻辑
+const floats = (k) => !!(k.jelly || k.float);
+
+// 机械章鱼会在几套霓虹配色之间慢慢切换
+const OCTO_PALETTES = [
+  ['#ff5fa2', '#b46bff', '#140a30'],
+  ['#19e6ff', '#7bffb2', '#06201a'],
+  ['#ffe14a', '#ff7a1a', '#2a1408'],
+].map((p) => p.map((h) => new THREE.Color(h)));
 
 // ───────────────────────────── growth ─────────────────────────────
 // Growth is kept in "points" (0..growMax) so old saves stay valid, but every source adds a
@@ -117,8 +145,28 @@ function fishGeometry(k) {
   } else strip(tailBase, tailEdge, 6, 0);
 
   const [d0, d1, dh] = k.dorsal;
-  strip((t) => { const s = lerp(d0, d1, t); return [X(s), top(s) * 0.97, 0]; },
-    (t) => { const s = lerp(d0, d1, t), h = dh * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.65)), 0.7) + 0.004; return [X(s) - h * 0.4, top(s) + h, 0]; }, k.eel ? 16 : 6, 1);
+  if (k.sailFin) {
+    // 一张立起来的帆：从背脊升起，帆的顶边向左右两边张开，所以正面看也是立体的
+    const N = 14, rows = [], pos = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, s = lerp(d0, d1, t);
+      const hgt = dh * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.65)), 0.7) + 0.006;
+      const zw = k.w * 0.78 * (0.25 + 0.75 * Math.sin(Math.PI * t));
+      const bx = X(s), by = top(s) * 0.96, ax = bx - hgt * 0.4, ay = top(s) + hgt;
+      rows.push([fb.v(bx, by, 0, 1, 1), fb.v(ax, ay, zw, 1, 1), fb.v(ax, ay, -zw, 1, 1)]);
+      pos.push({ bx, by, ax, ay });
+    }
+    for (let i = 0; i < N; i++) {
+      const A = rows[i], B = rows[i + 1], p = pos[i], q = pos[i + 1];
+      // 参照点在帆骨上：这样两片帆面的法线分别朝上、朝外
+      const cx = (p.ax + q.ax) / 2, cy = (p.by + q.by) / 2;
+      quadOut(fb, A[0], B[0], B[1], A[1], cx, cy, 0);
+      quadOut(fb, A[0], A[2], B[2], B[0], cx, cy, 0);
+    }
+  } else {
+    strip((t) => { const s = lerp(d0, d1, t); return [X(s), top(s) * 0.97, 0]; },
+      (t) => { const s = lerp(d0, d1, t), h = dh * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.65)), 0.7) + 0.004; return [X(s) - h * 0.4, top(s) + h, 0]; }, k.eel ? 16 : 6, 1);
+  }
   if (!k.eel) strip((t) => { const s = lerp(0.68, 0.82, t); return [X(s), -bot(s) * 0.97, 0]; },
     (t) => { const s = lerp(0.68, 0.82, t), h = 0.075 * Math.sin(Math.PI * Math.pow(t, 0.6)) + 0.004; return [X(s) - h * 0.5, -bot(s) - h, 0]; }, 4, -1);
 
@@ -143,6 +191,47 @@ function fishGeometry(k) {
     for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) {
       const i2 = (i + 1) % 6;
       fb.quad(rows[j][i], rows[j + 1][i], rows[j + 1][i2], rows[j][i2]);
+    }
+  }
+  // 剑鱼的长吻：一段向前伸出去、四棱收尖的刀刃（自带发光，是 part 5）
+  if (k.bill) {
+    const N = 10, x0 = 0.42, bl = k.bill, rows = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, x = x0 + bl * t;
+      const hh = lerp(0.042, 0.003, t), ww = lerp(0.04, 0.005, t);
+      rows.push([fb.v(x, hh, ww, 5, t), fb.v(x, hh, -ww, 5, t), fb.v(x, -hh, -ww, 5, t), fb.v(x, -hh, ww, 5, t)]);
+    }
+    for (let i = 0; i < N; i++) {
+      const A = rows[i], B = rows[i + 1], cx = x0 + bl * ((i + 0.5) / N);
+      for (let q = 0; q < 4; q++) {
+        const q2 = (q + 1) % 4;
+        quadOut(fb, A[q], A[q2], B[q2], B[q], cx, 0, 0);
+      }
+    }
+  }
+  // 鲶鱼的两撇触须：从嘴角伸出去、越靠尖端越细（part 6，着色器里单独摆动）
+  if (k.barbel) {
+    for (const side of [-1, 1]) {
+      const N = 8, rows = [];
+      for (let i = 0; i <= N; i++) {
+        const t = i / N;
+        const x = X(0.05) + k.barbel * (1.1 * Math.sin(t * 1.4) - 0.25 * t);
+        const y = -0.035 - 0.075 * t * t;
+        const z = side * (wid(0.05) * 0.85 + 0.055 * Math.sin(t * 1.2));
+        rows.push([fb.v(x, y + 0.007, z, 6, t), fb.v(x, y - 0.007, z, 6, t)]);
+      }
+      for (let i = 0; i < N; i++) {
+        const A = rows[i], B = rows[i + 1];
+        quadOut(fb, A[0], A[1], B[1], B[0], X(0.05), -0.05, side * wid(0.05));
+      }
+    }
+  }
+  // 娃娃鱼的四条小腿
+  if (k.legs) {
+    for (const side of [-1, 1]) {
+      for (const s of [0.3, 0.58]) {
+        cone(fb, X(s), -bot(s) * 0.75, side * wid(s) * 0.65, 0.05, -1, side * 0.5, 0.024, 0.085, 1);
+      }
     }
   }
   return fb.build();
@@ -387,6 +476,185 @@ function anglerGeometry() {
   return fb.build();
 }
 
+// ── 机械体（kind 6/7/8）共用的零件 ─────────────────────────────────────────
+// 一段方截面的锥形杆：从 A 到 B，aUp 从 0（根）走到 1（尖），着色器据此做步态摆动。
+function strut(fb, a, b, r0, r1, part, up0 = 0, up1 = 1) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+  const dl = Math.hypot(dx, dy, dz) || 1;
+  const ox = dx / dl, oy = dy / dl, oz = dz / dl;
+  let e1x = -oz, e1y = 0, e1z = ox, el = Math.hypot(e1x, e1z);
+  if (el < 1e-3) { e1x = 1; e1y = 0; e1z = 0; el = 1; }
+  e1x /= el; e1z /= el;
+  const e2x = oy * e1z - oz * e1y, e2y = oz * e1x - ox * e1z, e2z = ox * e1y - oy * e1x;
+  const ringAt = (p, r, up) => {
+    const out = [];
+    for (let i = 0; i < 4; i++) {
+      const ang = (i / 4) * TAU + Math.PI / 4, c = Math.cos(ang) * r, s = Math.sin(ang) * r;
+      out.push(fb.v(p[0] + e1x * c + e2x * s, p[1] + e1y * c + e2y * s, p[2] + e1z * c + e2z * s, part, up));
+    }
+    return out;
+  };
+  const A = ringAt(a, r0, up0), B = ringAt(b, r1, up1);
+  const cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2, cz = (a[2] + b[2]) / 2;
+  for (let i = 0; i < 4; i++) {
+    const i2 = (i + 1) % 4;
+    quadOut(fb, A[i], A[i2], B[i2], B[i], cx, cy, cz);
+  }
+}
+// 一片扁桨：从 R 到 T，沿 wdir 展开；aUp 从根走到尖。
+function blade(fb, r, t, wdir, w0, w1, part, N = 6) {
+  const rows = [];
+  for (let i = 0; i <= N; i++) {
+    const u = i / N;
+    const px = lerp(r[0], t[0], u), py = lerp(r[1], t[1], u), pz = lerp(r[2], t[2], u);
+    const w = lerp(w0, w1, u) * Math.sin(Math.PI * (0.12 + 0.88 * u));
+    rows.push([fb.v(px + wdir[0] * w, py + wdir[1] * w, pz + wdir[2] * w, part, u), fb.v(px - wdir[0] * w, py - wdir[1] * w, pz - wdir[2] * w, part, u)]);
+  }
+  for (let i = 0; i < N; i++) {
+    const A = rows[i], B = rows[i + 1];
+    fb.quad(A[0], A[1], B[1], B[0]);
+  }
+}
+// 绕 Y 轴的车削面：prof 是一串 [半径, 高度]。
+function lathe(fb, prof, part, upOf, scallop) {
+  const SEG = 22, rings = [];
+  prof.forEach(([r, y], j) => {
+    const ring = [];
+    for (let i = 0; i < SEG; i++) {
+      const a = (i / SEG) * TAU, rr = r * (scallop && j >= prof.length - 2 ? 1 + 0.05 * Math.sin(a * 8) : 1);
+      ring.push(fb.v(Math.cos(a) * rr, y, Math.sin(a) * rr, part, upOf ? upOf(j / (prof.length - 1)) : j / (prof.length - 1)));
+    }
+    rings.push(ring);
+  });
+  for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < SEG; i++) {
+    const i2 = (i + 1) % SEG;
+    quadOut(fb, rings[j][i], rings[j + 1][i], rings[j + 1][i2], rings[j][i2], 0, (prof[j][1] + prof[j + 1][1]) / 2, 0);
+  }
+  return rings;
+}
+// 一圈平环（发光的裙边）
+function annulus(fb, r0, r1, y, part, N = 28) {
+  const a0 = [], a1 = [];
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * TAU, c = Math.cos(a), s = Math.sin(a);
+    a0.push(fb.v(c * r0, y, s * r0, part, 0));
+    a1.push(fb.v(c * r1, y, s * r1, part, 1));
+  }
+  for (let i = 0; i < N; i++) { const j = (i + 1) % N; fb.quad(a0[i], a0[j], a1[j], a1[i]); }
+}
+// 一只椭球壳（壳体、机身）
+function ellipsoid(fb, cx, rx, ry, rz, part, seg = 14, ring = 20, upOf) {
+  const rings = [];
+  for (let j = 0; j <= seg; j++) {
+    const u = (2 * j) / seg - 1, r = Math.sqrt(Math.max(0, 1 - u * u)), rr = [];
+    for (let i = 0; i < ring; i++) {
+      const a = (i / ring) * TAU;
+      rr.push(fb.v(cx + rx * u, ry * r * Math.cos(a), rz * r * Math.sin(a), part, upOf ? upOf(j / seg) : Math.cos(a)));
+    }
+    rings.push(rr);
+  }
+  for (let j = 0; j < seg; j++) for (let i = 0; i < ring; i++) {
+    const i2 = (i + 1) % ring;
+    quadOut(fb, rings[j][i], rings[j + 1][i], rings[j + 1][i2], rings[j][i2], cx, 0, 0);
+  }
+  return rings;
+}
+
+// kind 6 —— 机械甲壳。mech: 'crab' 是扁平宽壳 + 两条大钳 + 六条分节腿；
+// 'turtle' 是圆拱壳 + 四片桨状鳍。腿与鳍的 aUp 表示从根到尖，着色器拿它做步态摆动。
+function mechShellGeometry(sp) {
+  const fb = new FB();
+  if (sp.mech === 'turtle') {
+    // ── 机械海龟：圆拱壳 + 头 + 四片桨鳍
+    ellipsoid(fb, 0, 0.4, 0.28, 0.35, 0, 14, 20);
+    annulus(fb, 0.2, 0.36, -0.02, 1, 24);                       // 壳沿的一圈金属边
+    strut(fb, [0.34, -0.02, 0], [0.44, -0.03, 0], 0.09, 0.07, 0, 0, 0.2);   // 脖子
+    ball(fb, 0.5, -0.02, 0, 0.1, 0, 0);                        // 头
+    for (const side of [-1, 1]) {
+      addEye(fb, 0.53, 0.03, side * 0.055, 0.03, 0.85);
+      strut(fb, [0.16, -0.08, side * 0.22], [0.28, -0.16, side * 0.44], 0.08, 0.06, 1, 0, 0.6);
+      blade(fb, [0.28, -0.16, side * 0.44], [0.46, -0.12, side * 0.58], [0.55, 0.83, 0], 0.05, 0.16, 1, 5);
+      strut(fb, [-0.24, -0.1, side * 0.2], [-0.34, -0.18, side * 0.38], 0.07, 0.05, 1, 0, 0.6);
+      blade(fb, [-0.34, -0.18, side * 0.38], [-0.48, -0.13, side * 0.48], [0.55, 0.83, 0], 0.05, 0.13, 1, 5);
+    }
+    cone(fb, -0.38, -0.06, 0, -1, -0.15, 0, 0.05, 0.13, 1);     // 小尾巴
+    return fb.build();
+  }
+  // ── 机械蟹：扁平宽壳 + 两条大钳 + 六条分节腿
+  ellipsoid(fb, 0.0, 0.34, 0.13, 0.4, 0, 12, 20);
+  annulus(fb, 0.14, 0.28, 0.05, 1, 24);                          // 壳顶的装甲边
+  for (const side of [-1, 1]) {
+    // 钳子：手臂 + 上下两片钳口（part 7 / part 8，着色器里开合）
+    strut(fb, [0.16, 0.0, side * 0.24], [0.48, 0.04, side * 0.34], 0.07, 0.06, 1, 0, 0.25);
+    strut(fb, [0.48, 0.04, side * 0.34], [0.62, 0.1, side * 0.33], 0.06, 0.05, 7, 0, 0.45);
+    strut(fb, [0.62, 0.1, side * 0.33], [0.92, 0.06, side * 0.28], 0.05, 0.014, 7, 0.45, 1);
+    strut(fb, [0.48, 0.0, side * 0.34], [0.62, -0.06, side * 0.33], 0.06, 0.05, 8, 0, 0.45);
+    strut(fb, [0.62, -0.06, side * 0.33], [0.92, -0.05, side * 0.28], 0.05, 0.014, 8, 0.45, 1);
+    // 六条腿：每条两节，向外下方伸
+    for (let i = 0; i < 3; i++) {
+      const x = 0.18 - i * 0.2;
+      strut(fb, [x, -0.05, side * 0.3], [x - 0.03, -0.01, side * 0.5], 0.045, 0.034, 1, 0, 0.5);
+      strut(fb, [x - 0.03, -0.01, side * 0.5], [x - 0.1, -0.26, side * 0.58], 0.034, 0.012, 1, 0.5, 1);
+    }
+    // 眼睛架在细杆上
+    strut(fb, [0.24, 0.07, side * 0.1], [0.33, 0.24, side * 0.14], 0.02, 0.015, 1, 0, 1);
+    addEye(fb, 0.35, 0.28, side * 0.15, 0.04, 0.9);
+  }
+  return fb.build();
+}
+
+// kind 7 —— 机械触手。mech: 'octopus' 是圆顶头 + 六条分节触手；
+// 'jelly' 是金属钟罩 + 四根硬质触手杆 + 一圈发光环。
+function mechArmGeometry(sp) {
+  const fb = new FB();
+  if (sp.mech === 'jelly') {
+    // ── 机械水母：金属钟罩 + 发光环 + 四根硬杆
+    lathe(fb, [[0.0, 0.42], [0.13, 0.4], [0.26, 0.33], [0.35, 0.19], [0.4, 0.05], [0.41, -0.05], [0.37, -0.1]], 0, (t) => t);
+    annulus(fb, 0.28, 0.46, -0.14, 5, 30);                        // 罩沿的一圈发光环
+    strut(fb, [0, 0.4, 0], [0, 0.47, 0], 0.03, 0.02, 1, 0, 1);  // 顶部的小天线
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * TAU + 0.4, cx = Math.cos(a), cz = Math.sin(a);
+      strut(fb, [cx * 0.34, -0.08, cz * 0.34], [cx * 0.31, -0.36, cz * 0.31], 0.03, 0.022, 1, 0, 0.5);
+      strut(fb, [cx * 0.31, -0.36, cz * 0.31], [cx * 0.24, -0.74, cz * 0.24], 0.022, 0.008, 1, 0.5, 1);
+    }
+    return fb.build();
+  }
+  // ── 机械章鱼：圆顶头 + 六条分节触手
+  lathe(fb, [[0.0, 0.36], [0.13, 0.35], [0.25, 0.29], [0.34, 0.18], [0.39, 0.05], [0.4, -0.04], [0.35, -0.09]], 0, (t) => t);
+  annulus(fb, 0.28, 0.38, -0.09, 1, 26);                       // 头与触手之间的金属颈圈
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * TAU + 0.25, cx = Math.cos(a), cz = Math.sin(a);
+    strut(fb, [cx * 0.26, -0.05, cz * 0.26], [cx * 0.4, -0.24, cz * 0.4], 0.065, 0.048, 1, 0, 0.34);
+    strut(fb, [cx * 0.4, -0.24, cz * 0.4], [cx * 0.36, -0.46, cz * 0.36], 0.048, 0.03, 1, 0.34, 0.68);
+    strut(fb, [cx * 0.36, -0.46, cz * 0.36], [cx * 0.24, -0.68, cz * 0.24], 0.03, 0.012, 1, 0.68, 1);
+  }
+  for (const side of [-1, 1]) {
+    strut(fb, [0.1, 0.16, side * 0.16], [0.14, 0.2, side * 0.28], 0.03, 0.024, 1, 0, 1);
+    addEye(fb, 0.15, 0.2, side * 0.3, 0.05, 0.85);
+  }
+  ball(fb, 0, 0.36, 0, 0.05, 5, 1);                            // 头顶的小灯
+  return fb.build();
+}
+
+// kind 8 —— 潜航无人机：硬壳机身 + 侧面推进鳍 + 顶部一盏会闪的灯。
+function mechDroneGeometry() {
+  const fb = new FB();
+  ellipsoid(fb, 0, 0.38, 0.15, 0.15, 0, 14, 20);
+  cone(fb, 0.3, 0, 0, 1, 0, 0, 0.1, 0.16, 0);                     // 头锥
+  cone(fb, -0.34, 0, 0, -1, 0, 0, 0.09, 0.16, 0);                  // 尾喷口
+  annulus(fb, 0.04, 0.12, -0.09, 5, 20);                          // 机腹的指示环
+  annulus(fb, 0.07, 0.13, -0.02, 5, 20);                          // 尾喷口的指示环
+  for (const side of [-1, 1]) {
+    // 两条后掠的推进臂，臂端是一盏小灯
+    strut(fb, [0.08, -0.01, side * 0.11], [-0.26, -0.03, side * 0.29], 0.04, 0.022, 1, 0, 1);
+    ball(fb, -0.28, -0.03, side * 0.3, 0.032, 5, 1);
+    addEye(fb, 0.34, 0.03, side * 0.055, 0.035, 0.8);              // 头部两侧的镜头
+  }
+  strut(fb, [0, 0.12, 0], [0, 0.22, 0], 0.024, 0.02, 1, 0, 1);
+  ball(fb, 0, 0.25, 0, 0.055, 5, 1);                                // 顶灯（会闪）
+  return fb.build();
+}
+
 // ───────────────────────────── shaders ─────────────────────────────
 const FISH_VS = /* glsl */ `
 attribute float aPart; attribute float aUp; attribute vec2 aEye;
@@ -399,6 +667,10 @@ void main(){
   if (uKind < 0.5) {                       // fish / eel: travelling wave down the body, plus a bend into turns
     float w = s * (uW0 + (1.0 - uW0) * s);
     p.z += sin(s * uWave - uPhase) * uAmp * w + uTurn * w * 0.35;
+    if (aPart > 5.5) {                     // the catfish's whiskers: they trail behind the head
+      p.z += sin(uTime * 2.6 + uSeed * 20.0 + aUp * 2.2) * 0.055 * aUp;
+      p.y += cos(uTime * 2.1 + uSeed * 11.0) * 0.03 * aUp;
+    }
   } else if (uKind < 1.5) {                // ray: wings flap
     p.y += sin(uPhase * 0.6 - aUp * 2.4 + 0.8) * aUp * aUp * 0.3 * uAmp;
     p.z += uTurn * s * s * 0.2;
@@ -423,9 +695,33 @@ void main(){
     p.x += sin(uPhase * 0.5 - aUp * 3.2 + 1.3) * uAmp * 0.4 * t;
     p.y += sin(uPhase * 0.5) * 0.02;
     if (aPart > 0.5 && aPart < 1.5) p.z += sin(uTime * 16.0 + p.y * 26.0) * 0.022;
-  } else {                                 // angler: the lure sways and the bulb follows it
+  } else if (uKind < 5.5) {                // angler: the lure sways and the bulb follows it
     p.z += sin(uPhase * 0.5 + aUp * 2.5) * (0.03 + uAmp * 0.7) * aUp * step(3.5, aPart);
     p.z += sin(s * 4.0 - uPhase) * uAmp * 0.45 * s * s + uTurn * s * s * 0.15;
+  } else if (uKind < 6.5) {                // mech shell: the legs step, the flippers paddle, the claws open
+    float t = aUp;
+    float jaw = 0.5 + 0.5 * sin(uTime * 0.9 + uSeed * 20.0);
+    if (aPart > 6.5 && aPart < 7.5) p.y += (0.015 + 0.055 * jaw) * t;      // 上钳口张开
+    else if (aPart > 7.5) p.y -= (0.015 + 0.055 * jaw) * t;                // 下钳口张开
+    else if (aPart > 0.5 && aPart < 1.5) {
+      p.x += sin(uTime * 3.4 + t * 2.6 + uSeed * 30.0) * t * 0.075;       // 步态
+      p.y += cos(uTime * 3.4 + t * 2.6 + uSeed * 30.0) * t * t * 0.03;
+    }
+    p.z += uTurn * 0.6 * (0.5 - p.x);
+  } else if (uKind < 7.5) {                // mech arms: the tentacles wave, the bell breathes
+    float t = aUp;
+    if (aPart > 0.5 && aPart < 1.5) {
+      p.x += sin(uTime * 1.7 + t * 4.6 + uSeed * 20.0) * t * 0.085;
+      p.z += cos(uTime * 1.4 + t * 3.9 + uSeed * 13.0) * t * 0.065;
+      p.y -= t * 0.025;
+    }
+    float c = spow(0.5 + 0.5 * sin(uTime * 1.6 + uSeed * 10.0), 2.0);
+    if (aPart < 0.5) { p.xz *= mix(1.0, 0.84, c * aUp * 0.7); p.y += c * aUp * 0.05; }
+    else if (aPart > 4.5) p.y += c * 0.02;                                 // 发光环跟着呼吸
+  } else {                                 // mech drone: the thrusters buzz, the hull rocks a little
+    if (aPart > 0.5 && aPart < 1.5) p.x += sin(uTime * 32.0) * 0.007;
+    p.y += sin(uTime * 2.3 + uSeed * 20.0) * 0.006;
+    p.z += uTurn * 0.5 * (0.5 - p.x);
   }
   vLocal = position; vPart = aPart; vUp = aUp; vEye = aEye;
   vec4 wp = modelMatrix * vec4(p, 1.0);
@@ -458,7 +754,35 @@ void main(){
     col = uColC * 0.3 + g;
     alpha *= uAlpha;
   } else {
-    if (uKind > 0.5 && uKind < 1.5) {       // ray: circuit lattice on the wings
+    if (uKind > 5.5) {                     // the mechanical ones: brushed metal, circuit lattice, blinking lamps
+      vec3 L = normalize(vec3(0.4, 0.85, 0.55));
+      vec3 H = normalize(V + L);
+      float spec = pow(max(dot(N, H), 0.0), 40.0);
+      float broad = pow(max(dot(N, H), 0.0), 6.0);
+      float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+      if (vPart > 4.5) {                   // a lamp or a glowing ring
+        float b = fract(uTime * 0.8 + uSeed * 9.0);
+        float blink = mix(1.0, 0.22, step(0.16, b));
+        col = uColC * 0.35;
+        g = uColA * (0.9 + 2.0 * uGlow) * blink + uColB * 0.35 * blink;
+      } else if (vPart > 1.5) {            // the lens / the eye
+        col = vec3(0.0);
+        g = (uColA * 1.5 + 0.35) * ss(0.34, 0.56, length(vEye)) + uColA * rim * 0.5;
+      } else if (vPart > 0.5) {            // legs, flippers, tentacles: dark steel
+        col = uColC * 0.7;
+        g = uColB * (0.12 + 0.3 * rim) + uColA * spec * 0.5 + vec3(1.0) * spec * 0.2;
+      } else {                             // the shell: metal plates with a circuit lattice
+        float dens = 11.0 + mod(uPat, 4.0) * 3.0;        // every machine has its own circuit board
+        vec2 cell = vec2(vLocal.x * dens + vLocal.z * 5.0, (vLocal.y + vLocal.z * 1.6) * (dens + 7.0));
+        vec2 cf = abs(fract(cell) - 0.5);
+        float line = ss(0.45, 0.5, max(cf.x, cf.y));
+        float dots = step(0.95, hash21(floor(cell) + uSeed * 23.0));
+        float plate = ss(0.42, 0.5, abs(fract(vLocal.x * 5.0 + vLocal.z * 1.2) - 0.5));
+        col = mix(uColC * 0.5, uColB * 0.5, 0.3 + 0.5 * plate);
+        g = uColA * (line * 0.22 + dots * 0.8) * (0.4 + 0.6 * rim)
+          + uColB * broad * 0.4 + uColA * rim * 0.45 + vec3(1.0) * spec * 0.55;
+      }
+    } else if (uKind > 0.5 && uKind < 1.5) {       // ray: circuit lattice on the wings
       vec2 cell = vec2(abs(vLocal.z) * 10.0, s * 8.0);
       vec2 cf = abs(fract(cell) - 0.5);
       float line = ss(0.44, 0.5, max(cf.x, cf.y));
@@ -467,6 +791,9 @@ void main(){
       g += uColB * ss(0.4, 0.5, abs(vLocal.z)) * 0.6 + uColA * fres * 0.35;
       g += uColB * (1.0 - ss(0.0, 0.03, abs(vLocal.z))) * 0.35;
       col = uColC;
+    } else if (vPart > 5.5) {              // the catfish's whiskers: they glow brighter towards the tip
+      col = uColC;
+      g = mix(uColA, uColB, vUp) * (0.25 + 1.1 * vUp);
     } else if (vPart > 4.5) {              // angler: the bulb on the lure, brighter as the fish gets to know you
       col = uColC * 0.4; g = uColB * (0.9 + 2.4 * uGlow) * (0.75 + 0.25 * sin(uTime * 3.0 + uSeed * 20.0));
     } else if (vPart > 3.5) {              // angler: the lure
@@ -521,12 +848,42 @@ void main(){
       float ridge = (1.0 - ss(0.0, 0.05, abs(vLocal.z))) * (1.0 - ss(0.0, 0.3, vUp));
       g = uColA * (0.14 + ring * 0.5) + uColB * fres * 0.55 + uColA * ridge * 0.5;
       col = uColC * (0.7 + 0.5 * vUp);
-    } else {                               // angler: dark body, glowing freckles, a lit jaw
+    } else if (uPat < 10.5) {              // angler: dark body, glowing freckles, a lit jaw
       vec2 cell = vLocal.xy * 7.0;
       float fr = (1.0 - ss(0.1, 0.24, length(fract(cell) - 0.5))) * step(0.62, hash21(floor(cell) + uSeed * 7.0));
       float jaw = (1.0 - ss(0.0, 0.07, abs(vLocal.y + 0.05))) * ss(0.15, 0.4, vLocal.x);
       g = uColA * (fr * 0.6 + fres * 0.4) + uColB * jaw * 0.45;
       col = uColC * (0.65 + 0.4 * vUp);
+    } else if (uPat < 16.5) {              // swordfish: a dark body with one long glowing line
+      float line = (1.0 - ss(0.05, 0.2, abs(vUp - 0.02))) * (1.0 - ss(0.72, 0.95, s));
+      g = uColB * line * 1.35 + uColA * fres * 0.3 + uColB * smoothstep(0.7, 1.0, s) * 0.55;
+      col = uColC * 0.85;
+    } else if (uPat < 17.5) {              // sailfish: hot orange with cyan stripes under the sail
+      float band = ss(0.3, 0.42, abs(fract(vUp * 2.5 + vLocal.x * 1.2) - 0.5));
+      float belly = 1.0 - ss(0.0, 0.14, abs(vUp + 0.5));
+      g = uColA * (0.72 + 0.28 * band) * (0.6 + 0.4 * fres) + uColB * band * 0.5 + uColB * belly * 0.45;
+      col = uColC * 0.85;
+      col = uColC * 0.85;
+    } else if (uPat < 18.5) {              // guppy: a whole spectrum of speckles
+      vec2 cell = vLocal.xy * 20.0;
+      vec2 id = floor(cell);
+      float dot2 = step(0.5, hash21(id + uSeed * 13.0));
+      vec3 tone = mix(uColA, uColB, hash21(id + uSeed * 29.0));
+      g = tone * (0.22 + 0.55 * dot2) + uColA * fres * 0.7 + uColB * (1.0 - ss(0.0, 0.25, abs(vUp))) * 0.25;
+      col = uColC;
+    } else if (uPat < 19.5) {              // catfish: a dark back with glowing circuit traces
+      vec2 cell = vec2(vLocal.x * 10.0, vUp * 5.0);
+      float tr = ss(0.46, 0.5, max(abs(fract(cell.x) - 0.5), abs(fract(cell.y) - 0.5)));
+      float fr = step(0.72, hash21(floor(cell) + uSeed * 17.0));
+      float back = ss(0.0, 0.5, vUp);
+      g = uColA * (tr * 0.35 + fr * 0.5) * (0.4 + 0.6 * back) + uColB * (0.18 + 0.4 * back) + uColA * fres * 0.3;
+      col = uColC * 0.8;
+    } else {                               // salamander: a string of neon dots and a bright head
+      vec2 cell = vec2(vLocal.x * 12.0, vUp * 7.0);
+      float dot2 = (1.0 - ss(0.08, 0.22, length(fract(cell) - 0.5))) * step(0.52, hash21(floor(cell) + uSeed * 23.0));
+      float head = 1.0 - ss(0.0, 0.16, s);
+      g = uColB * dot2 * 1.0 + uColA * head * 0.45 + uColA * fres * 0.4;
+      col = uColC * 0.85;
     }
     col = col * (0.35 + 0.65 * max(dot(N, normalize(vec3(0.3, 1.0, 0.5))), 0.0)) + g;
     col += uFloor * 0.09 * max(-N.y, 0.0);                 // light bounced up from the glowing floor
@@ -576,8 +933,26 @@ export function createFishSystem(scene, U, hooks) {
   const schoolCache = {};
   let rescued = 0, mended = 0;      // fish put back in the water / saves whose positions had to be replaced
 
+  // 水花：旗鱼跃出水面时，水面上要有一圈光环。主线程没有把 onSplash 钩子交给鱼系统，
+  // 所以这里自己画一个（如果将来主线程接上了这个钩子，就两个一起用）。
+  const splashRing = new THREE.Mesh(new THREE.RingGeometry(0.66, 1, 36), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  splashRing.rotation.x = -Math.PI / 2;
+  splashRing.position.y = T.WATER;
+  splashRing.visible = false;
+  splashRing.renderOrder = 8;
+  scene.add(splashRing);
+  let splashT = 0;
+  function splash(x, z) {
+    splashRing.position.set(clamp(x, -IN.X, IN.X), T.WATER, clamp(z, -IN.Z, IN.Z));
+    splashRing.material.opacity = 0.85;
+    splashRing.scale.setScalar(0.2);
+    splashRing.visible = true;
+    splashT = 0.85;
+    hooks.onSplash?.(x, z);
+  }
+
   const geometry = (sp) => {
-    if (!geoCache.has(sp.id)) geoCache.set(sp.id, sp.kind === 2 ? jellyGeometry() : sp.kind === 1 ? rayGeometry() : sp.kind === 3 ? pufferGeometry() : sp.kind === 4 ? seahorseGeometry() : sp.kind === 5 ? anglerGeometry() : fishGeometry(sp));
+    if (!geoCache.has(sp.id)) geoCache.set(sp.id, sp.kind === 2 ? jellyGeometry() : sp.kind === 1 ? rayGeometry() : sp.kind === 3 ? pufferGeometry() : sp.kind === 4 ? seahorseGeometry() : sp.kind === 5 ? anglerGeometry() : sp.kind === 6 ? mechShellGeometry(sp) : sp.kind === 7 ? mechArmGeometry(sp) : sp.kind === 8 ? mechDroneGeometry() : fishGeometry(sp));
     return geoCache.get(sp.id);
   };
 
@@ -614,6 +989,11 @@ export function createFishSystem(scene, U, hooks) {
       // an activity with another fish or with a decoration
       cuddleT: 0, cx: 0, cy: 0, napT: 0, napCd: rnd(20, 70), greetT: 0, greetX: 0, greetY: 0,
       act: null, scootT: 0, scootH: 0, heartAt: 0,
+      // 每种鱼自己的招牌动作：冲刺（剑鱼）、跃出水面（旗鱼）、环形巡逻（无人机）
+      dashT: 0, dashCd: rnd(6, 14), dashH: 0,
+      jumpT: 0, jumpCd: rnd(6, 14), jumpVy: 0,
+      patrolA: rnd(0, TAU), patrolSet: false, pCx: 0, pCy: 0, pCz: 0, pR: 1.4,
+      octoT: rnd(0, 12),
     };
     f.bondSecs = f.bondLv * CARE.BOND_LEVEL_SECS;
     f.gx = f.x; f.gy = f.y; f.gz = f.z;
@@ -646,16 +1026,27 @@ export function createFishSystem(scene, U, hooks) {
     const L = f.len * sizeOf(f), k = f.sp;
     const sc = L * (f.spawn < 1 ? Math.max(0.001, easeOutBack(clamp(f.spawn, 0, 1))) : 1);
     f.mesh.scale.setScalar(sc);
-    if (k.jelly) f.mesh.rotation.set(f.vz * 1.2, f.seed * 6, -f.vx * 1.2);
+    if (floats(k)) f.mesh.rotation.set(f.vz * 1.2, f.seed * 6, -f.vx * 1.2);
     else if (k.upright) f.mesh.rotation.set(0, -f.heading, 0);
+    else if (k.sideways) f.mesh.rotation.set(f.bank, -f.heading - Math.PI / 2, f.pitch, 'YZX');   // 机械蟹永远侧对前进方向
     else { _e.set(f.bank, -f.heading, f.pitch, 'YZX'); f.mesh.quaternion.setFromEuler(_e); }
     f.mesh.position.set(f.x, f.y, f.z);
     const u = f.mat.uniforms;
-    u.uPhase.value = k.jelly ? f.cycle : f.phase;
+    u.uPhase.value = floats(k) ? f.cycle : f.phase;
     u.uAmp.value = f.amp; u.uTurn.value = f.turn;
     u.uPuff.value = f.puff; u.uGlow.value = 0.4 + 0.6 * f.affection / 100;
     u.uFlash.value = f.flash; u.uSel.value = f.sel ? 0.6 + 0.4 * Math.sin(U.uTime.value * 5) : 0;
-    let sy = f.y + L * (k.upright ? 0.5 : k.jelly ? 0.35 : 0.28) + 0.32;
+    // 机械章鱼换配色：每 12 秒换一次，用 2.5 秒平滑过渡
+    if (k.mech === 'octopus' && !f.mut) {
+      f.octoT += dt || 0;
+      const n = OCTO_PALETTES.length, idx = Math.floor(f.octoT / 12) % n;
+      const t = clamp((f.octoT % 12) / 2.5, 0, 1);
+      const to = OCTO_PALETTES[idx], from = OCTO_PALETTES[(idx + n - 1) % n];
+      u.uColA.value.copy(from[0]).lerp(to[0], t);
+      u.uColB.value.copy(from[1]).lerp(to[1], t);
+      u.uColC.value.copy(from[2]).lerp(to[2], t);
+    }
+    let sy = f.y + L * (k.upright ? 0.5 : floats(k) ? 0.35 : 0.28) + 0.32;
     if (f.spriteKind === 'zz' && f.spriteT > 0) sy += 0.1 + 0.08 * Math.sin(U.uTime.value * 1.6 + f.seed * 9);   // a sleeping fish breathes out its Zs
     f.sprite.position.set(f.x, sy, f.z);
     const sm = f.sprite.material;
@@ -679,6 +1070,7 @@ export function createFishSystem(scene, U, hooks) {
     f.vx = 0; f.vy = 0; f.vz = 0;
     f.gx = f.x; f.gy = f.y; f.gz = f.z; f.retarget = 0;
     f.target = null; f.act = null; f.cuddleT = 0; f.greetT = 0; f.napT = 0; f.scootT = 0;
+    f.dashT = 0; f.jumpT = 0; f.jumpVy = 0;
     if (f.spriteKind === 'zz') f.spriteT = 0;
     if (++rescued <= 5) console.warn(`[fish] ${f.name} 的坐标出现了非法值，已放回水里`);
   }
@@ -690,7 +1082,7 @@ export function createFishSystem(scene, U, hooks) {
   function wake(f) { if (f.napT > 0) { f.napT = 0; f.napCd = rnd(LIFE.NAP_COOLDOWN[0], LIFE.NAP_COOLDOWN[1]); f.retarget = 0; } if (f.spriteKind === 'zz') f.spriteT = 0; }
   // 贴贴: swim to the front glass and rub along it
   function startCuddle(f, x) {
-    if (f.sp.jelly) return false;
+    if (floats(f.sp)) return false;
     wake(f); endAct(f); f.greetT = 0;
     f.cuddleT = rnd(LIFE.CUDDLE_SECS[0], LIFE.CUDDLE_SECS[1]);
     f.cx = clamp(x ?? f.x + rnd(-1, 1), -IN.X * 0.8, IN.X * 0.8);
@@ -699,7 +1091,7 @@ export function createFishSystem(scene, U, hooks) {
   }
   // 打盹: doze off where it is; a 伙伴 that is close by dozes off with it
   function startNap(f, alone) {
-    if (f.sp.jelly || f.satiety < LIFE.NAP_MIN_SATIETY) return false;
+    if (floats(f.sp) || f.satiety < LIFE.NAP_MIN_SATIETY) return false;
     endAct(f); f.cuddleT = 0; f.greetT = 0;
     f.napT = rnd(LIFE.NAP_SECS[0], LIFE.NAP_SECS[1]);
     f.napCd = f.napT + rnd(LIFE.NAP_COOLDOWN[0], LIFE.NAP_COOLDOWN[1]);
@@ -712,7 +1104,7 @@ export function createFishSystem(scene, U, hooks) {
   const USE = { arch: 'through', portal: 'through', treasure: 'perch', kelp: 'hide' };
   function startDecorUse(f, d) {
     const sub = d && USE[d.def.id];
-    if (!sub || busy(f) || f.satiety < 30 || f.sp.jelly) return false;
+    if (!sub || busy(f) || f.satiety < 30 || floats(f.sp)) return false;
     f.act = { type: 'decor', sub, d, t: sub === 'through' ? 10 : rnd(6, 12), stage: 0 };
     return true;
   }
@@ -722,7 +1114,7 @@ export function createFishSystem(scene, U, hooks) {
     let pairs = 0;
     for (const f of fishes) if (f.act && f.act.pair && f.act.other && f.id < f.act.other.id) pairs++;
     if (pairs >= LIFE.SOCIAL_MAX) return;
-    const cand = fishes.filter((f) => !f.sp.jelly && !f.target && !f.led && !busy(f) && f.satiety >= 30 && f.excited < 0.3 && sane(f));
+    const cand = fishes.filter((f) => !floats(f.sp) && !f.target && !f.led && !busy(f) && f.satiety >= 30 && f.excited < 0.3 && sane(f));
     if (cand.length < 2) return;
     const a = pick(cand);
     let b = null, bd = LIFE.SOCIAL_RANGE;
@@ -739,7 +1131,7 @@ export function createFishSystem(scene, U, hooks) {
   }
   // 回来啦: the fish come to the front glass to say hello
   function greet() {
-    const list = fishes.filter((f) => !f.sp.jelly && !f.target).slice(0, 10);
+    const list = fishes.filter((f) => !floats(f.sp) && !f.target).slice(0, 10);
     list.forEach((f, i) => {
       wake(f); endAct(f); f.cuddleT = 0;
       f.greetT = rnd(6, 9);
@@ -865,6 +1257,20 @@ export function createFishSystem(scene, U, hooks) {
       const idleAt = env.idle && env.idle.active ? env.idle : null;
       if (!follow) f.excited = Math.max(0, f.excited - dt * 0.4);
       const ld = env.leader && env.leader !== f && stageOf(f) !== '成鱼' ? env.leader : null;
+      // 冲刺（剑鱼）与跃出水面（旗鱼）：两个计时器各自独立，触发时不会打断别的动作
+      if (k.dash) {
+        f.dashCd -= dt;
+        if (f.dashT > 0) f.dashT -= dt;
+        else if (f.dashCd <= 0 && !follow && !busy(f)) { f.dashCd = rnd(10, 18); f.dashT = 1.5; f.dashH = f.heading + rnd(-0.5, 0.5); }
+      }
+      if (k.jump) {
+        f.jumpCd -= dt;
+        if (f.jumpCd <= 0 && !follow && !busy(f) && f.y > T.WATER - 1.7) {
+          f.jumpCd = rnd(10, 22); f.jumpT = 1.4; f.jumpVy = 5.0;
+          splash(f.x, f.z);                           // 水面上一圈水花
+          hooks.onBubbles?.(f);                      // 溅起的水滴
+        }
+      }
       if (follow) {
         f.cuddleT = 0; f.greetT = 0; wake(f); endAct(f);
         // every fish follows, from the first second; affection and personality tighten the circle
@@ -940,6 +1346,14 @@ export function createFishSystem(scene, U, hooks) {
           arrive = 0.15; want = Math.max(want, k.speed * 0.9); f.excited = 0;
           if (al < gap + 0.35) { A.bub -= dt; if (A.bub <= 0) { A.bub = 0.45; hooks.onBubbles?.(f); } }
         }
+      } else if (f.dashT > 0) {
+        // 冲刺: the swordfish rockets in a straight line
+        gx = f.x + Math.cos(f.dashH) * 3; gz = f.z + Math.sin(f.dashH) * 3; gy = f.y;
+        arrive = 0; want = Math.max(want, k.speed * 2.4);
+      } else if (f.jumpT > 0) {
+        // 跃出水面: the sailfish throws itself up out of the water
+        gx = f.x + Math.cos(f.heading) * 2; gz = f.z + Math.sin(f.heading) * 2; gy = f.y + 0.5;
+        arrive = 0; want = Math.max(want, k.speed * 1.6);
       } else if (ld) {
         // young fish trail the 领航鱼 and grow faster for it
         const back = 0.9 + L;
@@ -959,6 +1373,18 @@ export function createFishSystem(scene, U, hooks) {
         gy = c.y + f.oy * 0.8;
         gz = c.z + f.oz + Math.cos(time * 0.6 + f.seed * 17) * 0.25;
         arrive = 0.3; want *= clamp(Math.hypot(gx - f.x, gz - f.z) * 1.1, 0.6, 1.9);
+      } else if (k.patrol) {
+        // 巡逻: the drone keeps to a slow ring of its own
+        if (!f.patrolSet) {
+          f.patrolSet = true; f.patrolA = rnd(0, TAU);
+          f.pCx = rnd(-IN.X * 0.5, IN.X * 0.5); f.pCz = rnd(-IN.Z * 0.4, IN.Z * 0.4);
+          f.pCy = rnd(k.depth[0], k.depth[1]); f.pR = rnd(1.1, 2.0);
+        }
+        f.patrolA += dt * 0.13;
+        gx = f.pCx + Math.cos(f.patrolA) * f.pR;
+        gz = f.pCz + Math.sin(f.patrolA) * f.pR * 0.7;
+        gy = clamp(f.pCy + Math.sin(f.patrolA * 1.3) * 0.5, k.depth[0], k.depth[1]);
+        arrive = 0.25; want = Math.max(want, k.speed);
       } else {
         f.retarget -= dt;
         if (f.retarget <= 0 || Math.hypot(f.gx - f.x, f.gy - f.y, f.gz - f.z) < 0.6) pickGoal(f, hunger, env);
@@ -1018,6 +1444,13 @@ export function createFishSystem(scene, U, hooks) {
     const ty = clamp(gy, floorY, IN.Y1 - (f.target ? 0 : L * 0.15)), py = f.y;
     f.y = damp(f.y, ty, f.target ? 2.6 : 0.8, dt);
     f.pitch = damp(f.pitch, clamp(Math.atan2(f.y - py, Math.max(f.speed * dt, 1e-4)) * 0.7, -0.55, 0.55), 6, dt);
+    // 跃出水面: a real upward push, but never past the glass — the tank always holds the fish in
+    if (f.jumpT > 0) {
+      f.jumpT -= dt;
+      f.jumpVy -= 12 * dt;
+      f.y = clamp(f.y + f.jumpVy * dt, IN.Y0 + 0.05, T.WATER - 0.22);
+      if (f.jumpVy < -1.2) f.jumpT = 0;
+    }
     if (!Number.isFinite(f.x + f.y + f.z + f.heading + f.speed + f.pitch + f.bank)) rescue(f);
 
     const rel = f.speed / Math.max(k.speed, 0.01);
@@ -1074,10 +1507,10 @@ export function createFishSystem(scene, U, hooks) {
       f.bondLv = p.bondLv = Math.min(CARE.BOND_LEVEL_MAX, Math.floor(f.bondSecs / CARE.BOND_LEVEL_SECS));
     }
     for (const f of fishes) {
-      if (f.bond || f.sp.jelly) continue;
+      if (f.bond || floats(f.sp)) continue;
       let best = null, bd = BOND.RANGE;
       for (const o of fishes) {
-        if (o === f || o.bond || o.sp.jelly) continue;
+        if (o === f || o.bond || floats(o.sp)) continue;
         const d = Math.hypot(o.x - f.x, o.y - f.y, o.z - f.z);
         if (d < bd) { bd = d; best = o; }
       }
@@ -1171,6 +1604,13 @@ export function createFishSystem(scene, U, hooks) {
   function update(dt, time, env) {
     for (const p of env.food) p.claims = 0;
     env.chasers = 0;
+    if (splashT > 0) {                                        // 水花光环散开又淡掉
+      splashT -= dt;
+      const k = clamp(1 - splashT / 0.85, 0, 1);
+      splashRing.scale.setScalar(0.2 + k * 1.6);
+      splashRing.material.opacity = Math.max(0, 0.85 * (1 - k));
+      if (splashT <= 0) splashRing.visible = false;
+    }
     for (const f of fishes) if (f.target) { f.target.claims++; env.chasers++; }
     for (const f of fishes) { f.leadBonus = 0; f.leadN = 0; f.waiting = false; f.puff = damp(f.puff, 0, 0.5, dt); f.napCd = Math.max(0, f.napCd - dt); }
     socialT -= dt;
@@ -1194,7 +1634,7 @@ export function createFishSystem(scene, U, hooks) {
       f.petCd = Math.max(0, f.petCd - dt);
       f.spriteT = Math.max(0, f.spriteT - dt);
       if (f.spawn < 1) f.spawn = Math.min(1, f.spawn + dt / 0.6);
-      if (f.sp.jelly) updateJelly(f, dt, time, env); else updateFish(f, dt, time, env);
+      if (floats(f.sp)) updateJelly(f, dt, time, env); else updateFish(f, dt, time, env);
       place(f, dt);
     }
     breedTick(dt);
@@ -1228,5 +1668,5 @@ export function createFishSystem(scene, U, hooks) {
   }));
   const load = (list) => { for (const o of list || []) if (SPECIES.some((s) => s.id === o.sp)) add(o.sp, { ...o, instant: true }); };
 
-  return { fishes, eggs, add, remove, clear, update, pet, serialize, load, serializeEggs, loadEggs, layEgg, breedNow, canBreed, canLead, showSprite, offline, anyHungry, greet, trySocial, startCuddle, startNap, startDecorUse, rescues: () => rescued, mended: () => mended };
+  return { fishes, eggs, add, remove, clear, update, pet, serialize, load, serializeEggs, loadEggs, layEgg, breedNow, canBreed, canLead, showSprite, offline, anyHungry, greet, trySocial, startCuddle, startNap, startDecorUse, rescues: () => rescued, mended: () => mended, setTankHeight };
 }

@@ -123,7 +123,7 @@ await sleep(2200);
 const purse = (await info()).coins;
 await page.tap('#modes [data-mode="fish"]');
 const pal = await page.evaluate(() => [...document.querySelectorAll('#palette [data-fish]')].map((b) => b.querySelector('.coin').textContent));
-check('the palette lists the ordinary species with their price', pal.length === 8 && pal.every((c) => Number(c) > 0), JSON.stringify(pal));
+check('the palette lists the ordinary species with their price', pal.length === 9 && pal.every((c) => Number(c) > 0), JSON.stringify(pal));
 await page.tap('#palette [data-fish="gold"]');
 await page.touchscreen.tap(290, 400);
 await sleep(300);

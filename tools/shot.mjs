@@ -103,14 +103,16 @@ const steps = [
       const t = window.__tank;
       document.getElementById('roster').classList.remove('show'); document.body.classList.remove('has-panel');
       t.setMode('view'); t.select(null);
+      t.applyTank(2);                                   // the big tank, so all 25 species fit
       t.fishSys.clear(); t.decorSys.clear();           // a clean tank, so the models are not hidden behind props
-      const ids = t.species.map((s) => s.id);              // every species, three rows of five
+      const ids = t.species.map((s) => s.id);              // every species, five to a row
+      const ys = [5.7, 4.5, 3.3, 2.1, 1.1], zs = [2.2, 1.1, 0.0, -1.1, -2.2];
       ids.forEach((sp, i) => {
         const row = Math.floor(i / 5), col = i % 5;
-        const f = t.addFish(sp, { x: -3.3 + col * 1.65, y: [4.1, 2.7, 1.3][row], z: [1.5, 0.4, -0.7][row], h: 0.12, instant: true, gr: 999 });
+        const f = t.addFish(sp, { x: -5.2 + col * 2.6, y: ys[row], z: zs[row], h: 0.12, instant: true, gr: 999 });
         f.speed = 0; f.retarget = 99; f.gx = f.x; f.gy = f.y; f.gz = f.z;
       });
-      t.cam.tAz = 0; t.cam.tEl = 0.05; t.cam.tZoom = 0.58;
+      t.cam.lookAt = [0, 3.4, 0]; t.cam.tAz = 0; t.cam.tEl = 0.05; t.cam.tZoom = 0.78;
     });
     await warm(4);
   }],

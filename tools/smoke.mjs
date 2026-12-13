@@ -86,7 +86,7 @@ const purse = (await info()).coins;
 await page.click('#modes [data-mode="fish"]');
 check('mode button switches to 放鱼', (await info()).mode === 'fish');
 const pal = await page.evaluate(() => [...document.querySelectorAll('#palette [data-fish]')].map((b) => ({ id: b.dataset.fish, coin: b.querySelector('.coin').textContent })));
-check('the palette lists the eight ordinary species with their price', pal.length === 8 && pal.every((p) => Number(p.coin) > 0), JSON.stringify(pal));
+check('the palette lists the nine ordinary species with their price', pal.length === 9 && pal.every((p) => Number(p.coin) > 0), JSON.stringify(pal));
 check('the new ordinary species is in the palette, the rare and epic ones are not',
   pal.some((p) => p.id === 'puffer') && !pal.some((p) => p.id === 'seahorse' || p.id === 'angler'), JSON.stringify(pal.map((p) => p.id)));
 await page.click('#palette [data-fish="gold"]');
@@ -408,7 +408,7 @@ const cx = await page.evaluate(() => {
     total: d.sp.length + d.decor.length + d.mut.length,
   };
 });
-check('the 图鉴 lists everything discovered so far', cx.open && cx.secs === 3 && cx.got === cx.want && cx.total === 30, JSON.stringify(cx));
+check('the 图鉴 lists everything discovered so far', cx.open && cx.secs === 3 && cx.got === cx.want && cx.total === 40, JSON.stringify(cx));
 await page.keyboard.press('Escape');
 
 // ── the three new body plans: 刺豚 / 海马 / 灯笼鱼
@@ -973,6 +973,37 @@ check('bloom can be switched off', (await page.evaluate(() => window.__tank.bloo
 await page.click('#settings [data-k="bloom"][data-v="true"]');
 await page.keyboard.press('Escape');
 check('Esc closes the settings', !(await page.evaluate(() => document.getElementById('settings').classList.contains('show'))));
+
+// ── the tank itself can be upgraded: a bigger glass box, more room, and it costs coins
+await page.click('#btnSet');
+const tankUI = await page.evaluate(() => ({
+  info: (document.querySelector('#settings .tankinfo') || {}).textContent || '',
+  btn: !!document.querySelector('#settings [data-act="upgradeTank"]'),
+}));
+check('the settings show the tank and the next one',
+  /标准缸/.test(tankUI.info) && /宽屏缸/.test(tankUI.info) && tankUI.btn, JSON.stringify(tankUI));
+const up = await page.evaluate(() => {
+  const t = window.__tank;
+  t.state.coins = 5000; t.ui.setCoins(5000);
+  const before = t.state.coins;
+  const btn = document.querySelector('#settings [data-act="upgradeTank"]');
+  btn.click();                                   // the first click only arms it
+  const armed = btn.textContent;
+  btn.click();
+  for (let i = 0; i < 20; i++) t.frame(1 / 60);  // the title bar refreshes a few times a second
+  const sizes = [];
+  t.scene.traverse((o) => { if (o.isMesh && o.geometry && o.geometry.type === 'PlaneGeometry') sizes.push(+o.geometry.parameters.width.toFixed(2)); });
+  return {
+    armed, tier: t.state.tank, coins: t.state.coins, before,
+    floor: sizes.includes(12), pane: sizes.includes(11.98),
+    cap: t.tankState().fish, stat: document.getElementById('stFish').textContent,
+    save: JSON.parse(localStorage.getItem('cybertank.save.v1') || '{}').tank,
+  };
+});
+check('upgrading the tank makes the glass bigger, charges for it and is written to the save',
+  up.armed === '确认？' && up.tier === 1 && up.coins === up.before - 600 && up.floor && up.pane
+  && up.cap === 52 && up.stat.endsWith('/52') && up.save === 1, JSON.stringify(up));
+await page.keyboard.press('Escape');
 await page.click('#btnShop');
 await page.click('#btnCodex');
 await page.keyboard.press('KeyH');
@@ -1069,6 +1100,198 @@ const mended = await page.evaluate(() => {
 });
 check('a save with missing positions gives every fish back, and a long run never loses one',
   mended.mended === 2 && mended.ok && !mended.nulls && mended.rescues === mended.r0 && mended.soak, JSON.stringify(mended));
+
+// ── the size of the tank is part of the save: it comes back the size it was left at.
+// A second page is used, because this one reloads with a deliberately broken save injected.
+await page.evaluate(() => { const t = window.__tank; t.state.coins = 9999; t.applyTank(1); t.save(); });
+const page2 = await browser.newPage();
+await page2.goto(url, { waitUntil: 'load' });
+await page2.waitForFunction('window.__tank && window.__tank.ready', { timeout: 60000 });
+await sleep(700);
+const tankBack = await page2.evaluate(() => {
+  const t = window.__tank, s = t.tankState();
+  return { tier: t.state.tank, name: s.name, size: s.size, cap: s.fish, stat: document.getElementById('stFish').textContent };
+});
+await page2.close();
+check('the tank comes back the size it was left at',
+  tankBack.tier === 1 && tankBack.name === '宽屏缸' && tankBack.size[0] === 12 && tankBack.cap === 52 && tankBack.stat.endsWith('/52'), JSON.stringify(tankBack));
+
+// ── the ten new fish: the catalogue, the new body plans, and the little acts they came with
+const NEW10 = ['sword', 'sail', 'guppy', 'catfish', 'salamander', 'mech-crab', 'mech-turtle', 'mech-octopus', 'mech-jelly', 'mech-drone'];
+await page.keyboard.press('Digit3');
+await sleep(250);
+const cat10 = await page.evaluate((ids) => {
+  const t = window.__tank, sp = t.species;
+  const row = (id) => { const s = sp.find((x) => x.id === id); return s ? { id, name: s.name, price: s.price, rarity: s.rarity, kind: s.kind, len: s.len[0] } : null; };
+  return {
+    total: sp.length,
+    rows: ids.map(row),
+    palette: [...document.querySelectorAll('#palette [data-fish]')].map((b) => b.dataset.fish),
+    codex: t.codexData().sp.length,
+    smallest: sp.reduce((a, b) => (b.len[0] < a.len[0] ? b : a)).id,
+    first15: sp.slice(0, 15).map((x) => x.id).join(','),
+  };
+}, NEW10);
+check('the ten new fish are in the catalogue, and only the ordinary one is in the palette',
+  cat10.total === 25 && cat10.rows.every((r) => r && r.price > 0 && r.rarity >= 0 && r.rarity <= 2)
+  && cat10.palette.includes('guppy') && !cat10.palette.includes('sword') && !cat10.palette.includes('mech-drone')
+  && cat10.smallest === 'guppy' && cat10.codex === 25
+  && cat10.first15 === 'neon,gold,koi,jelly,eel,betta,clown,puffer,ray,shark,flying,angel,seahorse,dragon,angler',
+  JSON.stringify({ total: cat10.total, codex: cat10.codex, palette: cat10.palette, rows: cat10.rows.map((r) => `${r.name}·${r.price}·R${r.rarity}`) }));
+await page.keyboard.press('Digit1');
+await sleep(150);
+
+const ten2 = await page.evaluate(() => {
+  const t = window.__tank;
+  const env = { food: [], decor: [], attractor: { active: false }, chasers: 0, leader: null, camera: t.camera };
+  const saved = t.fish.slice();
+  const mine = [];
+  const mk = (sp, o) => { const f = t.addFish(sp, { x: 0, y: 3, z: 0, gr: 999, instant: true, aff: 0, sat: 100, ...o }); mine.push(f); return f; };
+  const only = (list) => { t.fish.length = 0; for (const f of list) t.fish.push(f); };
+  const box = (f) => {
+    const a = f.mesh.geometry.attributes.position.array;
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (let i = 0; i < a.length; i += 3) {
+      if (a[i] < x0) x0 = a[i]; if (a[i] > x1) x1 = a[i];
+      if (a[i + 1] < y0) y0 = a[i + 1]; if (a[i + 1] > y1) y1 = a[i + 1];
+    }
+    return { x: x1 - x0, y: y1 - y0 };
+  };
+  const parts = (f) => [...new Set(Array.from(f.mesh.geometry.attributes.aPart.array))].sort((a, b) => a - b);
+  // ── the body plans
+  const body = {};
+  for (const id of ['sword', 'sail', 'guppy', 'catfish', 'salamander', 'mech-crab', 'mech-turtle', 'mech-octopus', 'mech-jelly', 'mech-drone', 'flying', 'dragon']) {
+    const f = mk(id);
+    body[id] = { box: box(f), parts: parts(f), verts: f.mesh.geometry.attributes.position.count, kind: f.mat.uniforms.uKind.value, pat: f.sp.pat };
+  }
+  const water = t.tankState().size[1] - 0.5;
+  const acts = {};
+
+  // 剑鱼：朝一个方向直线猛冲
+  {
+    const f = mk('sword', { x: -2, y: 3, z: 0 });
+    only([f]);
+    f.dashCd = 0;
+    t.fishSys.update(1 / 30, 0, env);
+    const started = f.dashT > 0;
+    const h0 = f.heading;
+    for (let i = 1; i <= 30; i++) t.fishSys.update(1 / 30, i / 30, env);
+    acts.dash = { started, speed: f.speed, sp: f.sp.speed, turn: Math.abs(f.heading - h0) };
+  }
+  // 旗鱼：跃出水面，但出不了玻璃缸
+  {
+    const f = mk('sail', { x: 0, y: water - 1.2, z: 0 });
+    only([f]);
+    f.jumpCd = 0;
+    t.fishSys.update(1 / 30, 0, env);
+    const started = f.jumpT > 0, vy = f.jumpVy;
+    const y0 = f.y;
+    let maxY = f.y;
+    for (let i = 1; i <= 45; i++) { t.fishSys.update(1 / 30, i / 30, env); maxY = Math.max(maxY, f.y); }
+    acts.jump = { started, vy, rose: maxY - y0, maxY, water };
+  }
+  // 孔雀鱼：成群游动（对照组是两条各游各的金鱼）
+  {
+    const a = mk('guppy', { x: -1.2, y: 3, z: 0 }), b = mk('guppy', { x: 1.2, y: 3, z: 0 });
+    const c = mk('gold', { x: -1.2, y: 3, z: 0 }), d = mk('gold', { x: 1.2, y: 3, z: 0 });
+    only([a, b]);
+    let gs = 0, gn = 0;
+    for (let i = 0; i < 240; i++) { t.fishSys.update(1 / 30, i / 30, env); if (i > 120) { gs += Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); gn++; } }
+    only([c, d]);
+    let cs = 0, cn = 0;
+    for (let i = 0; i < 240; i++) { t.fishSys.update(1 / 30, i / 30, env); if (i > 120) { cs += Math.hypot(c.x - d.x, c.y - d.y, c.z - d.z); cn++; } }
+    acts.school = { guppy: gs / gn, control: cs / cn, flag: a.sp.school === true };
+  }
+  // 机械蟹：永远侧对前进方向
+  {
+    const f = mk('mech-crab', { x: 0, y: 1, z: 0 });
+    only([f]);
+    for (let i = 0; i < 40; i++) t.fishSys.update(1 / 30, i / 30, env);
+    acts.crab = { off: Math.abs(f.mesh.rotation.y - (-f.heading - Math.PI / 2)), moved: Math.hypot(f.x, f.z), flag: f.sp.sideways === true };
+  }
+  // 机械章鱼：过一会儿换一套霓虹配色
+  {
+    const f = mk('mech-octopus', { x: 0, y: 3, z: 0 });
+    only([f]);
+    const c0 = f.mat.uniforms.uColA.value.getHexString();
+    for (let i = 0; i < 420; i++) t.fishSys.update(1 / 30, i / 30, env);
+    acts.octo = { c0, c1: f.mat.uniforms.uColA.value.getHexString() };
+  }
+  // 机械水母：上下漂
+  {
+    const f = mk('mech-jelly', { x: 0, y: 3, z: 0 });
+    only([f]);
+    let lo = 9, hi = -9, vy = 0;
+    for (let i = 0; i < 240; i++) {
+      t.fishSys.update(1 / 30, i / 30, env);
+      lo = Math.min(lo, f.y); hi = Math.max(hi, f.y); vy = Math.max(vy, Math.abs(f.vy));
+    }
+    acts.jelly = { range: hi - lo, vy, flag: f.sp.float === true };
+  }
+  // 潜航无人机：沿着自己的环形航线巡逻
+  {
+    const f = mk('mech-drone', { x: 0, y: 3, z: 0 });
+    only([f]);
+    const ds = [];
+    let path = 0, px = f.x, pz = f.z;
+    for (let i = 0; i < 600; i++) {
+      t.fishSys.update(1 / 30, i / 30, env);
+      ds.push(Math.hypot(f.x - f.pCx, f.z - f.pCz));
+      path += Math.hypot(f.x - px, f.z - pz); px = f.x; pz = f.z;
+    }
+    acts.drone = { max: Math.max(...ds), min: Math.min(...ds), path, r: f.pR, flag: f.sp.patrol === true };
+  }  // put the tank back and take the fish we made out of the scene
+  only(saved);
+  for (const f of mine) { t.scene.remove(f.mesh); t.scene.remove(f.sprite); f.mat.dispose(); f.sprite.material.dispose(); }
+  return { body, acts, water };
+});
+check('the new fish get new bodies: a sword, a sail, whiskers, little legs, and three machines',
+  ten2.body.sword.parts.includes(5) && ten2.body.catfish.parts.includes(6)
+  && ten2.body.sail.box.y > ten2.body.flying.box.y * 1.8
+  && ten2.body.salamander.verts > ten2.body.dragon.verts && ten2.body.salamander.box.x > ten2.body.salamander.box.y * 2
+  && ten2.body['mech-crab'].kind === 6 && ten2.body['mech-turtle'].kind === 6
+  && ten2.body['mech-octopus'].kind === 7 && ten2.body['mech-jelly'].kind === 7
+  && ten2.body['mech-drone'].kind === 8
+  && ten2.body['mech-crab'].verts !== ten2.body['mech-turtle'].verts
+  && ten2.body['mech-octopus'].verts !== ten2.body['mech-jelly'].verts
+  && ten2.body['mech-drone'].verts !== ten2.body['mech-crab'].verts,
+  JSON.stringify({ sword: ten2.body.sword.parts, catfish: ten2.body.catfish.parts, sailY: [ten2.body.sail.box.y, ten2.body.flying.box.y], salamander: [ten2.body.salamander.verts, ten2.body.dragon.verts], kinds: [ten2.body['mech-crab'].kind, ten2.body['mech-turtle'].kind, ten2.body['mech-octopus'].kind, ten2.body['mech-jelly'].kind, ten2.body['mech-drone'].kind] }));
+check('霓虹剑鱼 dashes in a straight line, 量子旗鱼 jumps out of the water but stays in the glass',
+  ten2.acts.dash.started && ten2.acts.dash.speed > ten2.acts.dash.sp * 1.6 && ten2.acts.dash.turn < 1.2
+  && ten2.acts.jump.started && ten2.acts.jump.vy > 4 && ten2.acts.jump.rose > 0.2
+  && ten2.acts.jump.maxY > ten2.acts.jump.water - 0.5 && ten2.acts.jump.maxY <= ten2.acts.jump.water - 0.2,
+  JSON.stringify(ten2.acts.dash) + ' | ' + JSON.stringify(ten2.acts.jump));
+check('光谱孔雀鱼 swims in a shoal, and the mechanical ones do their own thing',
+  ten2.acts.school.flag && ten2.acts.school.guppy < 1.6 && ten2.acts.school.guppy < ten2.acts.school.control
+  && ten2.acts.crab.flag && ten2.acts.crab.off < 0.01 && ten2.acts.crab.moved > 0.15
+  && ten2.acts.octo.c0 !== ten2.acts.octo.c1
+  && ten2.acts.jelly.flag && ten2.acts.jelly.vy > 0.02
+  && ten2.acts.drone.flag && ten2.acts.drone.path > 3 && (ten2.acts.drone.max - ten2.acts.drone.min) > 0.1
+  && ten2.acts.drone.max < ten2.acts.drone.r * 2 && ten2.acts.drone.min > ten2.acts.drone.r * 0.1,
+  JSON.stringify({ school: ten2.acts.school, crab: ten2.acts.crab, octo: ten2.acts.octo, jelly: ten2.acts.jelly, drone: ten2.acts.drone }));
+
+// ── the ten new fish live in the tank for a long time without a single one going wrong
+const ten3 = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  const ids = ['sword', 'sail', 'guppy', 'catfish', 'salamander', 'mech-crab', 'mech-turtle', 'mech-octopus', 'mech-jelly', 'mech-drone'];
+  for (const id of ids) t.addFish(id, { instant: true, gr: 999, aff: 0, sat: 100 });
+  const r0 = t.fishSys.rescues();
+  const draw = t.composer.render; t.composer.render = () => {};
+  for (let i = 0; i < 3000; i++) t.frame(1 / 30);
+  t.composer.render = draw;
+  const water = t.tankState().size[1] - 0.5;
+  return {
+    n: t.fish.length,
+    kinds: [...new Set(t.fish.map((f) => f.sp.id))].length,
+    rescues: t.fishSys.rescues() - r0,
+    finite: t.fish.every((f) => Number.isFinite(f.x + f.y + f.z + f.heading + f.speed + f.pitch + f.bank)),
+    inside: t.fish.every((f) => f.y >= 0 && f.y <= water && Math.abs(f.x) < 8 && Math.abs(f.z) < 5),
+    nulls: /"y":null/.test(JSON.stringify(t.fishSys.serialize())),
+  };
+});
+check('all ten new fish swim for a long time without one of them going wrong or getting lost',
+  ten3.n === 11 && ten3.kinds === 11 && ten3.rescues === 0 && ten3.finite && ten3.inside && !ten3.nulls, JSON.stringify(ten3));
 
 check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 console.log(results.every(Boolean) ? 'ALL PASS' : 'SOME FAILED');
