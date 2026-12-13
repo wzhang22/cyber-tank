@@ -242,7 +242,7 @@ cyber tank for my daughter —— 给女儿做的赛博鱼缸。
 启动赛博鱼缸.bat      双击启动；没构建过会自动构建
 dist\CyberTank.exe    窗口外壳（WinForms + WebView2）
 dist\cyber-tank.html  打包好的单文件页面（three.js + 全部代码）
-dist\CyberTank-android-1.0-debug.apk   安卓安装包
+dist\CyberTank-android-1.1-debug.apk   安卓安装包
 src\                  源码：main / fish / decor / fx / tank / ui / world / goals / glsl / audio / store / host
 host\                 外壳源码 Program.cs、build.ps1、vendor\（WebView2 程序集）
 android\              安卓工程（WebView 外壳 + Gradle），用来构建 APK
@@ -262,7 +262,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\host\build.ps1   # 编译�
 
 ## 安卓版（APK）
 
-成品：**`dist\CyberTank-android-1.0-debug.apk`**（约 0.4 MB，调试签名）。
+成品：**`dist\CyberTank-android-1.1-debug.apk`**（约 0.26 MB，调试签名，应用版本 1.1 / versionCode 2）。
 
 - 传到手机 / 平板后点击安装，系统提示「未知来源」时允许即可。需要 Android 8.0（API 26）及以上。
 - 安装后是一个全屏 WebView 外壳，页面和桌面版是同一份；不申请任何权限（含网络）。
