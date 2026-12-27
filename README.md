@@ -242,7 +242,7 @@ cyber tank for my daughter —— 给女儿做的赛博鱼缸。
 启动赛博鱼缸.bat      双击启动；没构建过会自动构建
 dist\CyberTank.exe    窗口外壳（WinForms + WebView2）
 dist\cyber-tank.html  打包好的单文件页面（three.js + 全部代码）
-dist\CyberTank-android-1.1-debug.apk   安卓安装包
+dist\CyberTank-android-1.2-debug.apk   安卓安装包
 src\                  源码：main / fish / decor / fx / tank / ui / world / goals / glsl / audio / store / host
 host\                 外壳源码 Program.cs、build.ps1、vendor\（WebView2 程序集）
 android\              安卓工程（WebView 外壳 + Gradle），用来构建 APK
@@ -262,7 +262,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\host\build.ps1   # 编译�
 
 ## 安卓版（APK）
 
-成品：**`dist\CyberTank-android-1.1-debug.apk`**（约 0.26 MB，调试签名，应用版本 1.1 / versionCode 2）。
+成品：**`dist\CyberTank-android-1.2-debug.apk`**（约 0.26 MB，调试签名，应用版本 1.2 / versionCode 3）。
 
 - 传到手机 / 平板后点击安装，系统提示「未知来源」时允许即可。需要 Android 8.0（API 26）及以上。
 - 安装后是一个全屏 WebView 外壳，页面和桌面版是同一份；不申请任何权限（含网络）。
@@ -283,7 +283,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\android\build-apk.ps1 -Jav
 ## 自动化检查
 
 ```powershell
-node tools\smoke.mjs        # 无头 Edge 里跑 109 项鼠标 / 键盘交互检查（含经济、买卖、鱼店、图鉴、性格加成、默契、领航、繁殖遗传、变异、建议行、放置预览、旧存档、贴贴 / 跟手 / 打盹 / 抚摸分级 / 鱼之间互动 / 装饰互动 / 回来啦 / 存档备份与损坏存档 / 鱼不会消失 / 鱼缸扩容 / 十种新鱼的体型与招牌动作）
+node tools\smoke.mjs        # 无头 Edge 里跑 111 项鼠标 / 键盘交互检查（含经济、买卖、鱼店、图鉴、性格加成、默契、领航、繁殖遗传、变异、建议行、放置预览、旧存档、贴贴 / 跟手 / 打盹 / 抚摸分级 / 鱼之间互动 / 装饰互动 / 回来啦 / 存档备份与损坏存档 / 鱼不会消失 / 鱼缸扩容 / 十种新鱼的体型与招牌动作 / 每条鱼的实际体型与 len 一致 / 巨型变异读档不再变大）
 node tools\mobile.mjs       # 手机视口 + 真实触摸事件（含双指捏合），竖屏与横屏，共 51 项
 node tools\closeup.mjs      # 全部鱼种和装饰的特写截图（--only 鱼种或装饰 id，--zoom 强制相机距离；刺豚会多拍一张鼓起来的样子）
 node tools\shot.mjs         # 现状截图（--only 名称），含 15 种鱼的阵列、落日橙主题、贴贴 / 打盹 / 回来啦

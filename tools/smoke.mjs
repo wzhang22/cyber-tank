@@ -227,7 +227,7 @@ check('a fish that was never petted still follows the cursor', q1 < q0 - 0.5, `d
 
 // ── feeding a tank where nobody is hungry explains itself
 await page.keyboard.press('Digit2');
-await page.evaluate(() => { for (const f of window.__tank.fish) { f.satiety = 100; f.cooldown = 0; f.target = null; } });
+await page.evaluate(() => { window.__tank.fx.food.length = 0; for (const f of window.__tank.fish) { f.satiety = 100; f.cooldown = 0; f.target = null; } });
 await page.mouse.click(500, 300);
 await sleep(300);
 const fullNote = await toastText();
@@ -1190,17 +1190,23 @@ const ten2 = await page.evaluate(() => {
     for (let i = 1; i <= 45; i++) { t.fishSys.update(1 / 30, i / 30, env); maxY = Math.max(maxY, f.y); }
     acts.jump = { started, vy, rose: maxY - y0, maxY, water };
   }
-  // 孔雀鱼：成群游动（对照组是两条各游各的金鱼）
+  // 孔雀鱼：成群游动（对照组是两条各游各的金鱼）。
+  // 鱼出生时的小偏移来自 Math.random，这里固定种子，免得随机偏移恰好让两条鱼凑在一起而误判。
   {
-    const a = mk('guppy', { x: -1.2, y: 3, z: 0 }), b = mk('guppy', { x: 1.2, y: 3, z: 0 });
-    const c = mk('gold', { x: -1.2, y: 3, z: 0 }), d = mk('gold', { x: 1.2, y: 3, z: 0 });
-    only([a, b]);
-    let gs = 0, gn = 0;
-    for (let i = 0; i < 240; i++) { t.fishSys.update(1 / 30, i / 30, env); if (i > 120) { gs += Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); gn++; } }
-    only([c, d]);
-    let cs = 0, cn = 0;
-    for (let i = 0; i < 240; i++) { t.fishSys.update(1 / 30, i / 30, env); if (i > 120) { cs += Math.hypot(c.x - d.x, c.y - d.y, c.z - d.z); cn++; } }
-    acts.school = { guppy: gs / gn, control: cs / cn, flag: a.sp.school === true };
+    const realRandom = Math.random;
+    let seed = 2024;
+    Math.random = () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let tt = Math.imul(seed ^ (seed >>> 15), 1 | seed); tt = (tt + Math.imul(tt ^ (tt >>> 7), 61 | tt)) ^ tt; return ((tt ^ (tt >>> 14)) >>> 0) / 4294967296; };
+    try {
+      const a = mk('guppy', { x: -1.2, y: 3, z: 0 }), b = mk('guppy', { x: 1.2, y: 3, z: 0 });
+      const c = mk('gold', { x: -1.2, y: 3, z: 0 }), d = mk('gold', { x: 1.2, y: 3, z: 0 });
+      only([a, b]);
+      let gs = 0, gn = 0;
+      for (let i = 0; i < 240; i++) { t.fishSys.update(1 / 30, i / 30, env); if (i > 120) { gs += Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); gn++; } }
+      only([c, d]);
+      let cs = 0, cn = 0;
+      for (let i = 0; i < 240; i++) { t.fishSys.update(1 / 30, i / 30, env); if (i > 120) { cs += Math.hypot(c.x - d.x, c.y - d.y, c.z - d.z); cn++; } }
+      acts.school = { guppy: gs / gn, control: cs / cn, flag: a.sp.school === true };
+    } finally { Math.random = realRandom; }
   }
   // 机械蟹：永远侧对前进方向
   {
@@ -1292,6 +1298,56 @@ const ten3 = await page.evaluate(() => {
 });
 check('all ten new fish swim for a long time without one of them going wrong or getting lost',
   ten3.n === 11 && ten3.kinds === 11 && ten3.rescues === 0 && ten3.finite && ten3.inside && !ten3.nulls, JSON.stringify(ten3));
+
+// ── 鱼的尺寸：成鱼占的长度就是它的 len，最大的鱼也远小于鱼缸；巨型变异读档不会越长越大
+const sizeChk = await page.evaluate(() => {
+  const t = window.__tank, water = t.tankState().size[1] - 0.5, tankW = t.tankState().size[0];
+  const saved = t.fish.slice();
+  const only = (list) => { t.fish.length = 0; for (const f of list) t.fish.push(f); };
+  only([]);
+  const box = (f) => {
+    const a = f.mesh.geometry.attributes.position.array;
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (let i = 0; i < a.length; i += 3) {
+      if (a[i] < x0) x0 = a[i]; if (a[i] > x1) x1 = a[i];
+      if (a[i + 1] < y0) y0 = a[i + 1]; if (a[i + 1] > y1) y1 = a[i + 1];
+    }
+    return Math.max(x1 - x0, y1 - y0) * f.mesh.scale.x;      // 成鱼：最长的一维
+  };
+  const rows = [];
+  for (const s of t.species) {
+    for (const mut of [null, 'giant']) {
+      const f = t.addFish(s.id, { instant: true, gr: s.growMax, mut, aff: 0, sat: 100 });
+      rows.push({ id: s.id, mut: mut || '-', len: f.len, size: box(f) });
+      t.fishSys.remove(f);
+    }
+  }
+  // 存了再读：巨型变异的长度必须一模一样（以前每读一次档就再乘一次 1.3）
+  const g = t.addFish('shark', { instant: true, gr: 60, mut: 'giant' });
+  const len0 = g.len;
+  const ser = t.fishSys.serialize();
+  t.fishSys.remove(g);
+  t.fishSys.load(ser);
+  const len1 = t.fish[0].len;
+  t.fishSys.remove(t.fish[0]);
+  // 一份被反复放大坏了的老存档（5.5 长的巨型鲨鱼）读回来会被收回本鱼种的上限
+  t.fishSys.load([{ id: 'x1', sp: 'shark', name: '巨', x: 0, y: 2, z: 0, len: 5.5, mut: 'giant', gr: 60 }]);
+  const len2 = t.fish[0].len;
+  t.fishSys.remove(t.fish[0]);
+  only(saved);
+  return {
+    rows, water, tankW, len0, len1, len2,
+    maxRatio: Math.max(...rows.map((r) => r.size / tankW)),
+    maxSize: Math.max(...rows.map((r) => r.size)),
+    maxH: Math.max(...rows.map((r) => r.size)),
+    worstFit: Math.max(...rows.map((r) => Math.abs(r.size - r.len) / r.len)),
+  };
+});
+check('every fish is the size its len says, and even the biggest one fits the tank',
+  sizeChk.worstFit < 0.02 && sizeChk.maxRatio < 0.3 && sizeChk.maxSize < sizeChk.water * 0.6, JSON.stringify(sizeChk));
+check('a giant stays the same size across a save and a load, and a bloated old save is brought back to the limit',
+  Math.abs(sizeChk.len0 - sizeChk.len1) < 0.002 && sizeChk.len0 > 2.0 && sizeChk.len0 <= 2.0 * 1.3 * 1.02 + 1e-6
+  && sizeChk.len2 <= 2.0 * 1.3 * 1.02 + 1e-6 && sizeChk.len2 < 3, JSON.stringify({ len0: sizeChk.len0, len1: sizeChk.len1, len2: sizeChk.len2 }));
 
 check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 console.log(results.every(Boolean) ? 'ALL PASS' : 'SOME FAILED');

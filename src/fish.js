@@ -53,7 +53,8 @@ const LEVELS = [[0, '陌生'], [20, '熟悉'], [50, '亲近'], [80, '挚友']];
 
 export const stageOf = (f) => (f.growth < f.sp.growMax * 0.3 ? '幼鱼' : f.growth < f.sp.growMax * 0.75 ? '亚成体' : '成鱼');
 export const levelOf = (f) => { let n = LEVELS[0][1]; for (const [v, name] of LEVELS) if (f.affection >= v) n = name; return n; };
-export const sizeOf = (f) => 1.35 * (0.6 + 0.4 * smoothstep(0, f.sp.growMax, f.growth));
+// 幼鱼 0.6 → 成鱼 1.0：len 就是成鱼在缸里占的长度（最大的那一维）
+export const sizeOf = (f) => 0.6 + 0.4 * smoothstep(0, f.sp.growMax, f.growth);
 
 // 漂浮型：真正的水母（半透明、跟着水母的钟罩脉动）和机械水母（金属罩、上下漂）共用同一套漂动逻辑
 const floats = (k) => !!(k.jelly || k.float);
@@ -951,8 +952,27 @@ export function createFishSystem(scene, U, hooks) {
     hooks.onSplash?.(x, z);
   }
 
+  // 每个模型自己量一遍：几何体是照自己的比例做的（长吻、帆、触须、尾巴都会把包围盒拉长），
+  // 同样写 len: 1.5 的鱼，做出来从 0.43 到 1.59 不等。这里记下 1/最大边长，画的时候乘上去，
+  // 让「len」真正等于鱼在缸里占多长（最长的那一维），体型才和数字、和彼此对得上。
+  const geoFit = new Map();
+  const fitOf = (g) => {
+    const a = g.attributes.position.array;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < a.length; i += 3) {
+      if (a[i] < x0) x0 = a[i]; if (a[i] > x1) x1 = a[i];
+      if (a[i + 1] < y0) y0 = a[i + 1]; if (a[i + 1] > y1) y1 = a[i + 1];
+    }
+    const s = Math.max(x1 - x0, y1 - y0);
+    return s > 1e-6 ? 1 / s : 1;
+  };
   const geometry = (sp) => {
-    if (!geoCache.has(sp.id)) geoCache.set(sp.id, sp.kind === 2 ? jellyGeometry() : sp.kind === 1 ? rayGeometry() : sp.kind === 3 ? pufferGeometry() : sp.kind === 4 ? seahorseGeometry() : sp.kind === 5 ? anglerGeometry() : sp.kind === 6 ? mechShellGeometry(sp) : sp.kind === 7 ? mechArmGeometry(sp) : sp.kind === 8 ? mechDroneGeometry() : fishGeometry(sp));
+    if (!geoCache.has(sp.id)) {
+      const g = sp.kind === 2 ? jellyGeometry() : sp.kind === 1 ? rayGeometry() : sp.kind === 3 ? pufferGeometry() : sp.kind === 4 ? seahorseGeometry() : sp.kind === 5 ? anglerGeometry() : sp.kind === 6 ? mechShellGeometry(sp) : sp.kind === 7 ? mechArmGeometry(sp) : sp.kind === 8 ? mechDroneGeometry() : fishGeometry(sp);
+      geoCache.set(sp.id, g);
+      geoFit.set(sp.id, fitOf(g));
+      sp.fit = geoFit.get(sp.id);                  // 测试里也用得到
+    }
     return geoCache.get(sp.id);
   };
 
@@ -966,6 +986,10 @@ export function createFishSystem(scene, U, hooks) {
     // null): anything that is not a finite number gets a fresh spot in the water instead
     const num = (v, d) => (Number.isFinite(v) ? v : d);
     if (['x', 'y', 'z', 'h'].some((k) => o[k] !== undefined && !Number.isFinite(o[k]))) mended++;
+    // 巨型变异只放大一次：存档里的 len 已经带着这个 1.3，读档时不能再乘一遍，
+    // 否则每重开一次就大 30%，几次之后鱼就撑破鱼缸了。比本鱼种上限还大的旧存档顺手收回上限。
+    const mutLen = mut === 'giant' ? 1.3 : 1;
+    const maxLen = sp.len[1] * mutLen * 1.02;
     const f = {
       id: o.id || uid(), kind: 'fish', sp, name: o.name || pick(NAMES),
       x: num(o.x, rnd(-IN.X, IN.X)), y: num(o.y, rnd(sp.depth[0], sp.depth[1])), z: num(o.z, rnd(-IN.Z, IN.Z)),
@@ -973,7 +997,7 @@ export function createFishSystem(scene, U, hooks) {
       gx: 0, gy: 0, gz: 0, retarget: 0, target: null, retargetFood: 0, cooldown: 0, excited: 0,
       satiety: num(o.sat, 72), affection: num(o.aff, 0), growth: num(o.gr, 0), born: o.born || Date.now(),
       seed: Math.random(), flash: 0, joy: 0, spawn: o.instant ? 1 : 0, petCd: 0, spriteT: 0, spriteKind: '',
-      len: num(o.len, rnd(sp.len[0], sp.len[1])) * (mut === 'giant' ? 1.3 : 1),
+      len: clamp(Number.isFinite(o.len) ? o.len : rnd(sp.len[0], sp.len[1]) * mutLen, sp.len[0] * 0.5, maxLen),
       vx: 0, vy: 0, vz: 0, cycle: rnd(0, TAU),
       buff: { grow: 0, aff: 0, hunger: 0 },          // decoration aura, refreshed by main.js
       ox: rnd(-0.9, 0.9), oy: rnd(-0.6, 0.6), oz: rnd(-0.7, 0.7),
@@ -1024,7 +1048,7 @@ export function createFishSystem(scene, U, hooks) {
 
   function place(f, dt) {
     const L = f.len * sizeOf(f), k = f.sp;
-    const sc = L * (f.spawn < 1 ? Math.max(0.001, easeOutBack(clamp(f.spawn, 0, 1))) : 1);
+    const sc = L * (geoFit.get(k.id) || 1) * (f.spawn < 1 ? Math.max(0.001, easeOutBack(clamp(f.spawn, 0, 1))) : 1);
     f.mesh.scale.setScalar(sc);
     if (floats(k)) f.mesh.rotation.set(f.vz * 1.2, f.seed * 6, -f.vx * 1.2);
     else if (k.upright) f.mesh.rotation.set(0, -f.heading, 0);
