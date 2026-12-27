@@ -116,6 +116,7 @@ export function createUI(cb) {
       const rows = [tl('性格', d.trait, d.traitTip)];
       if (d.bond) rows.push(tl('伙伴', d.bond, `默契 ${'★'.repeat(d.bondLv)}${'☆'.repeat(3 - d.bondLv)}`));
       if (d.parents) rows.push(tl('父母', d.parents.join(' × ')));
+      rows.push(tl('把戏', d.trick || '还没学会', d.trickTip));
       rows.push(tl('阶段', stage, stageTip), tl('繁殖', d.breed));
       html('iTrait', rows.join(''));
       txt('iPrice', d.priceParts);
@@ -217,12 +218,27 @@ export function createUI(cb) {
       <div class="sub">把鱼养大、喂熟再卖出，能赚回比买它更多的金币；孵出来的小鱼是白赚的。</div>`;
   }
 
-  // The codex: everything seen so far; unseen entries stay hidden.
+  // The codex: each entry is a card with a preview, its rarity and a one-line description.
+  // Unseen entries keep their silhouette, rarity and a ？？？ name.
+  const rar = (r) => `<span class="rar r${r || 0}">${RAR(r)}</span>`;
+  function codexCard(x, kind) {
+    const got = x.got;
+    const thumb = kind === 'decor'
+      ? `<div class="thumb deco${got ? '' : ' unk'}" style="--c:${got ? esc(x.color || '#19e6ff') : '#5d6c92'}"><i>${got ? (GLYPH[x.id] || '◇') : '?'}</i></div>`
+      : `<div class="thumb${got ? '' : ' unk'}">${x.img ? `<img src="${x.img}" alt="" draggable="false">` : '<i class="ph"></i>'}${got ? '' : '<i class="q">?</i>'}</div>`;
+    return `<div class="cx-card${got ? ' got' : ''}" data-kind="${kind}" data-id="${esc(x.id)}">
+      ${thumb}
+      <div class="cx-bd">
+        <div class="cx-top"><b>${got ? esc(x.name) : '？？？'}</b>${rar(x.rarity)}</div>
+        <p class="cx-tip">${got ? esc(x.tip) : '未发现'}</p>
+      </div>
+    </div>`;
+  }
   function renderCodex() {
     if (!codexData) return;
     const d = codexData;
-    const sec = (title, list) => `<div class="sec">${title} ${list.filter((x) => x.got).length}/${list.length}</div>` + list.map((x) => `<div class="ach${x.got ? ' got' : ''}"><i>${x.got ? '★' : '·'}</i><b>${x.got ? esc(x.name) : '？？？'}</b><span>${x.got ? esc(x.tip) : (x.rarity !== undefined ? RAR(x.rarity) + ' · 未发现' : '未发现')}</span></div>`).join('');
-    $('codex').innerHTML = `<div class="hd"><b>图鉴</b><button class="x" title="关闭">✕</button></div>${sec('鱼种', d.sp)}${sec('装饰', d.decor)}${sec('变异', d.mut)}`;
+    const sec = (title, list, kind) => `<div class="sec">${title} ${list.filter((x) => x.got).length}/${list.length}</div><div class="cgrid">${list.map((x) => codexCard(x, kind)).join('')}</div>`;
+    $('codex').innerHTML = `<div class="hd"><b>图鉴</b><button class="x" title="关闭">✕</button></div>${sec('鱼种', d.sp, 'sp')}${sec('装饰', d.decor, 'decor')}${sec('变异', d.mut, 'mut')}`;
   }
 
   // only one of the panels is open at a time; they sit on the left, so the palette

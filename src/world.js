@@ -42,9 +42,11 @@ export const CARE = {
   GROW_HUNGRY: 0.4,         // growth multiplier while the fish is hungry (satiety < 25)
   GROW_PER_BITE: 0.01,      // one pellet
   GROW_AFFECTION: 1,        // extra natural growth at 100 affection (so ×2)
-  AFFECTION_PER_BITE: 2,
-  AFFECTION_PER_PET: 3,     // was 2: twenty points to 熟悉 took ten pets, which felt like nothing
-  PET_COOLDOWN: 2.5,
+  // 亲密涨得比成长快太多时，一转眼就「挚友」了，所以整体放慢：喂一口 +1、摸一下 +2、3 秒才能摸一次，
+  // 伙伴 / 默契 / 逗鱼 / 小游戏给的额外亲密也跟着减半。鱼还是不会死、不会掉亲密，只是需要多陪几次。
+  AFFECTION_PER_BITE: 1,    // was 2: a few feedings were enough to reach 亲近
+  AFFECTION_PER_PET: 2,     // was 3 (2 before that): still worth a click, but 挚友 now takes a few sittings
+  PET_COOLDOWN: 3,
   FULL_SATIETY: 96,         // above this a fish ignores food
   BUFF_CAP: 0.6,            // decoration bonuses stack up to +60%
   AFF_CAP: 1.0,             // everything that speeds up affection together caps at +100%
@@ -54,15 +56,15 @@ export const CARE = {
   LEADER_AFF_CAP: 0.25,
   LEADER_WAIT_DIST: 3,      // a 领航鱼 slows down when its fry fall this far behind
   LEADER_WAIT_SPEED: 0.6,
-  BOND_AFFECTION: 1,        // petting a fish also cheers its partner up
+  BOND_AFFECTION: 0.5,      // petting a fish also cheers its partner up (was 1; halved with the rest)
   BOND_LEVEL_SECS: 600,     // time together per level of 默契
   BOND_LEVEL_MAX: 3,
   BOND_PET_SECS: 30,        // petting either partner counts as time together
-  BOND_PET_AFF: 1,          // extra affection per pet per level of 默契
+  BOND_PET_AFF: 0.5,        // extra affection per pet per level of 默契 (was 1)
   BOND_REJOIN: 1.6,         // partners drift back together once they are this far apart
   PLAY_AFF_SECS: 5,         // a lively fish being played with gains affection this often
   PLAY_AFF_DIST: 1.2,
-  PLAY_AFF: 1,
+  PLAY_AFF: 0.5,            // was 1
   INHERIT_TRAIT: 0.5,       // chance that a hatchling takes one parent's personality
 };
 
@@ -101,17 +103,32 @@ export const ECON = {
   OFFER_MARKUP: [1, 1.5, 2],   // daily special offers by rarity
   HATCH_MUTATION: 0.12,     // chance that a hatched baby is a mutant
   OFFER_MUTATION: 0.25,     // chance that a daily offer is a mutant
-  GOAL_REWARD: 15, ALL_GOALS_REWARD: 30, ACH_REWARD: 40,
+  GOAL_REWARD: 15, ALL_GOALS_REWARD: 30, ACH_REWARD: 40, TRICK_REWARD: 20,
   CODEX_REWARD: { sp: [10, 40, 150], decor: [5, 20, 60], mut: [30] },
   RARITY_NAME: ['普通', '稀有', '史诗'],
 };
 
 // Rare individuals. A mutation changes the look (and the price), never the behaviour.
+// rarity: 0 普通, 1 稀有, 2 史诗 (shown on the codex card and used to weight the roll).
+// base: the species used for the codex preview thumbnail.
 export const MUTATIONS = [
-  { id: 'hue', name: '异色', tip: '颜色发生了偏移，和同类不一样' },
-  { id: 'albino', name: '白化', tip: '通体发白，鳞片近乎透明' },
-  { id: 'giant', name: '巨型', tip: '体型比同类大一圈' },
+  { id: 'hue', name: '异色', tip: '颜色发生了偏移，和同类不一样', rarity: 0, base: 'koi' },
+  { id: 'albino', name: '白化', tip: '通体发白，鳞片近乎透明', rarity: 1, base: 'gold' },
+  { id: 'giant', name: '巨型', tip: '体型比同类大一圈', rarity: 1, base: 'shark' },
+  { id: 'neon', name: '荧光', tip: '浑身透出一圈很亮的荧光，暗处格外显眼', rarity: 0, base: 'neon' },
+  { id: 'gold', name: '金箔', tip: '通体镀上一层流光金箔，一动就闪', rarity: 1, base: 'koi' },
+  { id: 'ghost', name: '幽灵', tip: '身体半透明，像水里的一抹幽影', rarity: 2, base: 'angler' },
+  { id: 'rainbow', name: '流光', tip: '身上的颜色缓缓流动，一刻不停地变换', rarity: 2, base: 'betta' },
 ];
+// 变异按稀有度加权掉落：普通 6 / 稀有 3 / 史诗 1；不管哪一种，卖价都一样翻倍。
+const MUT_WEIGHT = [6, 3, 1];
+export function rollMutation(rnd = Math.random) {
+  let total = 0;
+  for (const m of MUTATIONS) total += MUT_WEIGHT[m.rarity || 0];
+  let r = rnd() * total;
+  for (const m of MUTATIONS) { r -= MUT_WEIGHT[m.rarity || 0]; if (r < 0) return m; }
+  return MUTATIONS[0];
+}
 
 // soft: 0 keeps the full lens treatment, 1 turns it down (less fringe and vignette, a wider
 // glow) so a warm palette reads as candlelight rather than as neon. panel / txt / dim tint the
@@ -143,12 +160,48 @@ export const LIFE = {
   SOCIAL_RANGE: 3.2,
   DECOR_CHANCE: 0.22,          // chance that a new wander goal is "go and use that decoration"
   BACK_MIN: 300,               // seconds away before the tank says 回来啦
+  // 灵性小互动：亲近以后的鱼会学一个小把戏，自己想起来就表演，伙伴跟着一起做；
+  // 走到哪都爱和伙伴结伴；点空白水面「敲缸」，附近的鱼会游过来看看。
+  TRICK_MIN_AFF: 50,           // 亲近（50）起学会小把戏
+  TRICK_CHANCE: 0.14,          // chance per new wander goal to show off
+  TRICK_COOLDOWN: [25, 55],    // seconds between two performances
+  TRICK_PARTNER_RANGE: 3.2,    // a 伙伴 this close joins in
+  BOND_TRAVEL: 0.45,           // a wandering fish picks its goal next to its 伙伴 this often
+  POKE_SECS: 2.6,              // how long fish come to look after a tap on the glass
+  POKE_MIN_AFF: 50,            // 亲近 and above come over
+  POKE_RANGE: 6,
+};
+
+// 小把戏：亲近的鱼学会其中随机一个，表演时完全不动存档里的位置状态，只是几个动作。
+export const TRICKS = [
+  { id: 'spin', name: '转圈', tip: '原地转一个圈，尾巴甩得飞快', secs: 1.6 },
+  { id: 'roll', name: '翻滚', tip: '一边游一边侧着翻两个滚', secs: 1.8 },
+  { id: 'loop', name: '翻跟头', tip: '往前翻一个跟头', secs: 1.9 },
+  { id: 'bubbles', name: '吐泡泡圈', tip: '吐出一大串亮晶晶的泡泡', secs: 2.3 },
+];
+
+// 缸里随缘出现的小游戏：不用管也会自己发生，点一下就收下小奖励，错过了不会少任何东西。
+export const PLAY = {
+  BUBBLE_EVERY: [22, 46],      // seconds between two clusters of pop-able bubbles
+  BUBBLE_COUNT: [3, 5],
+  BUBBLE_R: [0.13, 0.19],
+  BUBBLE_SPEED: [0.2, 0.38],   // they rise slowly, so there is plenty of time to poke them
+  BUBBLE_COIN: 1,              // coins per popped bubble
+  BUBBLE_BONUS: 4,             // extra coins when a whole cluster is popped
+  BUBBLE_CHEER_R: 3.2,         // fish this close to a pop get happy
+  BUBBLE_ALL_AFF: 1,           // affection for fish nearby when a whole cluster is popped (was 2)
+  DIG_EVERY: [36, 72],         // seconds between two sparkles on the floor
+  DIG_MAX: 2,
+  DIG_LIFE: 26,                // seconds before a sparkle fades away on its own
+  DIG_COIN: [4, 9],
+  DIG_CHEER_R: 3,
+  DIG_AFF: 0.5,                // was 1
 };
 
 export const MODES = [
-  { id: 'view', name: '观赏', hint: '拖动旋转视角 · 滚轮缩放 · 点击鱼或装饰查看', hintTouch: '单指拖动旋转视角 · 双指捏合缩放 · 点按鱼或装饰查看' },
+  { id: 'view', name: '观赏', hint: '拖动旋转视角 · 滚轮缩放 · 点击鱼或装饰查看 · 点空白水面敲敲玻璃、戳破泡泡', hintTouch: '单指拖动旋转视角 · 双指捏合缩放 · 点按鱼或装饰查看 · 点空白处敲敲玻璃、戳破泡泡' },
   { id: 'feed', name: '喂食', hint: '点击或按住拖动投下能量块 · 鱼会来抢食', hintTouch: '点按或按住拖动投下能量块 · 鱼会来抢食' },
   { id: 'fish', name: '放鱼', hint: '先选一种鱼，再点击鱼缸把它放进去（要花金币）', hintTouch: '先选一种鱼，再点按鱼缸把它放进去（要花金币）' },
   { id: 'decor', name: '装饰', hint: '选一件装饰，点击缸底放置（要花金币）· 拖动移动 · 滚轮旋转', hintTouch: '选一件装饰，点按缸底放置（要花金币）· 拖动移动 · 用 ⟲ ⟳ 旋转' },
-  { id: 'play', name: '逗鱼', hint: '移动鼠标吸引鱼群 · 点击鱼可以抚摸它', hintTouch: '手指在缸里滑动吸引鱼群 · 点按鱼可以抚摸它' },
+  { id: 'play', name: '逗鱼', hint: '移动鼠标吸引鱼群 · 点击鱼可以抚摸它 · 点空白处敲敲玻璃、戳破亮泡泡', hintTouch: '手指在缸里滑动吸引鱼群 · 点按鱼可以抚摸它 · 点空白处敲敲玻璃、戳破亮泡泡' },
 ];

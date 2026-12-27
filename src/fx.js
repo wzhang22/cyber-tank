@@ -46,6 +46,55 @@ export function createFx(scene, U, hooks) {
   scene.add(bmesh);
   const bubble = (x, y, z, r = rnd(0.02, 0.06)) => { if (bubbles.length < MAXB) bubbles.push({ x, y, z, r, vy: rnd(0.5, 1.1), ph: rnd(0, TAU), wob: rnd(0.2, 0.6) }); };
 
+  // ── 可戳破的大泡泡：缸里随缘冒出一簇，比普通气泡大得多、颜色更亮，点破得金币；
+  //    没人理的话慢慢升到水面就没了（不会掉任何东西）
+  const MAXPOP = 12, pops = [];
+  const popMat = new THREE.ShaderMaterial({
+    uniforms: { uColor: U.uB },
+    vertexShader: /* glsl */ `varying vec3 vN; varying vec3 vW;
+      void main(){ vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = wp.xyz; vN = normalize(mat3(modelMatrix * instanceMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+    fragmentShader: /* glsl */ `uniform vec3 uColor; varying vec3 vN; varying vec3 vW;
+      ${COMMON_GLSL}
+      void main(){ float f = fresnel(safeN(vN), safeN(cameraPosition - vW), 1.6); gl_FragColor = vec4(mix(uColor, vec3(1.0), 0.35) * (0.25 + 1.5 * f), 0.3 + 0.65 * f); }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const popMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 14, 10), popMat, MAXPOP);
+  popMesh.count = 0; popMesh.frustumCulled = false; popMesh.renderOrder = 5;
+  scene.add(popMesh);
+  let popCluster = 0;
+  function spawnPop(x, z, n, cfg) {
+    const id = ++popCluster, room = MAXPOP - pops.filter((b) => !b.dead).length;
+    n = Math.min(n, room);
+    if (n <= 0) return 0;
+    for (let i = 0; i < n; i++) {
+      pops.push({
+        x: clamp(x + rnd(-0.5, 0.5), -IN.X + 0.1, IN.X - 0.1), z: clamp(z + rnd(-0.45, 0.45), -IN.Z + 0.1, IN.Z - 0.1),
+        y: rnd(0.7, 1.5) + i * 0.12, r: rnd(cfg.BUBBLE_R[0], cfg.BUBBLE_R[1]), vy: rnd(cfg.BUBBLE_SPEED[0], cfg.BUBBLE_SPEED[1]),
+        ph: rnd(0, TAU), wob: rnd(0.18, 0.4), cluster: id, dead: false, escaped: false,
+      });
+    }
+    return id;
+  }
+
+  // ── 缸底的闪光点：点一下挖到一小袋金币，过一会儿自己淡掉
+  const digTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 96;
+    const g = c.getContext('2d'); g.font = 'bold 64px "Segoe UI Symbol", "Microsoft YaHei UI", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.shadowColor = '#ffe14a'; g.shadowBlur = 16; g.fillStyle = '#fff3b0'; g.fillText('✦', 48, 50);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const digRingGeo = new THREE.RingGeometry(0.34, 0.46, 40), digs = [];
+  function spawnDig(x, z, life) {
+    if (digs.length >= 3) return null;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: digTex, transparent: true, depthWrite: false, depthTest: false, opacity: 0.95 }));
+    sp.position.set(x, 0.42, z); sp.scale.setScalar(0.5); sp.renderOrder = 12; scene.add(sp);
+    const rg = new THREE.Mesh(digRingGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe14a').multiplyScalar(1.6), transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    rg.rotation.x = -Math.PI / 2; rg.position.set(x, 0.05, z); rg.renderOrder = 6; scene.add(rg);
+    const d = { x, z, t: life, life, sp, rg, ph: rnd(0, TAU), dead: false };
+    digs.push(d);
+    return d;
+  }
+
   // ── drifting motes
   const NM = 260, mp = new Float32Array(NM * 3), ms = new Float32Array(NM);
   for (let i = 0; i < NM; i++) { mp.set([rnd(-T.HX + 0.2, T.HX - 0.2), rnd(0.2, T.WATER - 0.1), rnd(-T.HZ + 0.2, T.HZ - 0.2)], i * 3); ms[i] = Math.random(); }
@@ -199,6 +248,32 @@ export function createFx(scene, U, hooks) {
     bubbles.forEach((b, i) => bmesh.setMatrixAt(i, _m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.setScalar(b.r))));
     bmesh.instanceMatrix.needsUpdate = true;
 
+    // 可戳破的大泡泡
+    for (let i = pops.length - 1; i >= 0; i--) {
+      const b = pops[i];
+      if (b.dead) { pops.splice(i, 1); continue; }
+      b.y += b.vy * dt;
+      b.x += Math.sin(time * 2.2 + b.ph) * b.wob * dt;
+      b.z += Math.cos(time * 1.9 + b.ph) * b.wob * dt;
+      if (b.y > T.WATER - 0.1) { b.escaped = true; b.dead = true; pops.splice(i, 1); }
+    }
+    popMesh.count = pops.length;
+    pops.forEach((b, i) => popMesh.setMatrixAt(i, _m.compose(_p.set(b.x, b.y, b.z), _q.identity(), _s.setScalar(b.r))));
+    popMesh.instanceMatrix.needsUpdate = true;
+
+    // 缸底的闪光点
+    for (let i = digs.length - 1; i >= 0; i--) {
+      const g = digs[i];
+      g.t -= dt;
+      if (g.dead || g.t <= 0) { scene.remove(g.sp); scene.remove(g.rg); g.sp.material.dispose(); g.rg.material.dispose(); digs.splice(i, 1); continue; }
+      const k = 0.5 + 0.5 * Math.sin(time * 3 + g.ph), fade = Math.min(1, g.t / 2);
+      g.sp.position.y = 0.42 + 0.08 * Math.sin(time * 2.2 + g.ph);
+      g.sp.scale.setScalar((0.42 + 0.14 * k) * fade);
+      g.sp.material.opacity = (0.55 + 0.45 * k) * fade;
+      g.rg.scale.setScalar(0.9 + 0.18 * k);
+      g.rg.material.opacity = (0.35 + 0.4 * k) * fade;
+    }
+
     // bursts
     for (let i = 0; i < NP; i++) {
       if (bl[i] <= 0) continue;
@@ -233,5 +308,5 @@ export function createFx(scene, U, hooks) {
     }
   }
 
-  return { food, dropFood, bubble, burst, ring, heart, update };
+  return { food, dropFood, bubble, burst, ring, heart, update, pops, spawnPop, digs, spawnDig };
 }

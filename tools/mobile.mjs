@@ -123,7 +123,7 @@ await sleep(2200);
 const purse = (await info()).coins;
 await page.tap('#modes [data-mode="fish"]');
 const pal = await page.evaluate(() => [...document.querySelectorAll('#palette [data-fish]')].map((b) => b.querySelector('.coin').textContent));
-check('the palette lists the ordinary species with their price', pal.length === 9 && pal.every((c) => Number(c) > 0), JSON.stringify(pal));
+check('the palette lists the ordinary species with their price', pal.length === 12 && pal.every((c) => Number(c) > 0), JSON.stringify(pal));
 await page.tap('#palette [data-fish="gold"]');
 await page.touchscreen.tap(290, 400);
 await sleep(300);
@@ -213,6 +213,34 @@ await sleep(400);
 const after = await page.evaluate(() => window.__tank.attractor.active);
 check('逗鱼 attracts while touching and keeps the spot afterwards', during && after, `${during} -> ${after}`);
 
+// ── 灵性互动和小游戏在手机上也能玩：点碰亮泡泡、敲缸
+const pb0 = await page.evaluate(() => {
+  const t = window.__tank, cv = t.renderer.domElement;
+  t.goals.checkAch({ fish: t.fish.length, decor: t.decor.length });     // 先把到点的里程碑结掉，金币差额才只来自这一下点按
+  const c0 = t.state.coins;
+  const id = t.fx.spawnPop(-1.5, 0.5, 3, t.playCfg);
+  t.play.cluster = { id, total: 3, popped: 0, x: -1.5, z: 0.5 };
+  for (const b of t.fx.pops) {
+    if (b.dead) continue;
+    const s = t.screenOf({ x: b.x, y: b.y, z: b.z, kind: 'fish' });
+    if (s[0] < 30 || s[0] > innerWidth - 30 || s[1] < 110 || s[1] > innerHeight - 150) continue;
+    if (document.elementFromPoint(s[0], s[1]) !== cv) continue;
+    if (t.pickFish(s[0], s[1]) || t.pickDecor(s[0], s[1])) continue;
+    return { c0, sx: s[0], sy: s[1] };
+  }
+  return { c0, sx: null };
+});
+if (pb0.sx !== null) await page.touchscreen.tap(pb0.sx, pb0.sy);
+await sleep(200);
+const pb1 = await page.evaluate((c0) => { const t = window.__tank; return { coins: t.state.coins - c0, left: t.fx.pops.filter((b) => !b.dead).length }; }, pb0.c0);
+check('a tap pops a bright bubble on the phone', pb0.sx !== null && pb1.coins === 1 && pb1.left === 2, JSON.stringify({ sx: pb0.sx, ...pb1 }));
+await page.evaluate(() => window.__tank.resetPlay());
+const ps = await findSpot();
+await page.touchscreen.tap(ps[0], ps[1]);
+await sleep(150);
+const poked = await page.evaluate(() => { const t = window.__tank; return { set: t.poke.until > t.state.time, mode: t.state.mode }; });
+check('tapping the empty water on the phone calls the fish over', poked.set && poked.mode === 'play', JSON.stringify(poked));
+
 // ── the panels added for the new gameplay on a phone screen
 await page.tap('#btnGoals');
 await sleep(200);
@@ -235,14 +263,25 @@ await page.tap('#shop .offer');
 await sleep(350);
 const shop1 = await page.evaluate(() => ({ offers: document.querySelectorAll('#shop .offer').length, fish: window.__tank.fish.length, coins: window.__tank.state.coins }));
 check('a tap on a special offer buys that fish', shop1.offers === 2 && shop1.fish === fishBefore + 1, JSON.stringify(shop1));
+await page.evaluate(() => window.__tank.previewAll());
 await page.tap('#btnCodex');
-await sleep(250);
+await sleep(300);
 bad = await fits(page);
 const codex = await page.evaluate(() => {
   const d = window.__tank.codexData();
-  return { secs: document.querySelectorAll('#codex .sec').length, got: document.querySelectorAll('#codex .ach.got').length, want: d.sp.filter((x) => x.got).length + d.decor.filter((x) => x.got).length + d.mut.filter((x) => x.got).length };
+  const cards = [...document.querySelectorAll('#codex .cx-card')];
+  return {
+    secs: document.querySelectorAll('#codex .sec').length,
+    got: cards.filter((c) => c.classList.contains('got')).length,
+    want: d.sp.filter((x) => x.got).length + d.decor.filter((x) => x.got).length + d.mut.filter((x) => x.got).length,
+    cards: cards.length, imgs: document.querySelectorAll('#codex .cx-card .thumb img').length,
+    rars: document.querySelectorAll('#codex .cx-card .rar').length,
+    over: cards.filter((c) => c.getBoundingClientRect().right > innerWidth + 0.5).length,
+  };
 });
-check('the 图鉴 fits the phone screen and lists what has been discovered', bad.length === 0 && codex.secs === 3 && codex.got === codex.want, `${JSON.stringify(codex)} ${bad.join(' | ')}`);
+check('the 图鉴 shows card thumbnails, rarities and descriptions and fits the phone screen',
+  bad.length === 0 && codex.secs === 3 && codex.got === codex.want && codex.cards === 54 && codex.imgs === 42 && codex.rars === 54 && codex.over === 0,
+  `${JSON.stringify(codex)} ${bad.join(' | ')}`);
 await page.tap('#btnRoster');
 await sleep(200);
 bad = await fits(page);
@@ -325,10 +364,17 @@ await land.tap('#btnShop');
 await sleep(250);
 bad = await fits(land);
 check('the 鱼店 fits the landscape screen', bad.length === 0 && (await land.evaluate(() => document.querySelectorAll('#shop .offer').length)) === 3, bad.join(' | '));
+await land.evaluate(() => window.__tank.previewAll());
 await land.tap('#btnCodex');
-await sleep(250);
+await sleep(300);
 bad = await fits(land);
-check('the 图鉴 fits the landscape screen', bad.length === 0 && (await land.evaluate(() => document.querySelectorAll('#codex .sec').length)) === 3, bad.join(' | '));
+const landCodex = await land.evaluate(() => ({
+  secs: document.querySelectorAll('#codex .sec').length,
+  cards: document.querySelectorAll('#codex .cx-card').length,
+  imgs: document.querySelectorAll('#codex .cx-card .thumb img').length,
+  over: [...document.querySelectorAll('#codex .cx-card')].filter((c) => c.getBoundingClientRect().right > innerWidth + 0.5).length,
+}));
+check('the 图鉴 cards fit the landscape screen', bad.length === 0 && landCodex.secs === 3 && landCodex.cards === 54 && landCodex.imgs === 42 && landCodex.over === 0, `${JSON.stringify(landCodex)} ${bad.join(' | ')}`);
 await land.screenshot({ path: path.join(out, 'mobile-landscape.png') });
 
 check('no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));

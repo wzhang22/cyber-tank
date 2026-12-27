@@ -139,6 +139,29 @@ body.has-panel #palette{display:none}
 .ach i{flex:none;width:14px;text-align:center;font-style:normal}
 .ach b{color:var(--txt);font-weight:600}
 .ach.got b{color:#7bffb2}
+/* 图鉴卡片：每条图鉴一张小卡片 —— 预览图、名字、稀有度、简介 */
+.cgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:2px 0 4px}
+.cx-card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.035);overflow:hidden}
+.cx-card.got{border-color:color-mix(in srgb,var(--a) 35%,var(--line));box-shadow:0 0 12px color-mix(in srgb,var(--a) 10%,transparent)}
+.cx-card .thumb{position:relative;aspect-ratio:4/3;background:radial-gradient(120% 100% at 50% 40%,#16264a 0%,#0a1226 58%,#04060e 100%);overflow:hidden}
+.cx-card .thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.cx-card .thumb.unk img{filter:grayscale(1) brightness(.32) contrast(.75);opacity:.75}
+.cx-card .thumb .q{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:22px;color:var(--dim);opacity:.55;text-shadow:0 0 10px rgba(0,0,0,.8)}
+.cx-card .thumb .ph{display:block;width:100%;height:100%;background:linear-gradient(135deg,rgba(255,255,255,.05),rgba(255,255,255,.01))}
+.cx-card .thumb.deco{display:grid;place-items:center;background:radial-gradient(120% 100% at 50% 35%,color-mix(in srgb,var(--c) 28%,#0a1226),#050811 75%)}
+.cx-card .thumb.deco i{font-style:normal;font-size:34px;color:var(--c);text-shadow:0 0 14px var(--c),0 0 30px color-mix(in srgb,var(--c) 50%,transparent);opacity:.95}
+.cx-card .thumb.deco.unk i{color:#5d6c92;text-shadow:none;font-size:24px;opacity:.7}
+.cx-card .cx-bd{padding:6px 7px 7px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.cx-top{display:flex;align-items:center;gap:4px;min-width:0}
+.cx-top b{flex:1;min-width:0;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt)}
+.cx-card:not(.got) .cx-top b{color:var(--dim);letter-spacing:1px}
+.rar{flex:none;padding:1px 5px;border-radius:999px;font-size:9px;line-height:1.5;letter-spacing:1px;border:1px solid currentColor;opacity:.9}
+.rar.r0{color:#9fb4c8}
+.rar.r1{color:#4fd8ff}
+.rar.r2{color:#ffd76a}
+.cx-tip{margin:0;font-size:10px;line-height:1.4;color:var(--dim);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.cx-card.got .cx-tip{color:color-mix(in srgb,var(--txt) 78%,var(--dim))}
+.cx-card:not(.got) .cx-tip{opacity:.7}
 .rrow{display:flex;align-items:center;gap:8px;width:100%;padding:5px 6px;margin-bottom:3px;border:1px solid transparent;background:rgba(255,255,255,.03);text-align:left;border-radius:var(--r2)}
 .rrow:hover{background:rgba(255,255,255,.07)}
 .rrow.on{border-color:var(--a);background:color-mix(in srgb,var(--a) 12%,transparent)}
@@ -202,7 +225,7 @@ body.clean #bar,body.clean #modes,body.clean #hint,body.clean #palette,body.clea
 
 @media (max-width:760px){#bar .brand span{display:none}#stat{gap:8px}#palette{width:178px}#info{width:198px}#modes button{width:58px}}
 @media (max-height:520px){#hint{display:none}#modes button{height:44px}#modes button svg{width:18px;height:18px}#palette{max-height:calc(100% - 110px)}#help .box{width:min(760px,94%);padding:10px 14px}#help h3{font-size:14px;margin-bottom:4px}#help li{margin:2px 0;font-size:12px;line-height:1.35}#help .go{margin-top:8px}#dlg .box{padding:10px 14px}#dlg textarea{height:92px}}
-@media (max-width:520px){#stat{display:none}#bar{gap:8px;padding:0 4px 0 10px}body.touch .win button{width:34px}.win #btnShop{padding:0 6px;gap:4px}.win #btnShop .coin{display:none}#info{left:10px;right:10px;width:auto;top:auto;bottom:82px}#palette{max-height:calc(100% - 340px)}#hint{bottom:82px}#info.show ~ #hint{display:none}#help .box{padding:14px 16px}body.has-panel #info{display:none}}
+@media (max-width:520px){#stat{display:none}#bar{gap:8px;padding:0 4px 0 10px}body.touch .win button{width:34px}.win #btnShop{padding:0 6px;gap:4px}.win #btnShop .coin{display:none}#info{left:10px;right:10px;width:auto;top:auto;bottom:82px}#palette{max-height:calc(100% - 340px)}#hint{bottom:82px;max-width:calc(100vw - 20px);white-space:normal;text-align:center;line-height:1.35;border-radius:14px}#info.show ~ #hint{display:none}#help .box{padding:14px 16px}body.has-panel #info{display:none}}
 /* touch devices: the shortcut stand-ins live in the title bar and need a comfortable hit area */
 body.touch .win button{width:40px;height:32px}
 body.touch .win button svg{width:17px;height:17px}
@@ -263,10 +286,12 @@ body.touch #peek{font-size:24px;padding:8px 12px;opacity:.6}
       <li><b>放鱼</b>：在左侧选好鱼种（普通鱼种），再点击鱼缸任意位置放入；<b>稀有和史诗鱼种</b>只出现在标题栏的<b>鱼店</b>今日特供里，每天刷新。</li>
       <li><b>装饰</b>：选好装饰后点击缸底放置；拖动可移动，滚轮或 Q / E 旋转，点选后可缩放、换色、卖出。每件装饰会给游到附近的鱼加成。</li>
       <li><b>逗鱼</b>：移动鼠标，鱼会跟着游过来；点击鱼可以抚摸它。每条鱼有<b>性格</b>（贪吃、害羞、活泼、粘人、慵懒），待在一起的鱼会结成<b>伙伴</b>。</li>
-      <li><b>领航鱼与繁殖</b>：成鱼可以当<b>领航鱼</b>，小鱼会跟着它并长得更快；两条<b>亲近</b>以上的成鱼靠在一起会产卵，孵出的小鱼是下一代，有小概率<b>变异</b>（异色、白化、巨型），卖价翻倍。</li>
-      <li>标题栏的 <b>★</b> 是今日目标（完成有金币），<b>☰</b> 是鱼的名册，<b>商店</b> 图标是鱼店，书本图标是<b>图鉴</b>（记录见过的鱼种、装饰和变异，解锁有奖励）。</li>
+      <li><b>领航鱼与繁殖</b>：成鱼可以当<b>领航鱼</b>，小鱼会跟着它并长得更快；两条<b>亲近</b>以上的成鱼靠在一起会产卵，孵出的小鱼是下一代，有小概率<b>变异</b>（异色、白化、巨型、荧光、金箔、幽灵、流光），卖价翻倍。</li>
+      <li>标题栏的 <b>★</b> 是今日目标（完成有金币），<b>☰</b> 是鱼的名册，<b>商店</b> 图标是鱼店，书本图标是<b>图鉴</b>（每条鱼种、装饰和变异都是一张卡片，有预览图、稀有度和简介；解锁有奖励）。</li>
       <li>鱼会慢慢变饿，但<b>不会死</b>。饿了会游到缸前讨食，也可以打开“自动喂食”。</li>
       <li><b>它们的小动作</b>：鱼养熟了会自己游到前玻璃<b>贴贴</b>；鼠标在缸上停一会儿，亲近的鱼会<b>靠过来</b>；鱼会<b>打盹</b>（头顶冒 Zz），会两两<b>绕圈、追逐、吐泡泡打招呼</b>，也会<b>钻拱门、停在宝箱上、藏进水草</b>。摸鱼的反应随亲密升级：陌生的鱼会躲一下，挚友会转着圈来蹭玻璃。</li>
+      <li><b>小把戏</b>：鱼混到「<b>亲近</b>」会学会一个小把戏（转圈、翻滚、翻跟头、吐泡泡圈），之后会自己想起来就表演一段；<b>伙伴</b>在旁边的话会跟着一起做，平时也爱结伴同游。</li>
+      <li><b>敲缸和小惊喜</b>：在观赏或逗鱼里，点一下空白水面像<b>敲敲玻璃</b>，亲近的鱼会游过来看看。缸里时不时会冒出一簇<b>亮泡泡</b>，点破得金币、整簇戳破还有额外奖励；缸底偶尔会<b>闪光</b>，点一下挖到一小袋金币。这些都会自己出现、自己消失，不玩也不会少任何东西。</li>
       <li><b>回来啦</b>：离开一阵再回来，会有一张小结，鱼会到前玻璃迎接。每次导入存档或重置鱼缸前都会留一份备份，设置里可以<b>恢复上一版</b>；读不懂的存档不会被覆盖，原文会保留。</li>
       <li><b>鱼缸可以变大</b>：设置里有一栏「鱼缸」，攒够金币就能把标准缸换成宽屏缸、巨缸——玻璃缸真的会变大，能养的鱼和摆的装饰也更多。缸只会变大不会变小，里面的东西不会动。</li>
       <li>快捷键：<b>1–5</b> 切换模式，<b>F</b> 随机投喂，<b>H</b> 隐藏界面，<b>R</b> 复位视角，<b>Del</b> 卖出选中的装饰。</li>

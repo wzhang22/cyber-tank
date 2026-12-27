@@ -86,9 +86,9 @@ const purse = (await info()).coins;
 await page.click('#modes [data-mode="fish"]');
 check('mode button switches to 放鱼', (await info()).mode === 'fish');
 const pal = await page.evaluate(() => [...document.querySelectorAll('#palette [data-fish]')].map((b) => ({ id: b.dataset.fish, coin: b.querySelector('.coin').textContent })));
-check('the palette lists the nine ordinary species with their price', pal.length === 9 && pal.every((p) => Number(p.coin) > 0), JSON.stringify(pal));
+check('the palette lists the ordinary species with their price', pal.length === 12 && pal.every((p) => Number(p.coin) > 0), JSON.stringify(pal));
 check('the new ordinary species is in the palette, the rare and epic ones are not',
-  pal.some((p) => p.id === 'puffer') && !pal.some((p) => p.id === 'seahorse' || p.id === 'angler'), JSON.stringify(pal.map((p) => p.id)));
+  pal.some((p) => p.id === 'puffer' || p.id === 'candy' || p.id === 'goby' || p.id === 'disc') && !pal.some((p) => p.id === 'seahorse' || p.id === 'angler'), JSON.stringify(pal.map((p) => p.id)));
 await page.click('#palette [data-fish="gold"]');
 await page.mouse.click(480, 330);
 await sleep(300);
@@ -206,7 +206,13 @@ await sleep(1300);
 await page.click('#info [data-act="pet"]');
 await page.keyboard.press('Digit5');
 const dist = () => page.evaluate(() => { const t = window.__tank, f = t.state.sel, at = t.attractor; return Math.hypot(f.x - at.x, f.y - at.y, f.z - at.z); });
-await page.evaluate(() => { window.__tank.fx.food.length = 0; });      // isolate the attractor from feeding
+// isolate the attractor from feeding, and park the fish a known distance away so the result does
+// not depend on where the last random snack happened to leave it (or on its personality's radius)
+await page.evaluate(() => {
+  const t = window.__tank, f = t.state.sel;
+  t.fx.food.length = 0;
+  f.x = -2.6; f.y = 3.4; f.z = -1.2; f.target = null; f.scootT = 0; f.act = null; f.cuddleT = 0; f.greetT = 0; f.napT = 0; f.trickT = 0;
+});
 await page.mouse.move(480, 340);
 await sleep(400);
 const p0 = await dist();
@@ -227,7 +233,12 @@ check('a fish that was never petted still follows the cursor', q1 < q0 - 0.5, `d
 
 // ── feeding a tank where nobody is hungry explains itself
 await page.keyboard.press('Digit2');
-await page.evaluate(() => { window.__tank.fx.food.length = 0; for (const f of window.__tank.fish) { f.satiety = 100; f.cooldown = 0; f.target = null; } });
+await page.evaluate(() => {
+  const t = window.__tank;
+  t.fx.food.length = 0;
+  for (const f of t.fish) { f.satiety = 100; f.cooldown = 0; f.target = null; }
+  t.goals.checkAch({ fish: t.fish.length, decor: t.decor.length });     // 先把到点的里程碑发掉，别在这一秒里抢走提示
+});
 await page.mouse.click(500, 300);
 await sleep(300);
 const fullNote = await toastText();
@@ -395,20 +406,58 @@ const price = await page.evaluate(() => {
 });
 check('a mutated individual sells for twice as much', price.n > 0 && price.m === price.n * 2, JSON.stringify(price));
 
-// ── the codex
+// ── the codex: a card grid — every card has a preview picture, a rarity badge and a description
+const art = await page.evaluate(() => {
+  const t = window.__tank;
+  const n = t.previewAll();
+  const d = t.codexData();
+  const imgs = [...d.sp, ...d.mut].map((x) => x.img);
+  return {
+    n, keys: t.artKeys().length, sp: d.sp.length, mut: d.mut.length,
+    allPng: imgs.every((s) => s.startsWith('data:image/png;base64,') && s.length > 4000),
+    distinct: new Set(imgs).size,
+    rar: d.mut.map((m) => m.rarity),
+    tips: d.mut.every((m) => m.tip.length > 4),
+  };
+});
+check('every species and mutation gets its own rendered preview picture',
+  art.n === 42 && art.keys === 42 && art.sp === 35 && art.mut === 7 && art.allPng && art.distinct === 42,
+  JSON.stringify(art));
+check('mutations carry a rarity and a description', art.rar.join() === '0,1,1,0,1,2,2' && art.tips, JSON.stringify(art));
 await page.click('#btnCodex');
 await sleep(300);
 const cx = await page.evaluate(() => {
   const t = window.__tank, d = t.codexData();
+  const cards = [...document.querySelectorAll('#codex .cx-card')];
+  const got = cards.filter((c) => c.classList.contains('got'));
+  const firstGot = got[0], unk = cards.find((c) => !c.classList.contains('got'));
   return {
     open: document.getElementById('codex').classList.contains('show'),
     secs: document.querySelectorAll('#codex .sec').length,
-    got: document.querySelectorAll('#codex .ach.got').length,
+    got: got.length,
     want: d.sp.filter((x) => x.got).length + d.decor.filter((x) => x.got).length + d.mut.filter((x) => x.got).length,
     total: d.sp.length + d.decor.length + d.mut.length,
+    cards: cards.length,
+    thumbs: document.querySelectorAll('#codex .cx-card .thumb').length,
+    imgs: document.querySelectorAll('#codex .cx-card .thumb img').length,
+    rars: document.querySelectorAll('#codex .cx-card .rar').length,
+    tips: document.querySelectorAll('#codex .cx-card .cx-tip').length,
+    gotName: firstGot ? firstGot.querySelector('b').textContent : '',
+    gotTip: firstGot ? firstGot.querySelector('.cx-tip').textContent : '',
+    gotRar: firstGot ? firstGot.querySelector('.rar').textContent : '',
+    unkName: unk ? unk.querySelector('b').textContent : '',
+    unkTip: unk ? unk.querySelector('.cx-tip').textContent : '',
+    unkImg: unk ? !!unk.querySelector('img') : false,
+    epic: document.querySelectorAll('#codex .cx-card .rar.r2').length,
+    rare: document.querySelectorAll('#codex .cx-card .rar.r1').length,
   };
 });
-check('the 图鉴 lists everything discovered so far', cx.open && cx.secs === 3 && cx.got === cx.want && cx.total === 40, JSON.stringify(cx));
+check('the 图鉴 shows cards with a preview picture, a rarity and a description',
+  cx.open && cx.secs === 3 && cx.got === cx.want && cx.total === 54 && cx.cards === 54
+  && cx.thumbs === 54 && cx.imgs === 42 && cx.rars === 54 && cx.tips === 54
+  && cx.gotName && cx.gotName !== '？？？' && cx.gotTip && cx.gotTip !== '未发现' && ['普通', '稀有', '史诗'].includes(cx.gotRar)
+  && cx.unkName === '？？？' && cx.unkTip === '未发现' && cx.unkImg && cx.epic > 0 && cx.rare > 0,
+  JSON.stringify(cx));
 await page.keyboard.press('Escape');
 
 // ── the three new body plans: 刺豚 / 海马 / 灯笼鱼
@@ -555,7 +604,7 @@ const bond = await page.evaluate(() => {
 });
 check('默契 rises with time together, caps at three and makes a pet worth more',
   bond.lv1.join() === '1,1' && bond.lv2 === 2 && bond.cap.join() === '3,3' && bond.lv0 === 0
-  && Math.abs(bond.petSecs - 629) < 0.01 && bond.afterPet === 1 && bond.petGain === 5, JSON.stringify(bond));
+  && Math.abs(bond.petSecs - 629) < 0.01 && bond.afterPet === 1 && bond.petGain === 3, JSON.stringify(bond));   // 2 + 默契 2 级 × 0.5
 check('a bonded pair drifts back together, an unbonded pair does not', bond.rejoin.bonded < 3.6 && bond.rejoin.free > 5,
   JSON.stringify(bond.rejoin));
 
@@ -644,7 +693,8 @@ check('the 今日目标 panel shows that suggestion', hintLine.dom === hintLine.
 await page.keyboard.press('Escape');
 
 // ── the fish card: the pet cooldown is visible and the price is explained
-await page.evaluate(() => { const t = window.__tank; t.select(t.fish.find((x) => x.sp.id === 'puffer')); });
+// the blueprint puffer may still be cooling down from the body-plan check, so start from a clean slate
+await page.evaluate(() => { const t = window.__tank; const p = t.fish.find((x) => x.sp.id === 'puffer'); p.petCd = 0; t.select(p); });
 await sleep(500);
 await page.click('#iPet');
 await sleep(400);
@@ -1132,12 +1182,37 @@ const cat10 = await page.evaluate((ids) => {
     first15: sp.slice(0, 15).map((x) => x.id).join(','),
   };
 }, NEW10);
-check('the ten new fish are in the catalogue, and only the ordinary one is in the palette',
-  cat10.total === 25 && cat10.rows.every((r) => r && r.price > 0 && r.rarity >= 0 && r.rarity <= 2)
+check('the ten 1.3 fish are still in the catalogue, and only the ordinary one is in the palette',
+  cat10.total === 35 && cat10.rows.every((r) => r && r.price > 0 && r.rarity >= 0 && r.rarity <= 2)
   && cat10.palette.includes('guppy') && !cat10.palette.includes('sword') && !cat10.palette.includes('mech-drone')
-  && cat10.smallest === 'guppy' && cat10.codex === 25
+  && cat10.smallest === 'guppy' && cat10.codex === 35
   && cat10.first15 === 'neon,gold,koi,jelly,eel,betta,clown,puffer,ray,shark,flying,angel,seahorse,dragon,angler',
   JSON.stringify({ total: cat10.total, codex: cat10.codex, palette: cat10.palette, rows: cat10.rows.map((r) => `${r.name}·${r.price}·R${r.rarity}`) }));
+
+// ── the ten 1.4 species, the four new mutations, and the card codex
+const NEW14 = ['candy', 'goby', 'disc', 'lion', 'pike', 'mandarin', 'oar', 'whale', 'phoenix', 'aurora'];
+const cat14 = await page.evaluate((ids) => {
+  const t = window.__tank, sp = t.species;
+  const row = (id) => { const s = sp.find((x) => x.id === id); return s ? { id, name: s.name, price: s.price, rarity: s.rarity, pat: s.pat, kind: s.kind } : null; };
+  const raws = ids.map(row);
+  return {
+    total: sp.length, codex: t.codexData().sp.length,
+    rows: raws, pats: raws.map((r) => r && r.pat),
+    tail: sp.slice(-10).map((x) => x.id).join(','),
+    palette: [...document.querySelectorAll('#palette [data-fish]')].map((b) => b.dataset.fish),
+    smallest: sp.reduce((a, b) => (b.len[0] < a.len[0] ? b : a)).id,
+    first15: sp.slice(0, 15).map((x) => x.id).join(','),
+  };
+}, NEW14);
+check('ten more 1.4 species are appended with their own patterns and a spread of rarities',
+  cat14.total === 35 && cat14.codex === 35 && cat14.rows.every((r) => r && r.kind === 0 && r.price > 0 && r.rarity >= 0 && r.rarity <= 2)
+  && new Set(cat14.pats).size === 10 && cat14.pats.every((p) => p >= 21 && p <= 30)
+  && cat14.tail === NEW14.join(',')
+  && cat14.palette.length === 12 && ['candy', 'goby', 'disc'].every((id) => cat14.palette.includes(id))
+  && !['lion', 'pike', 'whale', 'phoenix', 'aurora'].some((id) => cat14.palette.includes(id))
+  && cat14.smallest === 'guppy'
+  && cat14.first15 === 'neon,gold,koi,jelly,eel,betta,clown,puffer,ray,shark,flying,angel,seahorse,dragon,angler',
+  JSON.stringify({ ...cat14, rows: cat14.rows.map((r) => r && `${r.name}·${r.price}·R${r.rarity}·p${r.pat}`) }));
 await page.keyboard.press('Digit1');
 await sleep(150);
 
@@ -1197,8 +1272,10 @@ const ten2 = await page.evaluate(() => {
     let seed = 2024;
     Math.random = () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let tt = Math.imul(seed ^ (seed >>> 15), 1 | seed); tt = (tt + Math.imul(tt ^ (tt >>> 7), 61 | tt)) ^ tt; return ((tt ^ (tt >>> 14)) >>> 0) / 4294967296; };
     try {
-      const a = mk('guppy', { x: -1.2, y: 3, z: 0 }), b = mk('guppy', { x: 1.2, y: 3, z: 0 });
-      const c = mk('gold', { x: -1.2, y: 3, z: 0 }), d = mk('gold', { x: 1.2, y: 3, z: 0 });
+      // sat 29：让这一对不参加按真实时钟触发的「鱼和鱼一起玩」（那件事由会话时钟决定，没法用种子复现），
+      // 这里只比较：群游的孔雀鱼 vs 各游各的金鱼。
+      const a = mk('guppy', { x: -1.2, y: 3, z: 0, sat: 29 }), b = mk('guppy', { x: 1.2, y: 3, z: 0, sat: 29 });
+      const c = mk('gold', { x: -1.2, y: 3, z: 0, sat: 29 }), d = mk('gold', { x: 1.2, y: 3, z: 0, sat: 29 });
       only([a, b]);
       let gs = 0, gn = 0;
       for (let i = 0; i < 240; i++) { t.fishSys.update(1 / 30, i / 30, env); if (i > 120) { gs += Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z); gn++; } }
@@ -1227,6 +1304,8 @@ const ten2 = await page.evaluate(() => {
   {
     const f = mk('mech-jelly', { x: 0, y: 3, z: 0 });
     only([f]);
+    // 给它一个正上方的目标：不然第一个随机目标可能和它同高，垂直速度就看运气了
+    f.retarget = 99; f.gx = f.x; f.gy = f.y + 1.4; f.gz = f.z;
     let lo = 9, hi = -9, vy = 0;
     for (let i = 0; i < 240; i++) {
       t.fishSys.update(1 / 30, i / 30, env);
@@ -1236,8 +1315,10 @@ const ten2 = await page.evaluate(() => {
   }
   // 潜航无人机：沿着自己的环形航线巡逻
   {
-    const f = mk('mech-drone', { x: 0, y: 3, z: 0 });
+    const f = mk('mech-drone', { x: 1.6, y: 3, z: 0 });
     only([f]);
+    // 固定巡逻环并让鱼从环上出发：否则随机的环心/起点会让 min 和 path 跟着随机数抖
+    f.patrolSet = true; f.patrolA = 0; f.pCx = 0; f.pCz = 0; f.pCy = 3; f.pR = 1.6;
     const ds = [];
     let path = 0, px = f.x, pz = f.z;
     for (let i = 0; i < 600; i++) {
@@ -1348,6 +1429,192 @@ check('every fish is the size its len says, and even the biggest one fits the ta
 check('a giant stays the same size across a save and a load, and a bloated old save is brought back to the limit',
   Math.abs(sizeChk.len0 - sizeChk.len1) < 0.002 && sizeChk.len0 > 2.0 && sizeChk.len0 <= 2.0 * 1.3 * 1.02 + 1e-6
   && sizeChk.len2 <= 2.0 * 1.3 * 1.02 + 1e-6 && sizeChk.len2 < 3, JSON.stringify({ len0: sizeChk.len0, len1: sizeChk.len1, len2: sizeChk.len2 }));
+
+// ── 灵性互动：亲近学会小把戏、伙伴同演、结伴同行；缸里随缘的小游戏：戳泡泡、缸底闪光
+const life = await page.evaluate(() => {
+  const t = window.__tank, real = Math.random, out = {};
+  const env = { food: [], decor: [], attractor: { active: false }, idle: { active: false }, poke: { active: false }, chasers: 0, leader: null, camera: t.camera };
+  const saved = t.fish.slice(), mine = [];
+  const only = (list) => { t.fish.length = 0; for (const f of list) t.fish.push(f); };
+  const add = (sp, o) => { const f = t.addFish(sp, { instant: true, gr: 999, sat: 100, ...o }); mine.push(f); return f; };
+  only([]);
+  // 1) 亲近的门槛一过就学会一个小把戏，有提示也有金币
+  const a = add('gold', { aff: 48, x: 0, y: 3, z: 0 });
+  const c0 = t.state.coins, before = a.trick;
+  a.petCd = 0; t.fishSys.pet(a);
+  out.learn = { before, after: a.trick, valid: t.tricks.some((x) => x.id === a.trick), coins: t.state.coins - c0, toast: document.getElementById('toast').textContent };
+  // 2) 翻滚把戏：身体真的转起来，头顶冒星，结束后照常游，数值始终有限
+  const b = add('neon', { aff: 60, x: 0, y: 3, z: 0 });
+  b.trick = 'roll'; b.trickT = 0; b.trickCd = 0; b.napCd = 999; b.retarget = 99;
+  only([b]);
+  const started = t.fishSys.startTrick(b), star = b.spriteKind === 'star' && b.spriteT > 0;
+  out.savedTk = t.fishSys.serialize()[0].tk;
+  const q0 = b.mesh.quaternion.toArray();
+  let maxQ = 0;
+  for (let i = 0; i < 75; i++) {
+    t.fishSys.update(1 / 30, i / 30, env);
+    const q = b.mesh.quaternion.toArray();
+    maxQ = Math.max(maxQ, Math.abs(q[0] - q0[0]) + Math.abs(q[1] - q0[1]) + Math.abs(q[2] - q0[2]) + Math.abs(q[3] - q0[3]));
+  }
+  out.roll = { started, star, maxQ, done: b.trickT, finite: [b.x, b.y, b.z, b.heading, b.pitch, b.bank].every(Number.isFinite) };
+  // 3) 伙伴跟着一起演，转圈把戏真的在转
+  const p1 = add('gold', { aff: 70, x: 0, y: 3, z: 0 }), p2 = add('gold', { aff: 70, x: 0.8, y: 3, z: 0 });
+  p1.trick = 'spin'; p2.trick = 'loop'; p1.trickT = p2.trickT = 0; p1.trickCd = p2.trickCd = 999; p1.napCd = p2.napCd = 999;   // 这一帧别让它自己先演起来，由下面手动开场
+  p1.excited = p2.excited = 0.9;                        // 别让这一帧正好被随机触发的「一起玩」抢走
+  p1.bond = p2.id; p2.bond = p1.id;
+  only([p1, p2]);
+  t.fishSys.update(1 / 30, 0, env);
+  // 这一帧可能随机挑中了「贴贴」之类的动作，会把伙伴占成忙碌；手动开场前先清掉
+  for (const q of [p1, p2]) { q.cuddleT = 0; q.greetT = 0; q.act = null; q.target = null; q.napT = 0; q.scootT = 0; }
+  const join = t.fishSys.startTrick(p1);
+  let spin = 0, h = p1.heading;
+  for (let i = 0; i < 30; i++) { t.fishSys.update(1 / 30, i / 30, env); spin += Math.abs(Math.atan2(Math.sin(p1.heading - h), Math.cos(p1.heading - h))); h = p1.heading; }
+  out.partner = { join, aOn: p1.trickT > 0, bOn: p2.trickT > 0, spin, finite: [p1.x, p2.x, p1.y, p2.y].every(Number.isFinite) };
+  // 4) 结伴同行：闲逛时挑的位置就在伙伴身边
+  const w1 = add('gold', { aff: 0, x: -2.5, y: 3, z: 0 }), w2 = add('gold', { aff: 0, x: 2.5, y: 3, z: 0 });
+  w1.bond = w2.id; w2.bond = w1.id; w1.trick = w2.trick = null; w1.napCd = w2.napCd = 999; w1.retarget = 0; w2.retarget = 0;
+  only([w1, w2]);
+  Math.random = () => 0.1;
+  t.fishSys.update(1 / 30, 0, env);
+  Math.random = real;
+  out.travel = { dx: Math.abs(w1.gx - w2.x), dz: Math.abs(w1.gz - w2.z), near: Math.abs(w1.gx - w2.x) <= 0.91 && Math.abs(w1.gz - w2.z) <= 0.71 };
+  // put the tank back and take out the fish we made
+  for (const m of mine) { only([m]); t.fishSys.remove(m); }
+  only(saved);
+  return out;
+});
+check('a fish that gets to 亲近 learns a trick, and a trick really moves the fish it belongs to',
+  life.learn.before === null && life.learn.valid && life.learn.after && life.learn.coins === 20 && /学会了小把戏/.test(life.learn.toast)
+  && life.roll.started && life.roll.star && life.roll.maxQ > 1.5 && life.roll.done === 0 && life.roll.finite && life.savedTk === 'roll',
+  JSON.stringify({ learn: life.learn, roll: life.roll, tk: life.savedTk }));
+check('a 伙伴 joins the trick, spins along, and the two like to swim side by side',
+  life.partner.join && life.partner.aOn && life.partner.bOn && life.partner.spin > 3 && life.partner.finite && life.travel.near,
+  JSON.stringify({ partner: life.partner, travel: life.travel }));
+
+// ── 敲缸：在观赏里点一下空白水面，亲近的鱼会游过来
+await page.keyboard.press('Digit1');
+await sleep(150);
+const poke0 = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  const f = t.addFish('neon', { instant: true, gr: 999, aff: 60, sat: 100, x: -1.5, y: 3, z: 0 });
+  f.trickCd = 999; f.napCd = 999; f.retarget = 99;
+  t.select(null);
+  const s = t.screenOf({ x: 1.2, y: 3, z: 0, kind: 'fish' });
+  return { sx: s[0], sy: s[1], fish: [f.x, f.z] };
+});
+await page.mouse.click(poke0.sx, poke0.sy);
+await sleep(120);
+const poke1 = await page.evaluate(() => {
+  const t = window.__tank, f = t.fish[0];
+  const out = { set: t.poke.until > t.state.time, sel: t.state.sel ? (t.state.sel.name || t.state.sel.kind) : null, mode: t.state.mode };
+  const env = { food: t.fx.food, decor: t.decor, attractor: { active: false }, idle: { active: false }, poke: t.poke, chasers: 0, leader: null, camera: t.camera };
+  out.d0 = Math.hypot(f.x - t.poke.x, f.z - t.poke.z);
+  t.poke.active = true;
+  for (let i = 0; i < 120; i++) t.fishSys.update(1 / 30, i / 30, env);
+  out.d1 = Math.hypot(f.x - t.poke.x, f.z - t.poke.z);
+  return out;
+});
+check('tapping the empty water makes the nearby 亲近 fish come over to look',
+  poke1.set && poke1.mode === 'view' && !poke1.sel && poke1.d0 > 1.8 && poke1.d1 < poke1.d0 - 1.2, JSON.stringify(poke1));
+
+// ── 戳泡泡：真鼠标点破一颗（+1 金币），再把剩下两颗点破，整簇奖励到账
+const pop0 = await page.evaluate(() => {
+  const t = window.__tank;
+  t.goals.checkAch({ fish: t.fish.length, decor: t.decor.length });     // 先把到点的里程碑结掉，金币差额才只来自这一次点击
+  const c0 = t.state.coins;
+  const id = t.fx.spawnPop(0, 0, 3, t.playCfg);
+  t.play.cluster = { id, total: 3, popped: 0, x: 0, z: 0 };
+  const b = t.fx.pops.find((x) => !x.dead), s = t.screenOf({ x: b.x, y: b.y, z: b.z, kind: 'fish' });
+  return { c0, sx: s[0], sy: s[1] };
+});
+await page.mouse.click(pop0.sx, pop0.sy);
+await sleep(150);
+const pop1 = await page.evaluate((c0) => {
+  const t = window.__tank, left0 = t.fx.pops.filter((b) => !b.dead).length;
+  const got1 = t.state.coins - c0, c1 = t.state.coins;
+  let n = 0;
+  for (;;) { const b = t.fx.pops.find((x) => !x.dead); if (!b) break; const s = t.screenOf({ x: b.x, y: b.y, z: b.z, kind: 'fish' }); if (!t.collectAt(s[0], s[1])) break; n++; }
+  return { left0, got1, n, rest: t.state.coins - c1, toast: document.getElementById('toast').textContent, total: t.play.cluster.total };
+}, pop0.c0);
+check('a bright bubble pops with a real click, and popping the whole cluster pays the bonus',
+  pop1.left0 === 2 && pop1.got1 === 1 && pop1.n === 2 && pop1.rest === 2 + 4 && pop1.total === 0 && /泡泡全戳破了/.test(pop1.toast),
+  JSON.stringify({ ...pop1, cfg: { coin: 1, bonus: 4 } }));
+
+// ── 缸底闪光：真鼠标点一下，挖到一小袋金币
+const dig0 = await page.evaluate(() => {
+  const t = window.__tank;
+  t.goals.checkAch({ fish: t.fish.length, decor: t.decor.length });     // 同上：别让里程碑的金币混进来
+  const c0 = t.state.coins;
+  t.fx.spawnDig(0.4, 0.3, 20);
+  const d = t.fx.digs[t.fx.digs.length - 1];
+  t.frame(1 / 60);
+  const s = t.screenOf({ x: d.x, y: 0.45, z: d.z, kind: 'fish' });
+  return { c0, sx: s[0], sy: s[1] };
+});
+await page.mouse.click(dig0.sx, dig0.sy);
+await sleep(150);
+const dig1 = await page.evaluate((c0) => {
+  const t = window.__tank;
+  return { coins: t.state.coins - c0, left: t.fx.digs.filter((g) => !g.dead).length };
+}, dig0.c0);
+check('a sparkle on the floor pays a few coins with a real click',
+  dig1.coins >= 4 && dig1.coins <= 9 && dig1.left === 0, JSON.stringify(dig1));
+
+// ── 随缘出现：不用管它们也会按计时冒出来；飘走的泡泡不扣任何东西
+const auto = await page.evaluate(() => {
+  const t = window.__tank;
+  t.resetPlay();
+  const c0 = t.state.coins, p0 = t.fx.pops.filter((b) => !b.dead).length, g0 = t.fx.digs.length;
+  t.play.bubT = 0.001; t.play.digT = 0.001;
+  t.frame(0.05);
+  const p1 = t.fx.pops.filter((b) => !b.dead).length, g1 = t.fx.digs.length, total = t.play.cluster.total;
+  // 让其中一颗自己漂出水面：这一簇的奖励没了，但金币一分不少
+  const b = t.fx.pops.find((x) => !x.dead); b.y = 99;
+  t.frame(1 / 30); t.frame(1 / 30);
+  return { c0, p0, p1, g0, g1, total, afterEscape: t.fx.pops.filter((x) => !x.dead).length, cluster: t.play.cluster.total, coins: t.state.coins - c0, popsDead: t.fx.pops.filter((x) => x.dead).length };
+});
+check('bubbles and floor sparkles show up on their own, and a bubble that floats away costs nothing',
+  auto.p0 === 0 && auto.p1 >= 3 && auto.total === auto.p1 && auto.g1 === auto.g0 + 1 && auto.afterEscape === auto.p1 - 1 && auto.cluster === 0 && auto.coins === 0,
+  JSON.stringify(auto));
+
+// ── 1.4 的四种新变异：外观、透明材质与卖价；变异按稀有度加权掉落
+// （放在最后跑：这几项会造鱼，消耗 Math.random，不打扰前面那些依赖随机种子的检查）
+const muts14 = await page.evaluate(() => {
+  const t = window.__tank, saved = t.fish.slice();
+  t.fish.length = 0;
+  const out = {};
+  for (const id of ['hue', 'albino', 'giant', 'neon', 'gold', 'ghost', 'rainbow']) {
+    const f = t.addFish('koi', { gr: 50, instant: true, mut: id, x: 0, y: 3, z: 0, aff: 0, sat: 100 });
+    const withMut = t.sellPrice(f);
+    f.mut = null;
+    out[id] = {
+      cols: f.cols.map((c) => c.toLowerCase()), alpha: f.mat.uniforms.uAlpha.value,
+      neon: f.mat.uniforms.uNeon.value, foil: f.mat.uniforms.uFoil.value,
+      ghost: f.mat.uniforms.uGhost.value, iris: f.mat.uniforms.uIris.value,
+      transparent: f.mat.transparent, depthWrite: f.mat.depthWrite,
+      ratio: withMut / t.sellPrice(f),
+    };
+    t.fishSys.remove(f);
+  }
+  const roll = {};
+  for (let i = 0; i < 2300; i++) { const m = t.rollMutation(() => (i + 0.5) / 2300); roll[m.id] = (roll[m.id] || 0) + 1; }
+  t.fish.length = 0; for (const f of saved) t.fish.push(f);
+  return { out, roll };
+});
+check('the four new mutations change how a fish looks, and every mutation still doubles the price',
+  muts14.out.neon.neon === 1 && muts14.out.neon.foil === 0 && muts14.out.neon.ghost === 0 && muts14.out.neon.iris === 0
+  && muts14.out.gold.foil === 1 && muts14.out.gold.cols[0] === '#ffe08a' && muts14.out.gold.iris === 0
+  && muts14.out.ghost.ghost === 1 && muts14.out.ghost.transparent && !muts14.out.ghost.depthWrite && Math.abs(muts14.out.ghost.alpha - 0.45) < 1e-6
+  && muts14.out.rainbow.iris === 1 && muts14.out.rainbow.ghost === 0
+  && muts14.out.hue.iris === 0 && muts14.out.albino.cols[0] === '#f2fbff'
+  && Object.values(muts14.out).every((m) => Math.abs(m.ratio - 2) < 1e-6),
+  JSON.stringify(muts14.out));
+check('mutations roll by rarity: common 6, rare 3, epic 1',
+  muts14.roll.hue === 600 && muts14.roll.albino === 300 && muts14.roll.giant === 300
+  && muts14.roll.neon === 600 && muts14.roll.gold === 300 && muts14.roll.ghost === 100 && muts14.roll.rainbow === 100,
+  JSON.stringify(muts14.roll));
 
 check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 console.log(results.every(Boolean) ? 'ALL PASS' : 'SOME FAILED');

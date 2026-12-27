@@ -48,4 +48,6 @@ export const sfx = {
   click() { if (gate('click', 30)) tone(1100, 0.03, { type: 'square', gain: 0.06 }); },
   error() { tone(160, 0.18, { type: 'sawtooth', gain: 0.2, to: 110 }); },
   remove() { tone(700, 0.18, { type: 'triangle', gain: 0.22, to: 200 }); },
+  pop() { if (gate('pop', 40)) tone(560, 0.07, { type: 'sine', gain: 0.3, to: 1180 }); },
+  dig() { tone(880, 0.08, { type: 'triangle', gain: 0.24 }); tone(1320, 0.14, { type: 'triangle', gain: 0.2, delay: 0.07 }); },
 };

@@ -3,7 +3,7 @@
 // "care" stats: satiety, affection and growth. Fish never die.
 import * as THREE from 'three';
 import { TAU, clamp, lerp, smoothstep, angleDiff, damp, easeOutBack, uid, rnd, pick } from './util.js';
-import { IN, T, HUNGER_PER_SEC, CARE, TRAITS, BOND, BREED, LIMITS, MUTATIONS, ECON, LIFE } from './world.js';
+import { IN, T, HUNGER_PER_SEC, CARE, TRAITS, BOND, BREED, LIMITS, MUTATIONS, rollMutation, ECON, LIFE, TRICKS } from './world.js';
 import { COMMON_GLSL } from './glsl.js';
 
 // kind: 0 = fish, 1 = ray, 2 = jellyfish, 3 = puffer, 4 = seahorse, 5 = anglerfish.
@@ -38,6 +38,17 @@ export const SPECIES = [
   { id: 'mech-octopus', name: '机械章鱼', tip: '六条金属触手慢慢摆动，还会换上别的霓虹配色', len: [0.9, 1.2], h: 0.4, w: 0.4, ped: 0.08, speed: 0.55, depth: [1.0, 4.0], turn: 1.4, pat: 13, kind: 7, mech: 'octopus', cols: ['#ff5fa2', '#b46bff', '#140a30'], decay: 0.9, growMax: 50, price: 540, rarity: 2 },
   { id: 'mech-jelly', name: '机械水母', tip: '金属钟罩有节律地开合，上上下下慢慢漂着', len: [0.8, 1.05], h: 0.4, w: 0.4, ped: 0.08, float: true, speed: 0.25, depth: [2.0, 4.8], turn: 0, pat: 14, kind: 7, mech: 'jelly', cols: ['#19e6ff', '#c8d8ff', '#0b1830'], decay: 0.6, growMax: 40, price: 420, rarity: 2 },
   { id: 'mech-drone', name: '潜航无人机', tip: '沿着一条缓慢的环形航线巡逻，顶灯一闪一闪', len: [0.8, 1.0], h: 0.3, w: 0.34, ped: 0.08, speed: 0.7, depth: [1.2, 4.6], turn: 1.6, pat: 15, kind: 8, cols: ['#ffe14a', '#5d6c92', '#1b2233'], decay: 0.8, growMax: 50, price: 700, rarity: 2, patrol: true },
+  // ── 1.4 再添十种，同样追加在末尾
+  { id: 'candy', name: '糖豆灯鱼', tip: '身上一圈圈糖豆色的发光条纹，喜欢挤成一小群', len: [0.26, 0.36], h: 0.24, w: 0.1, ped: 0.05, tail: { len: 0.32, spread: 0.24, fork: 0.3 }, dorsal: [0.4, 0.7, 0.1], speed: 1.05, depth: [1.6, 4.2], school: true, turn: 3.4, pat: 21, kind: 0, cols: ['#ff8ad8', '#7bffb2', '#1b1030'], decay: 1.3, growMax: 20, price: 22, rarity: 0 },
+  { id: 'goby', name: '荧光虾虎鱼', tip: '趴在缸底的小家伙，脸颊鼓鼓的会发光', len: [0.34, 0.46], h: 0.24, w: 0.15, ped: 0.08, sM: 0.45, pect: 2.0, tail: { len: 0.26, spread: 0.2, fork: 0.15 }, dorsal: [0.3, 0.7, 0.16], speed: 0.55, depth: [0.5, 1.6], turn: 2.2, pat: 22, kind: 0, cols: ['#ffe14a', '#7bffb2', '#0a2018'], decay: 1.0, growMax: 25, price: 42, rarity: 0 },
+  { id: 'disc', name: '光盘丽丽鱼', tip: '圆圆扁扁像一张光盘，身上的光环一圈圈转', len: [0.55, 0.68], h: 0.62, w: 0.12, ped: 0.06, sM: 0.42, tail: { len: 0.28, spread: 0.24, fork: 0.2 }, dorsal: [0.3, 0.8, 0.22], speed: 0.5, depth: [1.0, 3.4], turn: 1.9, pat: 23, kind: 0, cols: ['#19e6ff', '#ff5fa2', '#120a30'], decay: 1.0, growMax: 35, price: 55, rarity: 0 },
+  { id: 'lion', name: '霓虹狮子鱼', tip: '宽大的胸鳍像两把扇子，身上是火焰般的斑纹', len: [0.78, 0.98], h: 0.34, w: 0.2, ped: 0.07, sM: 0.4, pect: 3.2, tail: { len: 0.34, spread: 0.3, fork: 0.3 }, dorsal: [0.22, 0.82, 0.32], speed: 0.5, depth: [1.0, 3.2], turn: 1.8, pat: 24, kind: 0, cols: ['#ff5a3d', '#ffe14a', '#2a0a12'], decay: 1.0, growMax: 45, price: 340, rarity: 1 },
+  { id: 'pike', name: '电光狗鱼', tip: '修长的猎手，会突然朝一个方向直线猛冲', len: [1.25, 1.55], h: 0.19, w: 0.13, ped: 0.05, sM: 0.38, pect: 1.6, tail: { len: 0.3, spread: 0.24, fork: 0.7 }, dorsal: [0.62, 0.8, 0.1], speed: 1.1, depth: [1.2, 3.6], turn: 2.8, pat: 25, kind: 0, cols: ['#7bffb2', '#ffe14a', '#0b2018'], decay: 1.1, growMax: 50, price: 390, rarity: 1, dash: true },
+  { id: 'mandarin', name: '七彩麒麟鱼', tip: '身上像打翻了调色盘，斑斓的色块缓缓游动', len: [0.42, 0.56], h: 0.38, w: 0.2, ped: 0.08, sM: 0.4, pect: 1.6, tail: { len: 0.3, spread: 0.28, fork: 0.3 }, dorsal: [0.28, 0.74, 0.2], speed: 0.45, depth: [0.6, 1.9], turn: 2.0, pat: 27, kind: 0, cols: ['#19e6ff', '#ff7a1a', '#0b1030'], decay: 0.9, growMax: 35, price: 460, rarity: 1 },
+  { id: 'oar', name: '皇带鱼', tip: '银亮的长身子顶着一排红色背鳍，像一条飘动的缎带', len: [1.8, 2.1], h: 0.16, w: 0.1, ped: 0.05, sM: 0.15, eel: true, tail: { len: 0.1, spread: 0.05, fork: 0 }, dorsal: [0.08, 0.92, 0.3], speed: 0.65, depth: [1.2, 3.8], turn: 1.8, pat: 28, kind: 0, cols: ['#c8d8ff', '#ff3b5c', '#0b1430'], decay: 1.1, growMax: 60, price: 520, rarity: 1 },
+  { id: 'whale', name: '星穹鲸鲨', tip: '满身星点的大块头，慢悠悠地巡游，像一片移动的星空', len: [1.85, 2.15], h: 0.4, w: 0.36, ped: 0.08, sM: 0.38, pect: 3.0, tail: { len: 0.42, spread: 0.4, fork: 0.7 }, dorsal: [0.34, 0.56, 0.18], speed: 0.6, depth: [1.4, 4.2], turn: 0.9, pat: 26, kind: 0, cols: ['#3d7bff', '#19e6ff', '#0b1830'], decay: 1.4, growMax: 70, price: 880, rarity: 2 },
+  { id: 'phoenix', name: '烈焰凤凰鱼', tip: '尾鳍像凤凰的尾羽一样拖得很长，游动时像一团流动的火', len: [0.9, 1.15], h: 0.44, w: 0.16, ped: 0.06, sM: 0.4, pect: 2.0, tail: { len: 0.66, spread: 0.5, fork: 0.12 }, dorsal: [0.18, 0.86, 0.46], speed: 0.6, depth: [1.0, 3.6], turn: 1.8, pat: 29, kind: 0, cols: ['#ff7a1a', '#ff2fd0', '#2a0a14'], decay: 1.0, growMax: 55, price: 760, rarity: 2 },
+  { id: 'aurora', name: '极光燕鱼', tip: '高挑的燕鱼，身上的极光像帘子一样缓缓流动', len: [0.75, 0.95], h: 0.68, w: 0.12, ped: 0.06, sM: 0.4, pect: 1.8, tail: { len: 0.55, spread: 0.4, fork: 0.3 }, dorsal: [0.2, 0.82, 0.5], speed: 0.5, depth: [1.4, 4.4], turn: 1.7, pat: 30, kind: 0, cols: ['#3dffb0', '#b46bff', '#0a1030'], decay: 0.9, growMax: 50, price: 820, rarity: 2 },
 ];
 SPECIES.forEach((s, i) => { s.seed = i * 1.7 + 0.4; s.growMax = s.growMax || 40; s.baseDepth = s.depth.slice(); });
 
@@ -86,6 +97,10 @@ const shiftHue = (hex, d) => { const c = new THREE.Color(hex), hsl = {}; c.getHS
 const mutCols = (base, mut) => {
   if (mut === 'hue') return base.map((h, i) => shiftHue(h, i === 0 ? 0.33 : i === 1 ? 0.18 : 0.05));
   if (mut === 'albino') return ['#f2fbff', '#bfe6ff', '#3a4a66'];
+  if (mut === 'gold') return ['#ffe08a', '#ffb020', '#5a3a0a'];
+  if (mut === 'ghost') return ['#d8f4ff', '#8fd8ff', '#22344e'];
+  // 流光的颜色在 place() 里随时间流动；这里先给一组静态的彩虹色，预览和图标都靠它
+  if (mut === 'rainbow') return base.map((h, i) => shiftHue(h, i * 0.11));
   return base;
 };
 
@@ -734,7 +749,7 @@ void main(){
 const FISH_FS = /* glsl */ `
 uniform vec3 uColA, uColB, uColC;
 uniform vec3 uFloor;
-uniform float uKind, uPat, uTime, uSeed, uPhase, uFlash, uSel, uAlpha, uPuff, uGlow;
+uniform float uKind, uPat, uTime, uSeed, uPhase, uFlash, uSel, uAlpha, uPuff, uGlow, uNeon, uFoil, uGhost, uIris;
 varying vec3 vLocal; varying vec3 vN; varying vec3 vW; varying float vPart; varying float vUp; varying vec2 vEye;
 ${COMMON_GLSL}
 void main(){
@@ -753,7 +768,6 @@ void main(){
       alpha = 0.6 * (1.0 - t * 0.6);
     }
     col = uColC * 0.3 + g;
-    alpha *= uAlpha;
   } else {
     if (uKind > 5.5) {                     // the mechanical ones: brushed metal, circuit lattice, blinking lamps
       vec3 L = normalize(vec3(0.4, 0.85, 0.55));
@@ -879,35 +893,118 @@ void main(){
       float back = ss(0.0, 0.5, vUp);
       g = uColA * (tr * 0.35 + fr * 0.5) * (0.4 + 0.6 * back) + uColB * (0.18 + 0.4 * back) + uColA * fres * 0.3;
       col = uColC * 0.8;
-    } else {                               // salamander: a string of neon dots and a bright head
+    } else if (uPat < 20.5) {              // salamander: a string of neon dots and a bright head
       vec2 cell = vec2(vLocal.x * 12.0, vUp * 7.0);
       float dot2 = (1.0 - ss(0.08, 0.22, length(fract(cell) - 0.5))) * step(0.52, hash21(floor(cell) + uSeed * 23.0));
       float head = 1.0 - ss(0.0, 0.16, s);
       g = uColB * dot2 * 1.0 + uColA * head * 0.45 + uColA * fres * 0.4;
       col = uColC * 0.85;
+    } else if (uPat < 21.5) {              // candy tetra: candy bands with glowing sugar dots
+      float band = step(0.5, fract(s * 6.0 + 0.15));
+      vec2 cell = vLocal.xy * 16.0;
+      float dot2 = (1.0 - ss(0.12, 0.3, length(fract(cell) - 0.5))) * step(0.6, hash21(floor(cell) + uSeed * 11.0));
+      g = mix(uColA, uColB, band) * (0.45 + 0.35 * fres) + uColA * dot2 * 0.9 + uColB * (1.0 - ss(0.0, 0.25, abs(vUp))) * 0.35;
+      col = uColC;
+    } else if (uPat < 22.5) {              // goby: glowing cheek patches over a pale belly
+      vec2 cell = vec2(vLocal.x * 9.0, vUp * 5.0);
+      vec2 id = floor(cell), f = fract(cell) - 0.5;
+      float spot = (1.0 - ss(0.14, 0.3, length(f))) * step(0.45, hash21(id + uSeed * 19.0));
+      float cheek = 1.0 - ss(0.0, 0.16, length(vLocal.xy - vec2(0.28, 0.02)));
+      float belly = (0.6 + 0.4 * fres) * (1.0 - ss(-0.3, 0.15, vUp));
+      g = uColA * (0.25 + 0.55 * spot + 0.55 * cheek) + uColB * belly * 0.45 + uColA * fres * 0.35;
+      col = uColC * (0.7 + 0.5 * vUp);
+    } else if (uPat < 23.5) {              // discus: rainbow rings turning across the disc
+      float rr = length(vec2(vLocal.x * 0.85, vLocal.y * 1.35));
+      float ring = smoothstep(0.32, 0.5, abs(fract(rr * 7.0 - uTime * 0.35) - 0.5));
+      vec3 tone = mix(uColA, uColB, 0.5 + 0.5 * sin(rr * 16.0 - uTime * 1.2));
+      g = tone * (0.3 + 0.55 * ring) + uColA * fres * 0.45;
+      col = uColC * (0.8 + 0.2 * vUp);
+    } else if (uPat < 24.5) {              // lionfish: hot zebra bands with speckles
+      float band = step(0.5, fract(s * 9.0 + vUp * 0.35 + 0.1));
+      vec2 cell = vLocal.xy * 14.0;
+      float speck = (1.0 - ss(0.1, 0.28, length(fract(cell) - 0.5))) * step(0.68, hash21(floor(cell) + uSeed * 7.0));
+      g = mix(uColA, uColB, band) * (0.45 + 0.35 * fres) + uColB * speck * 0.55 + uColA * fres * 0.35;
+      col = uColC * 0.85;
+    } else if (uPat < 25.5) {              // electric pike: a row of lightning dots along the flank
+      float line = 1.0 - ss(0.05, 0.22, abs(vUp - 0.08));
+      vec2 cell = vec2(vLocal.x * 16.0, vUp * 3.0);
+      float dot2 = (1.0 - ss(0.12, 0.3, length(fract(cell) - 0.5))) * step(0.42, hash21(floor(cell) + uSeed * 13.0));
+      float back = ss(-0.1, 0.7, vUp);
+      g = uColA * (0.15 + 0.55 * back + 0.5 * dot2 * line) + uColB * line * 0.55 + uColA * fres * 0.35;
+      col = uColC * (0.75 + 0.35 * back);
+    } else if (uPat < 26.5) {              // starry whale shark: a sky of twinkling speckles
+      vec2 cell = vLocal.xy * 11.0 + vec2(vUp * 1.5, 0.0);
+      vec2 id = floor(cell), f = fract(cell) - 0.5;
+      float star = (1.0 - ss(0.05, 0.16, length(f))) * step(0.62, hash21(id + uSeed * 17.0));
+      float tw = 0.6 + 0.4 * sin(uTime * 1.5 + hash21(id + 3.0) * 30.0);
+      float dots = (1.0 - ss(0.18, 0.32, length(f))) * step(0.55, hash21(id + 41.0));
+      g = uColA * (0.18 + 0.45 * dots * (0.5 + 0.5 * vUp)) + uColB * star * 1.1 * tw + uColB * fres * 0.4;
+      col = uColC * (0.6 + 0.4 * vUp);
+    } else if (uPat < 27.5) {              // mandarin fish: swirling patches of every neon colour
+      vec3 p = vec3(vLocal.x * 2.6, vLocal.y * 5.0, uSeed * 3.0);
+      float n = vnoise(p + vec3(sin(vLocal.y * 9.0), cos(vLocal.x * 8.0), 0.0) * 0.6 + uSeed * 21.0);
+      float n2 = vnoise(p * 1.7 + 9.0 + uSeed * 5.0);
+      float hue = n * 0.85 + n2 * 0.15;
+      vec3 rb = 0.55 + 0.45 * cos(6.28318 * (hue + vec3(0.0, 0.33, 0.67)));
+      g = rb * (0.42 + 0.35 * fres) + uColA * fres * 0.3;
+      col = uColC * 0.6;
+    } else if (uPat < 28.5) {              // oarfish: mirror-silver body with a glowing spine line
+      float line = 1.0 - ss(0.03, 0.16, abs(vUp));
+      float ripple = 0.5 + 0.5 * sin(s * 22.0 - uTime * 1.4 + vUp * 2.0);
+      float scale2 = step(0.55, hash21(floor(vec2(s * 26.0, vUp * 6.0)) + uSeed * 9.0));
+      g = uColB * line * 0.9 + uColA * (0.22 + 0.18 * ripple + 0.12 * scale2) + uColA * fres * 0.55;
+      col = uColC * 0.9 + uColA * 0.1;
+    } else if (uPat < 29.5) {              // phoenix: flame feathers sweeping back from the head
+      float f1 = sin(s * 12.0 - vUp * 5.0 - uTime * 2.2 + uSeed * 7.0) * 0.5 + 0.5;
+      float f2 = sin(s * 20.0 + vUp * 7.0 - uTime * 3.1) * 0.5 + 0.5;
+      float feather = 1.0 - ss(0.18, 0.38, abs(fract(s * 5.5 + vUp * 1.6) - 0.5));
+      float tip = smoothstep(0.35, 1.0, s);
+      g = mix(uColA, uColB, f1 * 0.6 + f2 * 0.4) * (0.45 + 0.45 * feather + 0.35 * tip) + uColA * fres * 0.5;
+      col = uColC * 0.8;
+    } else {                               // aurora: slow curtains of green, violet and cyan
+      float curtain = sin(vLocal.x * 7.0 + sin(vUp * 3.0 + uTime * 0.6) * 1.6 - uTime * 0.9) * 0.5 + 0.5;
+      vec3 c1 = mix(uColA, uColB, 0.5 + 0.5 * sin(s * 9.0 - uTime * 0.8));
+      vec3 c2 = mix(uColA, vec3(0.35, 0.6, 1.0), 0.6);
+      g = mix(c1, c2, curtain) * (0.4 + 0.45 * curtain) + uColA * fres * 0.5 + uColB * smoothstep(0.55, 1.0, s) * 0.3;
+      col = uColC * 0.75;
     }
     col = col * (0.35 + 0.65 * max(dot(N, normalize(vec3(0.3, 1.0, 0.5))), 0.0)) + g;
     col += uFloor * 0.09 * max(-N.y, 0.0);                 // light bounced up from the glowing floor
   }
+  // 变异的外观：荧光提亮并带亮边，金箔叠一层流动的金色反光，幽灵的轮廓泛一点幽光
+  col += g * (uNeon * 0.85) + uColA * fres * (uNeon * 0.9);
+  float sheen = pow(max(0.0, sin(vLocal.x * 16.0 + vLocal.y * 7.0 - uTime * 1.8 + uSeed * 12.0)), 10.0);
+  col += vec3(1.0, 0.82, 0.35) * uFoil * (0.35 * sheen + 0.18 * fres + 0.08);
+  col += mix(uColA, vec3(0.6, 0.9, 1.0), 0.5) * uGhost * fres * 0.8;
+  // 流光：一条沿身体缓缓流动的彩虹色带
+  vec3 iris = 0.5 + 0.5 * cos(6.28318 * (s * 1.15 + vUp * 0.22 + uTime * 0.11 + vec3(0.0, 0.33, 0.67)));
+  float irisShade = 0.35 + 0.65 * max(dot(N, normalize(vec3(0.3, 1.0, 0.5))), 0.0);
+  col = mix(col, iris * irisShade * 1.15 + g * 0.35, uIris * 0.62);
   col += uFlash * vec3(1.0, 0.85, 0.5) * 0.45;
   col += uSel * vec3(0.8, 1.0, 1.0) * fres * 1.6;
   col *= mix(0.7, 1.0, clamp(vW.y / 5.5, 0.0, 1.0));             // darker towards the bottom
+  alpha *= uAlpha;
   gl_FragColor = vec4(col, alpha);
 }`;
 
-function makeFishMaterial(sp, U, cols) {
+function makeFishMaterial(sp, U, cols, mut, seed) {
   const c = (cols || sp.cols).map((h) => new THREE.Color(h));
+  const ghost = mut === 'ghost', neon = mut === 'neon', gold = mut === 'gold';
+  const seeThrough = !!sp.jelly || ghost;
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: U.uTime, uPhase: { value: 0 }, uAmp: { value: 0.08 }, uTurn: { value: 0 },
       uWave: { value: sp.eel ? 11 : 4.6 }, uW0: { value: sp.eel ? 0.25 : 0 },
-      uKind: { value: sp.kind }, uPat: { value: sp.pat }, uSeed: { value: Math.random() },
+      uKind: { value: sp.kind }, uPat: { value: sp.pat }, uSeed: { value: seed ?? Math.random() },
       uColA: { value: c[0] }, uColB: { value: c[1] }, uColC: { value: c[2] }, uFloor: U.uB,
-      uFlash: { value: 0 }, uSel: { value: 0 }, uAlpha: { value: sp.jelly ? 0.85 : 1 },
+      uFlash: { value: 0 }, uSel: { value: 0 },
+      uAlpha: { value: (sp.jelly ? 0.85 : 1) * (ghost ? 0.45 : 1) },
       uPuff: { value: 0 }, uGlow: { value: 0.4 },
+      uNeon: { value: neon ? 1 : 0 }, uFoil: { value: gold ? 1 : 0 }, uGhost: { value: ghost ? 1 : 0 },
+      uIris: { value: mut === 'rainbow' ? 1 : 0 },
     },
     vertexShader: FISH_VS, fragmentShader: FISH_FS,
-    side: THREE.DoubleSide, transparent: !!sp.jelly, depthWrite: !sp.jelly,
+    side: THREE.DoubleSide, transparent: seeThrough, depthWrite: !seeThrough,
   });
 }
 
@@ -929,7 +1026,7 @@ function textTexture(text, color) {
 export function createFishSystem(scene, U, hooks) {
   const fishes = [];
   const geoCache = new Map();
-  const tex = { hungry: textTexture('饿', '#ffb020'), heart: textTexture('♥', '#ff5fa2'), grow: textTexture('✦', '#7bffb2'), zz: textTexture('Zz', '#bfe6ff') };
+  const tex = { hungry: textTexture('饿', '#ffb020'), heart: textTexture('♥', '#ff5fa2'), grow: textTexture('✦', '#7bffb2'), zz: textTexture('Zz', '#bfe6ff'), star: textTexture('★', '#ffe14a') };
   const _e = new THREE.Euler(), _q = new THREE.Quaternion();
   const schoolCache = {};
   let rescued = 0, mended = 0;      // fish put back in the water / saves whose positions had to be replaced
@@ -990,12 +1087,13 @@ export function createFishSystem(scene, U, hooks) {
     // 否则每重开一次就大 30%，几次之后鱼就撑破鱼缸了。比本鱼种上限还大的旧存档顺手收回上限。
     const mutLen = mut === 'giant' ? 1.3 : 1;
     const maxLen = sp.len[1] * mutLen * 1.02;
+    const aff = num(o.aff, 0);
     const f = {
       id: o.id || uid(), kind: 'fish', sp, name: o.name || pick(NAMES),
       x: num(o.x, rnd(-IN.X, IN.X)), y: num(o.y, rnd(sp.depth[0], sp.depth[1])), z: num(o.z, rnd(-IN.Z, IN.Z)),
       heading: num(o.h, rnd(0, TAU)), pitch: 0, bank: 0, speed: sp.speed * 0.6, phase: rnd(0, TAU), amp: 0.08, turn: 0,
       gx: 0, gy: 0, gz: 0, retarget: 0, target: null, retargetFood: 0, cooldown: 0, excited: 0,
-      satiety: num(o.sat, 72), affection: num(o.aff, 0), growth: num(o.gr, 0), born: o.born || Date.now(),
+      satiety: num(o.sat, 72), affection: aff, growth: num(o.gr, 0), born: o.born || Date.now(),
       seed: Math.random(), flash: 0, joy: 0, spawn: o.instant ? 1 : 0, petCd: 0, spriteT: 0, spriteKind: '',
       len: clamp(Number.isFinite(o.len) ? o.len : rnd(sp.len[0], sp.len[1]) * mutLen, sp.len[0] * 0.5, maxLen),
       vx: 0, vy: 0, vz: 0, cycle: rnd(0, TAU),
@@ -1018,13 +1116,17 @@ export function createFishSystem(scene, U, hooks) {
       jumpT: 0, jumpCd: rnd(6, 14), jumpVy: 0,
       patrolA: rnd(0, TAU), patrolSet: false, pCx: 0, pCy: 0, pCz: 0, pR: 1.4,
       octoT: rnd(0, 12),
+      // 灵性小互动：亲近后学会的小把戏（存档里记成 tk），表演时只改动作不改位置
+      trick: TRICKS.some((t) => t.id === o.tk) ? o.tk : null, trickT: 0, trickDur: 1, trickA: 0, trickBub: 0, trickCd: rnd(LIFE.TRICK_COOLDOWN[0], LIFE.TRICK_COOLDOWN[1]),
     };
     f.bondSecs = f.bondLv * CARE.BOND_LEVEL_SECS;
+    // 老存档里已经亲近的鱼读回来时补上一个小把戏，不弹提示
+    if (!f.trick && f.affection >= LIFE.TRICK_MIN_AFF && trickable(f)) f.trick = pick(TRICKS).id;
     f.gx = f.x; f.gy = f.y; f.gz = f.z;
-    const mat = makeFishMaterial(sp, U, f.cols);
+    const mat = makeFishMaterial(sp, U, f.cols, mut);
     const mesh = new THREE.Mesh(geometry(sp), mat);
     mesh.frustumCulled = false;
-    mesh.renderOrder = sp.jelly ? 3 : 0;
+    mesh.renderOrder = sp.jelly || mut === 'ghost' ? 3 : 0;
     scene.add(mesh);
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex.hungry, transparent: true, depthTest: false, depthWrite: false, opacity: 0 }));
     sprite.renderOrder = 10; sprite.visible = false; sprite.scale.setScalar(0.42);
@@ -1053,7 +1155,16 @@ export function createFishSystem(scene, U, hooks) {
     if (floats(k)) f.mesh.rotation.set(f.vz * 1.2, f.seed * 6, -f.vx * 1.2);
     else if (k.upright) f.mesh.rotation.set(0, -f.heading, 0);
     else if (k.sideways) f.mesh.rotation.set(f.bank, -f.heading - Math.PI / 2, f.pitch, 'YZX');   // 机械蟹永远侧对前进方向
-    else { _e.set(f.bank, -f.heading, f.pitch, 'YZX'); f.mesh.quaternion.setFromEuler(_e); }
+    else {
+      // 小把戏的身体动作：翻滚绕身体长轴转两圈，翻跟头往前翻一圈
+      let bank = f.bank, pitch = f.pitch;
+      if (f.trickT > 0) {
+        const u = clamp(1 - f.trickT / f.trickDur, 0, 1);
+        if (f.trick === 'roll') bank += u * TAU * 2;
+        else if (f.trick === 'loop') pitch += u * TAU;
+      }
+      _e.set(bank, -f.heading, pitch, 'YZX'); f.mesh.quaternion.setFromEuler(_e);
+    }
     f.mesh.position.set(f.x, f.y, f.z);
     const u = f.mat.uniforms;
     u.uPhase.value = floats(k) ? f.cycle : f.phase;
@@ -1069,6 +1180,13 @@ export function createFishSystem(scene, U, hooks) {
       u.uColA.value.copy(from[0]).lerp(to[0], t);
       u.uColB.value.copy(from[1]).lerp(to[1], t);
       u.uColC.value.copy(from[2]).lerp(to[2], t);
+    }
+    // 流光变异：身上的颜色一直缓缓地流动
+    if (f.mut === 'rainbow') {
+      const ph = U.uTime.value * 0.08;
+      u.uColA.value.set(f.baseCols[0]).offsetHSL(ph, 0, 0);
+      u.uColB.value.set(f.baseCols[1]).offsetHSL(ph + 0.18, 0, 0);
+      u.uColC.value.set(f.baseCols[2]).offsetHSL(ph + 0.09, 0, 0);
     }
     let sy = f.y + L * (k.upright ? 0.5 : floats(k) ? 0.35 : 0.28) + 0.32;
     if (f.spriteKind === 'zz' && f.spriteT > 0) sy += 0.1 + 0.08 * Math.sin(U.uTime.value * 1.6 + f.seed * 9);   // a sleeping fish breathes out its Zs
@@ -1094,15 +1212,42 @@ export function createFishSystem(scene, U, hooks) {
     f.vx = 0; f.vy = 0; f.vz = 0;
     f.gx = f.x; f.gy = f.y; f.gz = f.z; f.retarget = 0;
     f.target = null; f.act = null; f.cuddleT = 0; f.greetT = 0; f.napT = 0; f.scootT = 0;
-    f.dashT = 0; f.jumpT = 0; f.jumpVy = 0;
+    f.dashT = 0; f.jumpT = 0; f.jumpVy = 0; f.trickT = 0;
     if (f.spriteKind === 'zz') f.spriteT = 0;
     if (++rescued <= 5) console.warn(`[fish] ${f.name} 的坐标出现了非法值，已放回水里`);
   }
   const sane = (f) => Number.isFinite(f.x + f.y + f.z + f.heading);
 
   // ── little behaviours ───────────────────────────────────────────────────────
-  const busy = (f) => !!(f.act || f.napT > 0 || f.cuddleT > 0 || f.greetT > 0);
+  const busy = (f) => !!(f.act || f.napT > 0 || f.cuddleT > 0 || f.greetT > 0 || f.trickT > 0);
   const endAct = (f) => { if (f.act) { f.act = null; f.retarget = 0; } };
+  // 小把戏只由自由游动的鱼来演：水母、海马和横着走的机械蟹不参与
+  const trickable = (f) => !floats(f.sp) && !f.sp.upright && !f.sp.sideways;
+  const trickObj = (id) => TRICKS.find((t) => t.id === id) || null;
+  // 表演一个小把戏：不改变位置与存档状态，只是几秒钟的动作；就近的伙伴会跟着一起演
+  function startTrick(f, alone) {
+    if (f.trickT > 0 || !trickable(f) || busy(f) || f.target) return false;
+    const t = trickObj(f.trick);
+    if (!t) return false;
+    wake(f); endAct(f); f.cuddleT = 0; f.greetT = 0;
+    f.trickT = f.trickDur = t.secs; f.trickA = 0; f.trickBub = 0;
+    f.trickCd = rnd(LIFE.TRICK_COOLDOWN[0], LIFE.TRICK_COOLDOWN[1]);
+    showSprite(f, 'star', t.secs);
+    const p = f.partner;
+    if (!alone && p && p.trick && Math.hypot(p.x - f.x, p.y - f.y, p.z - f.z) < LIFE.TRICK_PARTNER_RANGE) startTrick(p, true);
+    return true;
+  }
+  // 附近看热闹的鱼：开心地转一下、冒颗爱心，还可以顺便多熟一点（只会加，不会减）
+  function cheer(x, y, z, radius, aff) {
+    let n = 0;
+    for (const f of fishes) {
+      if (Math.hypot(f.x - x, f.y - y, f.z - z) > radius) continue;
+      f.joy = Math.max(f.joy, 0.35); showSprite(f, 'heart', 1.0);
+      if (aff) addAff(f, aff);
+      n++;
+    }
+    return n;
+  }
   function wake(f) { if (f.napT > 0) { f.napT = 0; f.napCd = rnd(LIFE.NAP_COOLDOWN[0], LIFE.NAP_COOLDOWN[1]); f.retarget = 0; } if (f.spriteKind === 'zz') f.spriteT = 0; }
   // 贴贴: swim to the front glass and rub along it
   function startCuddle(f, x) {
@@ -1182,14 +1327,23 @@ export function createFishSystem(scene, U, hooks) {
       f.retarget = rnd(6, 12);
     } else if (decor.length && Math.random() < LIFE.DECOR_CHANCE && startDecorUse(f, pick(decor.filter((d) => USE[d.def.id])))) {
       f.retarget = 99;                                          // the activity steers; this only keeps wander from taking over
+    } else if (f.trick && f.trickCd <= 0 && Math.random() < LIFE.TRICK_CHANCE && startTrick(f)) {
+      f.retarget = 99;                                          // 自己想起来就表演一个小把戏
     } else if (f.affection >= LIFE.CUDDLE_MIN_AFF && Math.random() < LIFE.CUDDLE_CHANCE && startCuddle(f)) {
       f.retarget = 99;
     } else if (f.napCd <= 0 && !hunger && Math.random() < (tr && tr.bottom ? LIFE.NAP_LAZY_CHANCE : LIFE.NAP_CHANCE) && startNap(f)) {
       f.retarget = 99;
     } else {
-      f.gx = rnd(-IN.X, IN.X); f.gz = rnd(-IN.Z, IN.Z);
-      f.gy = tr && tr.bottom ? rnd(k.depth[0], k.depth[0] + 0.35) : rnd(k.depth[0], k.depth[1]);   // a lazy fish stays near the floor
-      f.retarget = rnd(5, 11);
+      const p = f.partner;
+      if (p && sane(p) && !p.target && !busy(p) && Math.random() < LIFE.BOND_TRAVEL) {
+        // 结伴同行：往伙伴身边挑个位置，两条鱼常常一路一起游
+        f.gx = clamp(p.x + rnd(-0.9, 0.9), -IN.X, IN.X); f.gz = clamp(p.z + rnd(-0.7, 0.7), -IN.Z, IN.Z);
+        f.gy = clamp(p.y + rnd(-0.4, 0.4), k.depth[0], k.depth[1]); f.retarget = rnd(4, 8);
+      } else {
+        f.gx = rnd(-IN.X, IN.X); f.gz = rnd(-IN.Z, IN.Z);
+        f.gy = tr && tr.bottom ? rnd(k.depth[0], k.depth[0] + 0.35) : rnd(k.depth[0], k.depth[1]);   // a lazy fish stays near the floor
+        f.retarget = rnd(5, 11);
+      }
     }
   }
 
@@ -1198,6 +1352,11 @@ export function createFishSystem(scene, U, hooks) {
   function addAff(f, n) {
     const lvl = levelOf(f);
     f.affection = Math.min(100, f.affection + n * affMul(f));
+    if (!f.trick && f.affection >= LIFE.TRICK_MIN_AFF && trickable(f)) {
+      const t = pick(TRICKS);              // 混到「亲近」就学会一个小把戏
+      f.trick = t.id;
+      hooks.onTrick?.(f, t);
+    }
     if (levelOf(f) !== lvl) hooks.onLevel(f, lvl, levelOf(f));
   }
 
@@ -1378,6 +1537,23 @@ export function createFishSystem(scene, U, hooks) {
         // 跃出水面: the sailfish throws itself up out of the water
         gx = f.x + Math.cos(f.heading) * 2; gz = f.z + Math.sin(f.heading) * 2; gy = f.y + 0.5;
         arrive = 0; want = Math.max(want, k.speed * 1.6);
+      } else if (f.trickT > 0) {
+        // 小把戏（计时在 update() 里统一走）：转圈 / 翻滚 / 翻跟头 / 吐泡泡圈
+        const u = clamp(1 - f.trickT / f.trickDur, 0, 1);
+        if (f.trick === 'spin') {
+          f.heading += dt * 9.0;
+          gx = f.x + Math.cos(f.heading) * 0.5; gz = f.z + Math.sin(f.heading) * 0.5; gy = f.y; arrive = 0;
+          want = Math.min(want, k.speed * 0.3);
+        } else if (f.trick === 'bubbles') {
+          gx = f.x + Math.cos(f.heading) * 0.35; gz = f.z + Math.sin(f.heading) * 0.35; gy = f.y; arrive = 0;
+          want = Math.min(want, k.speed * 0.22);
+          f.trickBub -= dt;
+          if (f.trickBub <= 0) { f.trickBub = 0.26; hooks.onBubbles?.(f); }
+        } else {
+          gx = f.x + Math.cos(f.heading) * 1.5; gz = f.z + Math.sin(f.heading) * 1.5;
+          gy = f.y + (f.trick === 'loop' ? Math.sin(u * Math.PI) * 0.55 : 0);
+          arrive = 0; want = Math.min(want, k.speed * 0.55);
+        }
       } else if (ld) {
         // young fish trail the 领航鱼 and grow faster for it
         const back = 0.9 + L;
@@ -1385,6 +1561,11 @@ export function createFishSystem(scene, U, hooks) {
         gy = clamp(ld.y + f.oy * 0.4, k.depth[0] * 0.7, k.depth[1]);
         gz = ld.z - Math.sin(ld.heading) * back + f.oz * 0.5;
         arrive = 0.6; want *= 1.15; f.led = true;
+      } else if (env.poke && env.poke.active && f.affection >= LIFE.POKE_MIN_AFF && Math.hypot(env.poke.x - f.x, env.poke.z - f.z) < LIFE.POKE_RANGE) {
+        // 敲缸: 亲近的鱼游过来看看是谁在敲
+        const a = f.seed * 40 + time * 1.2;
+        gx = env.poke.x + Math.cos(a) * 0.55; gy = clamp(env.poke.y + Math.sin(a * 1.7) * 0.25, k.depth[0], k.depth[1]); gz = env.poke.z + Math.sin(a) * 0.45;
+        arrive = 0.3; want *= 1.05;
       } else if (idleAt && f.affection >= LIFE.IDLE_MIN_AFF && Math.hypot(idleAt.x - f.x, idleAt.y - f.y, idleAt.z - f.z) < LIFE.IDLE_RANGE) {
         // 跟手: the pointer has been resting over the tank, so fish that like you come over
         const a = f.seed * 40 + time * 0.3;
@@ -1404,11 +1585,15 @@ export function createFishSystem(scene, U, hooks) {
           f.pCx = rnd(-IN.X * 0.5, IN.X * 0.5); f.pCz = rnd(-IN.Z * 0.4, IN.Z * 0.4);
           f.pCy = rnd(k.depth[0], k.depth[1]); f.pR = rnd(1.1, 2.0);
         }
-        f.patrolA += dt * 0.13;
+        const ringW = 0.18;                                 // 慢悠悠地兜一圈，大约半分钟
+        f.patrolA += dt * ringW;
         gx = f.pCx + Math.cos(f.patrolA) * f.pR;
         gz = f.pCz + Math.sin(f.patrolA) * f.pR * 0.7;
         gy = clamp(f.pCy + Math.sin(f.patrolA * 1.3) * 0.5, k.depth[0], k.depth[1]);
-        arrive = 0.25; want = Math.max(want, k.speed);
+        // 巡航速度跟着航线走：航线走多快它就飞多快，落后了才稍微加一点速。
+        // 以前固定用 k.speed（比航线快了三四倍），它只会在目标点附近兜小圈，还会扫过环心。
+        const ringV = ringW * Math.hypot(Math.sin(f.patrolA) * f.pR, Math.cos(f.patrolA) * f.pR * 0.7);
+        arrive = 0.25; want = ringV * (1 + clamp(Math.hypot(gx - f.x, gz - f.z) * 1.2, 0, 0.8));
       } else {
         f.retarget -= dt;
         if (f.retarget <= 0 || Math.hypot(f.gx - f.x, f.gy - f.y, f.gz - f.z) < 0.6) pickGoal(f, hunger, env);
@@ -1579,7 +1764,7 @@ export function createFishSystem(scene, U, hooks) {
     scene.remove(egg.mesh); egg.mesh.material.dispose();
   }
   function hatch(egg) {
-    const mut = Math.random() < ECON.HATCH_MUTATION ? pick(MUTATIONS).id : null;
+    const mut = Math.random() < ECON.HATCH_MUTATION ? rollMutation().id : null;
     // a hatchling takes after one parent half the time; either way it remembers who they were
     const a = fishes.find((o) => o.id === egg.a), b = fishes.find((o) => o.id === egg.b);
     const inherit = !!(a && b && Math.random() < CARE.INHERIT_TRAIT);
@@ -1636,7 +1821,7 @@ export function createFishSystem(scene, U, hooks) {
       if (splashT <= 0) splashRing.visible = false;
     }
     for (const f of fishes) if (f.target) { f.target.claims++; env.chasers++; }
-    for (const f of fishes) { f.leadBonus = 0; f.leadN = 0; f.waiting = false; f.puff = damp(f.puff, 0, 0.5, dt); f.napCd = Math.max(0, f.napCd - dt); }
+    for (const f of fishes) { f.leadBonus = 0; f.leadN = 0; f.waiting = false; f.puff = damp(f.puff, 0, 0.5, dt); f.napCd = Math.max(0, f.napCd - dt); f.trickCd = Math.max(0, f.trickCd - dt); }
     socialT -= dt;
     if (socialT <= 0) { socialT = rnd(LIFE.SOCIAL_EVERY[0], LIFE.SOCIAL_EVERY[1]); trySocial(); }
     // the 领航鱼 grows attached faster for every fry it leads, and waits when they fall behind
@@ -1656,6 +1841,7 @@ export function createFishSystem(scene, U, hooks) {
       tickCare(f, dt);
       f.flash = Math.max(0, f.flash - dt * 3.2);
       f.petCd = Math.max(0, f.petCd - dt);
+      if (f.trickT > 0) { f.trickT -= dt; f.trickA += dt; if (f.trickT <= 0) { f.trickT = 0; f.retarget = 0; } }
       f.spriteT = Math.max(0, f.spriteT - dt);
       if (f.spawn < 1) f.spawn = Math.min(1, f.spawn + dt / 0.6);
       if (floats(f.sp)) updateJelly(f, dt, time, env); else updateFish(f, dt, time, env);
@@ -1687,10 +1873,28 @@ export function createFishSystem(scene, U, hooks) {
   const serialize = () => fishes.map((f) => ({
     id: f.id, sp: f.sp.id, name: f.name, x: r(f.x, 3), y: r(f.y, 3), z: r(f.z, 3), h: r(f.heading, 3),
     sat: r(f.satiety, 1, 72), aff: r(f.affection, 1), gr: r(f.growth, 3), born: f.born, len: r(f.len, 3, 0.6),
-    tr: f.trait.id, gen: f.gen, mut: f.mut || undefined, bond: f.bond || undefined, bl: f.bondLv || undefined, pn: f.parents || undefined, ba: f.breedAt || undefined,
+    tr: f.trait.id, gen: f.gen, mut: f.mut || undefined, bond: f.bond || undefined, bl: f.bondLv || undefined, pn: f.parents || undefined, ba: f.breedAt || undefined, tk: f.trick || undefined,
     cols: f.baseCols !== f.sp.cols ? f.baseCols : undefined,
   }));
   const load = (list) => { for (const o of list || []) if (SPECIES.some((s) => s.id === o.sp)) add(o.sp, { ...o, instant: true }); };
 
-  return { fishes, eggs, add, remove, clear, update, pet, serialize, load, serializeEggs, loadEggs, layEgg, breedNow, canBreed, canLead, showSprite, offline, anyHungry, greet, trySocial, startCuddle, startNap, startDecorUse, rescues: () => rescued, mended: () => mended, setTankHeight };
+  // 图鉴预览：临时拼出一条鱼（可带变异）交给主线程，用同一套着色器渲成卡片缩略图。
+  // 几何体是缓存共享的，只有材质是新的，用完由调用方 dispose。
+  function previewMesh(spId, mut) {
+    const sp = SPECIES.find((s) => s.id === spId) || SPECIES[0];
+    const mid = MUTATIONS.some((m) => m.id === mut) ? mut : null;
+    const cols = mutCols(sp.cols, mid);
+    const U2 = { uTime: { value: 0.9 }, uB: { value: new THREE.Color('#0b1830') } };
+    // 预览的纹样种子是固定的，而且不消耗 Math.random，免得缩略图影响游戏里的随机序列
+    const seed = (sp.seed * 0.137 + (mid ? (MUTATIONS.findIndex((m) => m.id === mid) + 1) * 0.173 : 0)) % 1;
+    const mat = makeFishMaterial(sp, U2, cols, mid, seed);
+    mat.uniforms.uPhase.value = 0.9;
+    mat.uniforms.uAmp.value = sp.eel ? 0.1 : 0.07;
+    mat.uniforms.uGlow.value = 0.75;
+    const mesh = new THREE.Mesh(geometry(sp), mat);
+    mesh.frustumCulled = false;
+    return { sp, mesh, mat, mut: mid };
+  }
+
+  return { fishes, eggs, add, remove, clear, update, pet, serialize, load, serializeEggs, loadEggs, layEgg, breedNow, canBreed, canLead, showSprite, offline, anyHungry, greet, trySocial, startCuddle, startNap, startDecorUse, startTrick, cheer, previewMesh, rescues: () => rescued, mended: () => mended, setTankHeight };
 }

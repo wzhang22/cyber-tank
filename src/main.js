@@ -6,10 +6,10 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { T, IN, THEMES, MODES, LIMITS, CARE, ECON, BREED, MUTATIONS, LIFE, TANKS, setTankTier } from './world.js';
+import { T, IN, THEMES, MODES, LIMITS, CARE, ECON, BREED, MUTATIONS, rollMutation, LIFE, TRICKS, PLAY, TANKS, setTankTier } from './world.js';
 import { clamp, damp, rnd, pick, uid } from './util.js';
 import { createTank } from './tank.js';
-import { createFishSystem, SPECIES, stageOf, levelOf } from './fish.js';
+import { createFishSystem, SPECIES, stageOf, levelOf, sizeOf } from './fish.js';
 import { createDecorSystem, effectText, DECOR } from './decor.js';
 import { createFx } from './fx.js';
 import { createUI, IS_TOUCH } from './ui.js';
@@ -94,6 +94,7 @@ function start() {
     onGrow(f) { sfx.grow(); grewToast(f); goals.bump('grow'); },          // grew while nobody was feeding
     onBubbles(f) { for (let i = 0; i < 3; i++) fx.bubble(f.x + Math.cos(f.heading) * f.len * 0.5, f.y + 0.04, f.z + Math.sin(f.heading) * f.len * 0.5, rnd(0.02, 0.05)); },
     onLevel(f, from, to) { goals.bump(to === '挚友' ? 'best' : 'level'); },
+    onTrick(f, t) { earn(ECON.TRICK_REWARD); toast(`${f.name} 学会了小把戏：${t.name} · +${ECON.TRICK_REWARD} 金币`); sfx.grow(); saveSoon(); },
     onBond(a, b) { sfx.grow(); toast(`${a.name} 和 ${b.name} 成了伙伴`); saveSoon(); },
     onEgg(egg, a, b) { sfx.grow(); toast(`${a.name} 和 ${b.name} 产下了一枚卵`); saveSoon(); },
     onHatch(baby, egg) {
@@ -179,7 +180,8 @@ function start() {
     let best = null, bd = 1e9;
     for (const f of fishSys.fishes) {
       const [sx, sy] = toScreen(f.x, f.y, f.z);
-      const rad = Math.max(16, f.len * (0.6 + 0.4 * f.growth / f.sp.growMax) * (f.sp.upright ? 0.55 : (f.sp.jelly || f.sp.float) ? 0.6 : 0.5) * (1 + 0.35 * f.puff) * pxPerUnit(f.x, f.y, f.z));
+      // 点击范围跟着实际体型走（sizeOf 已归一到 0.6–1.0，存档里异常的 growth 也不会把范围撑得离谱）
+      const rad = Math.max(16, f.len * sizeOf(f) * (f.sp.upright ? 0.55 : (f.sp.jelly || f.sp.float) ? 0.6 : 0.5) * (1 + 0.35 * f.puff) * pxPerUnit(f.x, f.y, f.z));
       const d = Math.hypot(sx - px, sy - py);
       if (d < rad && d < bd) { bd = d; best = f; }
     }
@@ -256,6 +258,8 @@ function start() {
         bond: s.partner ? s.partner.name : '', bondLv: s.partner ? Math.min(s.bondLv, s.partner.bondLv) : 0,
         parents: s.gen > 1 && s.parents ? s.parents : null,
         lead: state.leader === s, canLead: fishSys.canLead(s),
+        trick: s.trick ? ((TRICKS.find((x) => x.id === s.trick) || {}).name || '') : '',
+        trickTip: s.trick ? ((TRICKS.find((x) => x.id === s.trick) || {}).tip || '') : `到「亲近」后学会一个小把戏`,
         ability: abilityText(s), breed: breedText(s), price: sellPrice(s), priceParts: priceParts(s),
         petCd: s.petCd, petCdMax: CARE.PET_COOLDOWN,
       };
@@ -319,11 +323,138 @@ function start() {
     return true;
   }
 
+  // ── codex art: a small rendered thumbnail for every species and every mutation.
+  // Each one is drawn with the fish shader into a tiny render target, read back once and
+  // composited on a 2D canvas; the data URL is cached and shown on the codex cards.
+  const ART_W = 256, ART_H = 192;
+  const codexArt = new Map();                       // 'sp:neon' / 'mut:ghost' -> data URL
+  const artCanvas = document.createElement('canvas');
+  artCanvas.width = ART_W; artCanvas.height = ART_H;
+  const artSrc = document.createElement('canvas');
+  artSrc.width = ART_W; artSrc.height = ART_H;
+  const artCtx = artCanvas.getContext('2d'), artSrcCtx = artSrc.getContext('2d');
+  const artBuf = new Uint8Array(ART_W * ART_H * 4);
+  const artRT = new THREE.WebGLRenderTarget(ART_W, ART_H, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: true });
+  const artScene = new THREE.Scene();
+  const artCam = new THREE.PerspectiveCamera(26, ART_W / ART_H, 0.1, 50);
+  artCam.position.set(0, 0, 4.2); artCam.lookAt(0, 0, 0);
+  let artJobs = null, artBusy = false, artDone = false, artPromise = null;
+  const artAces = (x) => { x = Math.max(0, x); return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0, 1); };
+  function artURL(buf) {
+    // readPixels hands back rows from the bottom, premultiplied by coverage: flip and un-premultiply
+    const img = artSrcCtx.createImageData(ART_W, ART_H);
+    const d = img.data;
+    for (let y = 0; y < ART_H; y++) {
+      const sy = ART_H - 1 - y;
+      for (let x = 0; x < ART_W; x++) {
+        const i = (sy * ART_W + x) * 4, o = (y * ART_W + x) * 4;
+        const a = buf[i + 3] / 255;
+        const k = a > 0.02 ? 1 / a : 0;
+        d[o] = Math.pow(artAces(buf[i] / 255 * k), 1 / 2.2) * 255;
+        d[o + 1] = Math.pow(artAces(buf[i + 1] / 255 * k), 1 / 2.2) * 255;
+        d[o + 2] = Math.pow(artAces(buf[i + 2] / 255 * k), 1 / 2.2) * 255;
+        d[o + 3] = a * 255;
+      }
+    }
+    artSrcCtx.putImageData(img, 0, 0);
+    artCtx.save();
+    artCtx.globalCompositeOperation = 'source-over'; artCtx.globalAlpha = 1; artCtx.filter = 'none';
+    const bg = artCtx.createRadialGradient(ART_W * 0.5, ART_H * 0.44, 6, ART_W * 0.5, ART_H * 0.5, ART_W * 0.72);
+    bg.addColorStop(0, '#15284e'); bg.addColorStop(0.55, '#0a1328'); bg.addColorStop(1, '#04060e');
+    artCtx.fillStyle = bg; artCtx.fillRect(0, 0, ART_W, ART_H);
+    // a soft glow under the fish, then the crisp sprite on top
+    artCtx.globalCompositeOperation = 'lighter'; artCtx.globalAlpha = 0.6; artCtx.filter = 'blur(11px)';
+    artCtx.drawImage(artSrc, 0, 0);
+    artCtx.filter = 'none'; artCtx.globalCompositeOperation = 'source-over'; artCtx.globalAlpha = 1;
+    artCtx.drawImage(artSrc, 0, 0);
+    artCtx.restore();
+    return artCanvas.toDataURL('image/png');
+  }
+  function renderArt(job) {
+    let made = null;
+    try {
+      made = fishSys.previewMesh(job.sp, job.mut);
+      const { sp, mesh, mat } = made;
+      // centre on the bounding box and fit the longest side into the little camera
+      const arr = mesh.geometry.attributes.position.array;
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (let i = 0; i < arr.length; i += 3) {
+        if (arr[i] < x0) x0 = arr[i]; if (arr[i] > x1) x1 = arr[i];
+        if (arr[i + 1] < y0) y0 = arr[i + 1]; if (arr[i + 1] > y1) y1 = arr[i + 1];
+        if (arr[i + 2] < z0) z0 = arr[i + 2]; if (arr[i + 2] > z1) z1 = arr[i + 2];
+      }
+      const maxDim = Math.max(x1 - x0, y1 - y0, z1 - z0, 1e-4);
+      mesh.position.set(-(x0 + x1) / 2, -(y0 + y1) / 2, -(z0 + z1) / 2);
+      const group = new THREE.Group();
+      // a gentle 3/4 view for the swimmers; the flat ray is tilted up so its wings show
+      if (sp.kind === 1) group.rotation.set(-1.05, 0, 0.12);
+      else if (sp.kind === 4) group.rotation.set(0, -0.38, 0);
+      else if (sp.kind === 2) group.rotation.set(0.12, -0.3, 0);
+      else group.rotation.set(0.05, -0.42, -0.08);
+      const fit = (sp.kind === 1 ? 1.55 : sp.kind === 2 ? 1.9 : 1.72) / maxDim;
+      const zoomK = job.mut === 'giant' ? 1.12 : 1;        // 巨型看起来要更大一点
+      group.scale.setScalar(fit * zoomK);
+      group.add(mesh);
+      artScene.add(group);
+      const prevTarget = renderer.getRenderTarget();
+      const prevColor = renderer.getClearColor(new THREE.Color());
+      const prevAlpha = renderer.getClearAlpha();
+      renderer.setRenderTarget(artRT);
+      renderer.setClearColor(0x000000, 0);
+      renderer.clear();
+      renderer.render(artScene, artCam);
+      renderer.readRenderTargetPixels(artRT, 0, 0, ART_W, ART_H, artBuf);
+      renderer.setRenderTarget(prevTarget || null);
+      renderer.setClearColor(prevColor, prevAlpha);
+      artScene.remove(group);
+      codexArt.set(job.key, artURL(artBuf));
+    } catch (e) {
+      console.warn('[codex] 缩略图生成失败：' + job.key, e);
+    } finally {
+      if (made) made.mat.dispose();
+    }
+    return codexArt.has(job.key);
+  }
+  function artList() {
+    if (!artJobs) {
+      artJobs = [];
+      for (const s of SPECIES) artJobs.push({ key: 'sp:' + s.id, sp: s.id, mut: null });
+      for (const m of MUTATIONS) artJobs.push({ key: 'mut:' + m.id, sp: m.base || 'koi', mut: m.id });
+    }
+    return artJobs;
+  }
+  function previewAll() {
+    const q = artList();
+    while (q.length) renderArt(q.shift());
+    artDone = true; artBusy = false;
+    if (ui) ui.setCodex(codexData());
+    return codexArt.size;
+  }
+  function warmCodexArt() {
+    if (artDone || artBusy) return artPromise;
+    const q = artList();
+    if (!q.length) { artDone = true; return Promise.resolve(true); }
+    artBusy = true;
+    artPromise = new Promise((resolve) => {
+      const step = () => {
+        const t0 = performance.now();
+        let n = 0;
+        while (q.length && n < 3 && (n === 0 || performance.now() - t0 < 12)) { renderArt(q.shift()); n++; }
+        if (q.length) { setTimeout(step, 26); return; }
+        artDone = true; artBusy = false;
+        if (ui) ui.setCodex(codexData());
+        resolve(true);
+      };
+      step();
+    });
+    return artPromise;
+  }
+
   // Codex: what has been seen so far. A new entry pays a small reward.
   const codexData = () => ({
-    sp: SPECIES.map((s) => ({ id: s.id, name: s.name, tip: s.tip, rarity: s.rarity, got: !!state.codex.sp[s.id] })),
-    decor: DECOR.map((d) => ({ id: d.id, name: d.name, tip: d.tip, rarity: d.rarity || 0, got: !!state.codex.decor[d.id] })),
-    mut: MUTATIONS.map((m) => ({ id: m.id, name: m.name, tip: m.tip, got: !!state.codex.mut[m.id] })),
+    sp: SPECIES.map((s) => ({ id: s.id, name: s.name, tip: s.tip, rarity: s.rarity, got: !!state.codex.sp[s.id], img: codexArt.get('sp:' + s.id) || '' })),
+    decor: DECOR.map((d) => ({ id: d.id, name: d.name, tip: d.tip, rarity: d.rarity || 0, got: !!state.codex.decor[d.id], color: d.palette[0] })),
+    mut: MUTATIONS.map((m) => ({ id: m.id, name: m.name, tip: m.tip, rarity: m.rarity || 0, got: !!state.codex.mut[m.id], img: codexArt.get('mut:' + m.id) || '' })),
   });
   // quiet: the reward is still paid, but the caller announces it (a toast can only show one line)
   function discover(kind, id, quiet) {
@@ -350,7 +481,7 @@ function start() {
       const list = SPECIES.filter((s) => s.rarity === r);
       if (!list.length) continue;
       const sp = pick(list);
-      const mut = Math.random() < ECON.OFFER_MUTATION ? pick(MUTATIONS).id : null;
+      const mut = Math.random() < ECON.OFFER_MUTATION ? rollMutation().id : null;
       out.push({ id: uid(), sp: sp.id, mut, price: Math.round(sp.price * ECON.OFFER_MARKUP[r] * (mut ? ECON.MUT_BONUS : 1)) });
     }
     state.offers = out;
@@ -554,6 +685,7 @@ function start() {
   }
   function applySave(data) {
     fishSys.clear(); decorSys.clear(); select(null);
+    resetPlay();
     state.leader = null; cam.follow = null;
     loadMeta(data); applyTank(state.tank);            // the tank is built at its size before the fish go in
     fishSys.load(data.fish); decorSys.load(data.decor); fishSys.loadEggs(data.eggs);
@@ -565,6 +697,7 @@ function start() {
   // a fresh tank: nothing in it but one free fry and enough coins for a first decoration
   function newGame() {
     fishSys.clear(); decorSys.clear(); select(null);
+    resetPlay();
     state.leader = null; cam.follow = null;
     state.coins = ECON.START_COINS;
     state.codex = { sp: {}, decor: {}, mut: {} };
@@ -802,6 +935,102 @@ function start() {
     preview.material.opacity = 0.5 + 0.25 * Math.sin(state.time * 5);
   }
 
+  // ── 缸里随缘的小游戏和灵性互动：泡泡簇、缸底闪光点、敲缸
+  // 全部按「轻松随缘」来：自己会冒出来，点了就有小奖励，错过了什么也不会少。
+  const poke = { active: false, x: 0, y: 0, z: 0, until: 0 };
+  const play = {
+    bubT: rnd(PLAY.BUBBLE_EVERY[0], PLAY.BUBBLE_EVERY[1]), digT: rnd(PLAY.DIG_EVERY[0], PLAY.DIG_EVERY[1]),
+    cluster: { id: 0, total: 0, popped: 0, x: 0, z: 0 },
+  };
+  function resetPlay() {
+    play.cluster.total = 0; play.cluster.id = 0; play.cluster.popped = 0;
+    play.bubT = rnd(PLAY.BUBBLE_EVERY[0], PLAY.BUBBLE_EVERY[1]); play.digT = rnd(PLAY.DIG_EVERY[0], PLAY.DIG_EVERY[1]);
+    for (const b of fx.pops) b.dead = true;
+    for (const g of fx.digs) g.dead = true;
+  }
+  function updatePlay(dt) {
+    play.bubT -= dt; play.digT -= dt;
+    const cl = play.cluster;
+    if (cl.total) {
+      // 这一簇要么已经全被戳破，要么有一颗自己飘走了：结束这一轮（没破完也没有任何惩罚）
+      const live = fx.pops.reduce((n, b) => n + (b.cluster === cl.id && !b.dead ? 1 : 0), 0);
+      if (live === 0 || live + cl.popped < cl.total) cl.total = 0;
+    }
+    if (play.bubT <= 0) {
+      play.bubT = rnd(PLAY.BUBBLE_EVERY[0], PLAY.BUBBLE_EVERY[1]);
+      if (!fx.pops.some((b) => !b.dead)) {
+        const x = rnd(-IN.X * 0.7, IN.X * 0.7), z = rnd(-IN.Z * 0.5, IN.Z * 0.5);
+        const n = Math.round(rnd(PLAY.BUBBLE_COUNT[0], PLAY.BUBBLE_COUNT[1]));
+        const id = fx.spawnPop(x, z, n, PLAY);
+        if (id) play.cluster = { id, total: n, popped: 0, x, z };
+      }
+    }
+    if (play.digT <= 0) {
+      play.digT = rnd(PLAY.DIG_EVERY[0], PLAY.DIG_EVERY[1]);
+      if (fx.digs.length < PLAY.DIG_MAX) fx.spawnDig(rnd(-IN.X * 0.68, IN.X * 0.68), rnd(-IN.Z * 0.5, IN.Z * 0.5), PLAY.DIG_LIFE);
+    }
+  }
+  // 点空白水面「敲缸」：一圈涟漪加几个小气泡，亲近的鱼会游过来看看是谁在敲
+  function pokeAt(px, py) {
+    const ray = rayAt(px, py);
+    const nx = Math.sin(cam.az), nz = Math.cos(cam.az);
+    const denom = ray.direction.x * nx + ray.direction.z * nz;
+    if (denom >= -1e-4) return false;
+    const t = Math.max(0, -(ray.origin.x * nx + ray.origin.z * nz) / denom);
+    _v.copy(ray.origin).addScaledVector(ray.direction, t);
+    poke.x = clamp(_v.x, -IN.X, IN.X); poke.y = clamp(_v.y, IN.Y0 + 0.35, IN.Y1); poke.z = clamp(_v.z, -IN.Z, IN.Z);
+    poke.until = state.time + LIFE.POKE_SECS;
+    fx.ring(poke.x, poke.y, poke.z, '#9fe8ff', 0.6, false, 0.55);
+    for (let i = 0; i < 3; i++) fx.bubble(poke.x + rnd(-0.15, 0.15), poke.y, poke.z + rnd(-0.15, 0.15), rnd(0.03, 0.06));
+    sfx.click();
+    return true;
+  }
+  // 戳泡泡 / 挖闪光点：按屏幕上点中的位置判定，鼠标和手指一样
+  function collectAt(px, py) {
+    let hit = null, kind = '', bd = 1e9;
+    for (const b of fx.pops) {
+      if (b.dead) continue;
+      const [sx, sy] = toScreen(b.x, b.y, b.z), rad = Math.max(22, b.r * 1.5 * pxPerUnit(b.x, b.y, b.z));
+      const d = Math.hypot(sx - px, sy - py);
+      if (d < rad && d < bd) { bd = d; hit = b; kind = 'pop'; }
+    }
+    for (const g of fx.digs) {
+      if (g.dead) continue;
+      const [sx, sy] = toScreen(g.x, 0.45, g.z), rad = Math.max(26, 0.55 * pxPerUnit(g.x, 0.3, g.z));
+      const d = Math.hypot(sx - px, sy - py);
+      if (d < rad && d < bd) { bd = d; hit = g; kind = 'dig'; }
+    }
+    if (!hit) return false;
+    if (kind === 'pop') {
+      hit.dead = true;
+      fx.burst(hit.x, hit.y, hit.z, '#ffd1f0', 9, 0.9, 0.1);
+      fx.ring(hit.x, hit.y, hit.z, '#ff9ad6', hit.r * 3.6, false, 0.4);
+      sfx.pop();
+      earn(PLAY.BUBBLE_COIN);
+      fishSys.cheer(hit.x, hit.y, hit.z, PLAY.BUBBLE_CHEER_R, 0);
+      const cl = play.cluster;
+      if (cl.total && hit.cluster === cl.id) {
+        cl.popped++;
+        if (cl.popped >= cl.total) {
+          cl.total = 0;
+          earn(PLAY.BUBBLE_BONUS, '泡泡全戳破了');
+          fishSys.cheer(cl.x, 2.2, cl.z, PLAY.BUBBLE_CHEER_R + 1, PLAY.BUBBLE_ALL_AFF);
+          sfx.grow();
+        }
+      }
+    } else {
+      hit.dead = true;
+      const n = Math.round(rnd(PLAY.DIG_COIN[0], PLAY.DIG_COIN[1]));
+      fx.burst(hit.x, 0.4, hit.z, '#ffe14a', 18, 1.3, 0.12);
+      fx.ring(hit.x, 0.07, hit.z, '#ffe14a', 1.3, true);
+      fishSys.cheer(hit.x, 0.6, hit.z, PLAY.DIG_CHEER_R, PLAY.DIG_AFF);
+      earn(n, '缸底挖到一小袋金币');
+      sfx.dig();
+    }
+    saveSoon();
+    return true;
+  }
+
   canvas.addEventListener('pointerenter', (e) => { pointer.over = true; if (e.pointerType === 'mouse') pointer.mouse = true; });
   // a finger never "leaves": keep the attractor on the last touched spot so 逗鱼 still works
   canvas.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') { pointer.over = false; pointer.mouse = false; } });
@@ -815,11 +1044,16 @@ function start() {
       return;
     }
     pointer.x = pointer.lx = e.clientX; pointer.y = pointer.ly = e.clientY;
+    downFish = pickFish(e.clientX, e.clientY);
+    downDecor = downFish ? null : pickDecor(e.clientX, e.clientY);
+    // 戳泡泡 / 挖闪光点：只在观赏和逗鱼里生效，点中了就只收下小奖励（鱼和装饰不会被误点）
+    if (e.button === 0 && (state.mode === 'view' || state.mode === 'play') && !downFish && !downDecor && collectAt(e.clientX, e.clientY)) {
+      select(null);
+      return;
+    }
     pointer.down = true; pointer.moved = 0;
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     if (e.button !== 0) { orbit.active = true; return; }
-    downFish = pickFish(e.clientX, e.clientY);
-    downDecor = downFish ? null : pickDecor(e.clientX, e.clientY);
     dragDecor = null;
     switch (state.mode) {
       case 'view': if (downFish || downDecor) select(downFish || downDecor); orbit.active = true; break;
@@ -864,7 +1098,7 @@ function start() {
     if (e.button === 0 && click) {
       if (state.mode === 'fish') placeFishAt(e.clientX, e.clientY);
       else if (state.mode === 'decor' && !dragDecor) placeDecorAt(e.clientX, e.clientY);
-      else if ((state.mode === 'view' || state.mode === 'play') && !downFish && !downDecor) select(null);
+      else if ((state.mode === 'view' || state.mode === 'play') && !downFish && !downDecor) { select(null); pokeAt(e.clientX, e.clientY); }
     }
     if (dragDecor) { saveSoon(); refreshBuffs(); }
     orbit.active = false; dragDecor = null;
@@ -940,9 +1174,10 @@ function start() {
   if (!TEST && fishSys.mended()) toast(`有 ${fishSys.mended()} 条鱼的位置数据丢失了，已经重新放回水里`);
   if (saved) applyOffline((Date.now() - (saved.savedAt || Date.now())) / 1000, !TEST);
   host.send({ type: 'ready' });
+  setTimeout(warmCodexArt, TEST ? 60 : 900);       // 图鉴缩略图在后台一张张画出来，不挡开场
 
   // ── main loop
-  const env = { food: fx.food, decor: decorSys.items, attractor, idle, chasers: 0, camera };
+  const env = { food: fx.food, decor: decorSys.items, attractor, idle, poke, chasers: 0, camera };
   let last = performance.now(), uiT = 0, autoT = 0, saveT = 0, slowT = 0, hiddenAt = 0;
   const rosterRows = () => fishSys.fishes.map((f) => ({
     id: f.id, name: f.name, spName: f.sp.name, color: f.cols[0], level: levelOf(f),
@@ -954,7 +1189,9 @@ function start() {
     U.uTime.value = state.time; cyber.uniforms.uTime.value = state.time;
     updateAttractor();
     updateIdle(dt);
+    poke.active = state.time < poke.until;
     updatePreview();
+    updatePlay(dt);
     env.leader = state.leader;
     fx.update(dt, state.time, env);
     fishSys.update(dt, state.time, env);
@@ -1022,9 +1259,11 @@ function start() {
     applyTank, upgradeTank, tankState, tanks: TANKS,
     readSave, readBackup, backupNow, greet: () => fishSys.greet(),
     setMode, select, pickFish, pickDecor, fish: fishSys.fishes, decor: decorSys.items, fx, fishSys, decorSys,
+    tricks: TRICKS, playCfg: PLAY, poke, play, pokeAt, collectAt, resetPlay,
     goals, refreshBuffs, decorReach, ui, nextHint, priceParts,
     eggs: fishSys.eggs, layEgg: (a, b) => fishSys.layEgg(a, b), breedNow: () => fishSys.breedNow(),
-    sellPrice, decorRefund, buyOffer, rollOffers, discover, codexData, shopData, earn,
+    sellPrice, decorRefund, buyOffer, rollOffers, discover, codexData, shopData, earn, rollMutation,
+    previewAll, warmCodexArt, artKeys: () => [...codexArt.keys()], artDone: () => artDone,
     screenOf: (o) => toScreen(o.x, o.kind === 'fish' ? o.y : o.h * 0.5, o.z),
     probe: (x, y) => { const r = rayAt(x, y); const entry = tankEntry(r).toArray(); const floor = floorHit(r).toArray(); return { entry, floor }; },
     info: () => ({ ...stats(), food: fx.food.length, mode: state.mode, sel: state.sel ? state.sel.kind : null, time: state.time, follow: !!cam.follow, coins: state.coins, eggs: fishSys.eggs.length, leader: state.leader ? state.leader.id : null }),
