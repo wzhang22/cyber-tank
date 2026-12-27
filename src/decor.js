@@ -11,19 +11,20 @@ import { COMMON_GLSL } from './glsl.js';
 // grow / aff are bonuses, hunger is a reduction of the hunger rate.
 // unlock: the little game this piece unlocks and hosts in the tank — 'bubble' means bright
 // bubble clusters rise beside it, 'dig' means a sparkle shows up on the floor next to it.
+// grp: the 造景主题 this piece belongs to (see SCENES in world.js); three of one theme resonate.
 export const DECOR = [
-  { id: 'kelp', name: '霓虹水草', tip: '随水流摇曳的发光水草', r: 0.5, h: 2.5, palette: ['#3dff9a', '#19e6ff', '#c6ff3d', '#ff5fa2'], range: 2.6, effect: { grow: 0.25 }, price: 40, rarity: 0 },
-  { id: 'coral', name: '全息珊瑚', tip: '分形生长的全息珊瑚丛', r: 0.65, h: 1.5, palette: ['#ff5fa2', '#ff9a3d', '#b46bff', '#19e6ff'], range: 2.6, effect: { aff: 0.25 }, price: 80, rarity: 0, unlock: 'bubble' },
-  { id: 'crystal', name: '能量晶体', tip: '蕴含能量的晶体簇', r: 0.55, h: 1.5, palette: ['#b46bff', '#19e6ff', '#ff2fd0', '#3dff9a'], range: 2.2, effect: { grow: 0.15, aff: 0.15 }, price: 120, rarity: 1 },
-  { id: 'server', name: '沉没服务器', tip: '指示灯还在闪烁的旧时代服务器', r: 0.7, h: 1.25, palette: ['#19e6ff', '#3dff7a', '#ffb020', '#ff5fa2'], range: 2.6, effect: { hunger: 0.3 }, price: 150, rarity: 1 },
-  { id: 'slab', name: '电路石板', tip: '刻满电路纹路的古老石板', r: 0.55, h: 1.55, palette: ['#ffc24a', '#19e6ff', '#ff2fd0', '#3dff9a'], range: 2.2, effect: { aff: 0.15, hunger: 0.15 }, price: 60, rarity: 0, unlock: 'dig' },
-  { id: 'vent', name: '气泡柱', tip: '持续冒出气泡的小喷口', r: 0.38, h: 0.3, palette: ['#19e6ff', '#7bffb2', '#ff2fd0', '#ffc24a'], emitter: true, range: 2.6, effect: { grow: 0.2 }, price: 40, rarity: 0, unlock: 'bubble' },
-  { id: 'arch', name: '霓虹拱门', tip: '鱼儿会从中间穿过的光门', r: 0.85, h: 0.85, palette: ['#ff2fd0', '#19e6ff', '#ffc24a', '#3dff9a'], ghost: true, range: 2.6, effect: { aff: 0.2 }, price: 180, rarity: 1 },
-  { id: 'shell', name: '霓虹贝壳', tip: '半开的光壳，里面含着一颗光珠', r: 0.5, h: 0.8, palette: ['#19e6ff', '#ff5fa2', '#b46bff', '#3dff9a'], range: 2.4, effect: { aff: 0.1 }, price: 50, rarity: 0 },
-  { id: 'ruin', name: '遗迹石柱', tip: '折断的古老石柱，刻着发光的铭文', r: 0.62, h: 1.9, palette: ['#7d8cff', '#19e6ff', '#b46bff', '#ffc24a'], range: 2.4, effect: { grow: 0.1 }, price: 70, rarity: 0, unlock: 'dig' },
-  { id: 'treasure', name: '沉没宝箱', tip: '箱盖半开，缝隙里透出金光', r: 0.6, h: 0.7, palette: ['#ffc24a', '#ffb020', '#ffe86a', '#ff5fa2'], range: 2.6, effect: { hunger: 0.2, aff: 0.1 }, price: 220, rarity: 1, unlock: 'dig' },
-  { id: 'ufo', name: '迷你飞碟', tip: '悬在缸底的侦察飞碟，底部射出扫描光', r: 0.7, h: 1.1, palette: ['#19e6ff', '#b46bff', '#ff2fd0', '#7bffb2'], range: 2.6, effect: { grow: 0.3 }, price: 260, rarity: 1 },
-  { id: 'portal', name: '量子传送门', tip: '一圈缓缓旋转的光环，鱼儿会从中间穿过', r: 0.9, h: 1.7, palette: ['#ff2fd0', '#19e6ff', '#b46bff', '#3dff9a'], ghost: true, range: 3.0, effect: { grow: 0.2, aff: 0.2, hunger: 0.2 }, price: 600, rarity: 2, unlock: 'bubble' },
+  { id: 'kelp', name: '霓虹水草', tip: '随水流摇曳的发光水草', r: 0.5, h: 2.5, palette: ['#3dff9a', '#19e6ff', '#c6ff3d', '#ff5fa2'], range: 2.6, effect: { grow: 0.25 }, price: 40, rarity: 0, grp: 'party' },
+  { id: 'coral', name: '全息珊瑚', tip: '分形生长的全息珊瑚丛', r: 0.65, h: 1.5, palette: ['#ff5fa2', '#ff9a3d', '#b46bff', '#19e6ff'], range: 2.6, effect: { aff: 0.25 }, price: 80, rarity: 0, unlock: 'bubble', grp: 'holo' },
+  { id: 'crystal', name: '能量晶体', tip: '蕴含能量的晶体簇', r: 0.55, h: 1.5, palette: ['#b46bff', '#19e6ff', '#ff2fd0', '#3dff9a'], range: 2.2, effect: { grow: 0.15, aff: 0.15 }, price: 120, rarity: 1, grp: 'holo' },
+  { id: 'server', name: '沉没服务器', tip: '指示灯还在闪烁的旧时代服务器', r: 0.7, h: 1.25, palette: ['#19e6ff', '#3dff7a', '#ffb020', '#ff5fa2'], range: 2.6, effect: { hunger: 0.3 }, price: 150, rarity: 1, grp: 'ruin' },
+  { id: 'slab', name: '电路石板', tip: '刻满电路纹路的古老石板', r: 0.55, h: 1.55, palette: ['#ffc24a', '#19e6ff', '#ff2fd0', '#3dff9a'], range: 2.2, effect: { aff: 0.15, hunger: 0.15 }, price: 60, rarity: 0, unlock: 'dig', grp: 'ruin' },
+  { id: 'vent', name: '气泡柱', tip: '持续冒出气泡的小喷口', r: 0.38, h: 0.3, palette: ['#19e6ff', '#7bffb2', '#ff2fd0', '#ffc24a'], emitter: true, range: 2.6, effect: { grow: 0.2 }, price: 40, rarity: 0, unlock: 'bubble', grp: 'party' },
+  { id: 'arch', name: '霓虹拱门', tip: '鱼儿会从中间穿过的光门', r: 0.85, h: 0.85, palette: ['#ff2fd0', '#19e6ff', '#ffc24a', '#3dff9a'], ghost: true, range: 2.6, effect: { aff: 0.2 }, price: 180, rarity: 1, grp: 'party' },
+  { id: 'shell', name: '霓虹贝壳', tip: '半开的光壳，里面含着一颗光珠', r: 0.5, h: 0.8, palette: ['#19e6ff', '#ff5fa2', '#b46bff', '#3dff9a'], range: 2.4, effect: { aff: 0.1 }, price: 50, rarity: 0, grp: 'holo' },
+  { id: 'ruin', name: '遗迹石柱', tip: '折断的古老石柱，刻着发光的铭文', r: 0.62, h: 1.9, palette: ['#7d8cff', '#19e6ff', '#b46bff', '#ffc24a'], range: 2.4, effect: { grow: 0.1 }, price: 70, rarity: 0, unlock: 'dig', grp: 'ruin' },
+  { id: 'treasure', name: '沉没宝箱', tip: '箱盖半开，缝隙里透出金光', r: 0.6, h: 0.7, palette: ['#ffc24a', '#ffb020', '#ffe86a', '#ff5fa2'], range: 2.6, effect: { hunger: 0.2, aff: 0.1 }, price: 220, rarity: 1, unlock: 'dig', grp: 'ruin' },
+  { id: 'ufo', name: '迷你飞碟', tip: '悬在缸底的侦察飞碟，底部射出扫描光', r: 0.7, h: 1.1, palette: ['#19e6ff', '#b46bff', '#ff2fd0', '#7bffb2'], range: 2.6, effect: { grow: 0.3 }, price: 260, rarity: 1, grp: 'party' },
+  { id: 'portal', name: '量子传送门', tip: '一圈缓缓旋转的光环，鱼儿会从中间穿过', r: 0.9, h: 1.7, palette: ['#ff2fd0', '#19e6ff', '#b46bff', '#3dff9a'], ghost: true, range: 3.0, effect: { grow: 0.2, aff: 0.2, hunger: 0.2 }, price: 600, rarity: 2, unlock: 'bubble', grp: 'holo' },
 ];
 
 // "成长 +25% · 饥饿 -30%" for the palette and the info card

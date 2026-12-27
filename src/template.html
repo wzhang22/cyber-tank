@@ -121,11 +121,11 @@ body.host #grips i{display:block}
 
 #settings{position:fixed;right:12px;top:50px;width:300px;max-height:calc(100% - 62px);overflow:auto;scrollbar-width:thin;padding:10px 12px;z-index:30;display:none}
 #settings.show{display:block}
-#goals,#roster,#shop,#codex{position:fixed;left:12px;top:54px;width:292px;max-height:calc(100% - 150px);overflow:auto;padding:10px 12px;z-index:30;display:none;scrollbar-width:thin}
-#goals.show,#roster.show,#shop.show,#codex.show{display:block}
+#goals,#roster,#shop,#codex,#diary{position:fixed;left:12px;top:54px;width:292px;max-height:calc(100% - 150px);overflow:auto;padding:10px 12px;z-index:30;display:none;scrollbar-width:thin}
+#goals.show,#roster.show,#shop.show,#codex.show,#diary.show{display:block}
 /* panels ease in rather than popping; the offset is tiny so nothing leaves the screen */
 @keyframes panelIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
-#goals.show,#roster.show,#shop.show,#codex.show,#settings.show,#info.show,#palette.show{animation:panelIn .18s ease-out}
+#goals.show,#roster.show,#shop.show,#codex.show,#diary.show,#settings.show,#info.show,#palette.show{animation:panelIn .18s ease-out}
 body.has-panel #palette{display:none}
 .sec{margin:10px 0 4px;font-size:11px;letter-spacing:3px;color:var(--dim)}
 .sec:first-child{margin-top:2px}
@@ -221,7 +221,7 @@ body.has-panel #palette{display:none}
 
 #peek{position:fixed;right:8px;top:8px;z-index:45;border:0;background:transparent;color:var(--a);opacity:.35;font-size:18px;display:none}
 body.clean #peek{display:block}
-body.clean #bar,body.clean #modes,body.clean #hint,body.clean #palette,body.clean #info,body.clean #settings,body.clean #goals,body.clean #roster,body.clean #shop,body.clean #codex,body.clean #toast,body.clean #back,body.clean #coach{display:none!important}
+body.clean #bar,body.clean #modes,body.clean #hint,body.clean #palette,body.clean #info,body.clean #settings,body.clean #goals,body.clean #roster,body.clean #shop,body.clean #codex,body.clean #diary,body.clean #toast,body.clean #back,body.clean #coach{display:none!important}
 
 @media (max-width:760px){#bar .brand span{display:none}#stat{gap:8px}#palette{width:178px}#info{width:198px}#modes button{width:58px}}
 @media (max-height:520px){#hint{display:none}#modes button{height:44px}#modes button svg{width:18px;height:18px}#palette{max-height:calc(100% - 110px)}#help .box{width:min(760px,94%);padding:10px 14px}#help h3{font-size:14px;margin-bottom:4px}#help li{margin:2px 0;font-size:12px;line-height:1.35}#help .go{margin-top:8px}#dlg .box{padding:10px 14px}#dlg textarea{height:92px}}
@@ -247,7 +247,7 @@ body.photo #photoBar{display:flex}
 #photoBar button{display:flex;align-items:center;gap:6px;padding:8px 16px;border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:999px;font-size:13px;white-space:nowrap}
 #photoBar button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #photoBar #photoSnap{border-color:var(--a);color:var(--a);background:color-mix(in srgb,var(--a) 16%,transparent)}
-body.photo #bar,body.photo #modes,body.photo #hint,body.photo #palette,body.photo #info,body.photo #settings,body.photo #goals,body.photo #roster,body.photo #shop,body.photo #codex,body.photo #coach,body.photo #back,body.photo #peek,body.photo #cxBig,body.photo #dlg,body.photo #help{display:none!important}
+body.photo #bar,body.photo #modes,body.photo #hint,body.photo #palette,body.photo #info,body.photo #settings,body.photo #goals,body.photo #roster,body.photo #shop,body.photo #codex,body.photo #diary,body.photo #coach,body.photo #back,body.photo #peek,body.photo #cxBig,body.photo #dlg,body.photo #help{display:none!important}
 #shot{position:fixed;inset:0;z-index:44;display:none;place-items:center;background:rgba(2,4,10,.72)}
 #shot.show{display:grid}
 #shot .box{width:min(560px,92%);max-height:calc(100% - 16px);padding:10px 12px;display:flex;flex-direction:column}
@@ -302,6 +302,44 @@ body.photo #bar,body.photo #modes,body.photo #hint,body.photo #palette,body.phot
 input.vol{flex:1;min-width:0;height:18px;accent-color:var(--a);background:transparent;cursor:pointer}
 .volv{flex:none;width:38px;text-align:right;font:11px Consolas,monospace;color:var(--dim)}
 
+/* 1.6 鱼语气泡：只显示在鱼头顶，不挡点击；留影和隐藏界面时藏起来 */
+#moods{position:fixed;inset:0;z-index:8;overflow:hidden;pointer-events:none}
+.mood{position:absolute;transform:translate(-50%,-100%);max-width:170px;padding:3px 8px;font-size:11px;line-height:1.35;white-space:nowrap;color:var(--txt);background:rgba(6,10,24,.82);border:1px solid color-mix(in srgb,var(--c,var(--a)) 55%,transparent);border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.3);text-shadow:0 1px 2px rgba(0,0,0,.6);will-change:left,top,opacity}
+.mood::after{content:"";position:absolute;left:50%;bottom:-4px;width:6px;height:6px;margin-left:-3px;background:rgba(6,10,24,.82);border-right:1px solid color-mix(in srgb,var(--c,var(--a)) 55%,transparent);border-bottom:1px solid color-mix(in srgb,var(--c,var(--a)) 55%,transparent);transform:rotate(45deg)}
+body.photo #moods,body.clean #moods{display:none!important}
+
+/* 1.6 造景共鸣进度与小零食按钮 */
+.scenes{margin-top:10px;padding-top:8px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:5px}
+.sc{display:grid;grid-template-columns:10px 1fr auto;align-items:center;gap:6px;padding:5px 7px;border:1px solid var(--line);border-radius:var(--r2);background:rgba(255,255,255,.03);opacity:.62}
+.sc.on{opacity:1;border-color:color-mix(in srgb,var(--c) 55%,var(--line));background:color-mix(in srgb,var(--c) 10%,transparent)}
+.sc i{width:8px;height:8px;border-radius:50%;background:var(--c);opacity:.6}
+.sc.on i{opacity:1;box-shadow:0 0 8px var(--c)}
+.sc b{font-size:12px;font-weight:600}
+.sc em{font-style:normal;font:11px Consolas,monospace;color:var(--dim)}
+.sc small{grid-column:2 / 4;font-size:10px;color:var(--dim);line-height:1.35}
+.sc.on small{color:var(--txt);opacity:.85}
+.treat{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;margin-bottom:4px;border:1px solid var(--line);background:color-mix(in srgb,var(--b) 5%,transparent);text-align:left;border-radius:var(--r2)}
+.treat:hover{background:color-mix(in srgb,var(--b) 11%,transparent)}
+.treat.poor{opacity:.6}
+.treat.sold{opacity:.45;cursor:default}
+.treat .tx{flex:1;min-width:0}
+.treat .tx b{display:block;font-weight:600;font-size:13px}
+.treat .tx small{display:block;color:var(--dim);font-size:11px;line-height:1.35}
+.treat .coin{font:11px Consolas,monospace;color:var(--b);flex:none}
+.treat.poor .coin{color:#ff8080}
+
+/* 1.6 鱼缸日报：按天的日志与每条鱼的小传 */
+#diary .sub{margin-bottom:2px}
+.drow{display:flex;gap:8px;padding:3px 0;font-size:12px;line-height:1.45;border-bottom:1px dashed rgba(255,255,255,.06)}
+.drow i{flex:none;width:36px;font-style:normal;font:11px Consolas,monospace;color:var(--dim)}
+.drow span{flex:1;min-width:0;color:var(--txt);overflow-wrap:anywhere}
+.bio{margin:4px 0 7px;padding:6px 8px;border:1px solid var(--line);border-radius:var(--r2);background:rgba(255,255,255,.03)}
+.bio .hd{margin-bottom:0}
+.bio .hd b{flex:0 1 auto;font-size:12px}
+.bio .hd small{margin-left:auto;flex:none;font-size:10px;color:var(--dim)}
+.bio ul{margin:4px 0 0;padding:0;list-style:none}
+.bio li{font-size:11px;line-height:1.5;color:var(--dim)}
+
 /* 窄屏手机上标题栏按钮更多：把触摸按钮收窄一点，保证全部装得下 */
 @media (max-width:520px){
   body.touch .win button{width:30px;height:30px}
@@ -322,6 +360,7 @@ input.vol{flex:1;min-width:0;height:18px;accent-color:var(--a);background:transp
 </head>
 <body>
 <canvas id="stage" tabindex="-1"></canvas>
+<div id="moods"></div>
 <div id="grips"><i class="l" data-dir="l"></i><i class="r" data-dir="r"></i><i class="b" data-dir="b"></i><i class="bl" data-dir="bl"></i><i class="br" data-dir="br"></i></div>
 
 <header id="bar">
@@ -356,6 +395,7 @@ input.vol{flex:1;min-width:0;height:18px;accent-color:var(--a);background:transp
 <aside id="roster" class="panel"></aside>
 <aside id="shop" class="panel"></aside>
 <aside id="codex" class="panel"></aside>
+<aside id="diary" class="panel"></aside>
 
 <div id="cxBig">
   <div class="box panel">
@@ -392,6 +432,12 @@ input.vol{flex:1;min-width:0;height:18px;accent-color:var(--a);background:transp
       <li><b>它们的小动作</b>：鱼养熟了会自己游到前玻璃<b>贴贴</b>；鼠标在缸上停一会儿，亲近的鱼会<b>靠过来</b>；鱼会<b>打盹</b>（头顶冒 Zz），会两两<b>绕圈、追逐、吐泡泡打招呼</b>，也会<b>钻拱门、停在宝箱上、藏进水草</b>。摸鱼的反应随亲密升级：陌生的鱼会躲一下，挚友会转着圈来蹭玻璃。</li>
       <li><b>小把戏</b>：鱼长成<b>成鱼</b>并且混到「<b>亲近</b>」才会学会一个小把戏（转圈、翻滚、翻跟头、吐泡泡圈；贴底的鱼只会转圈、翻滚和吐泡泡圈），之后会自己想起来就表演一段；<b>伙伴</b>在旁边的话会跟着一起做，平时也爱结伴同游。</li>
       <li><b>敲缸和小惊喜</b>：在观赏或逗鱼里，点一下空白水面像<b>敲敲玻璃</b>，亲近的鱼会游过来看看。摆上<b>气泡柱、全息珊瑚或量子传送门</b>之后，缸里每隔一分钟左右会在它旁边冒出一簇<b>亮泡泡</b>，点破得金币、整簇戳破还有额外奖励；摆上<b>沉没宝箱、遗迹石柱或电路石板</b>之后，缸底偶尔会<b>闪光</b>，点一下挖到一小袋金币。这些都会自己出现、自己消失，不玩也不会少任何东西。</li>
+      <li><b>鱼缸剧场</b>：在观赏或逗鱼里点一下<b>霓虹拱门</b>或<b>量子传送门</b>，学会小把戏的鱼会轮流上台表演约 14 秒，还会冒出几颗彩蛋亮泡泡；演完要歇约一分半才能再开演。</li>
+      <li><b>装饰机关</b>：观赏或逗鱼里点其他装饰也有小反应——贝壳吐金币、宝箱滚金币、晶体和珊瑚让附近的鱼开心一下、气泡柱冒泡、飞碟发光、服务器念一句日志；每件装饰的小机关约 18 秒一次。</li>
+      <li><b>鱼语气泡</b>：鱼偶尔会在头顶冒出一句心里话，只显示、不改任何数值。</li>
+      <li><b>造景共鸣</b>：同一主题的装饰摆够 3 件，全体鱼就会得到一次该主题的加成（每个主题只算一次）：<b>全息幻境</b>（全息珊瑚、水晶簇、发光贝壳、量子传送门）成长 +10%；<b>遗迹探秘</b>（服务器机柜、电路石板、遗迹石柱、沉没宝箱）饥饿速度 −10%；<b>霓虹派对</b>（水草、气泡柱、霓虹拱门、飞碟）亲密 +10%。装饰面板里能看到每个主题的进度，生效时水色也会微微偏向主题色。</li>
+      <li><b>鱼店小零食</b>：鱼店里有三种小零食（彩虹糖、星光片、爱心饵），买了当场撒下去放一场小奇观，每条鱼 +1 亲密；每种每天限一份，和今日特供一起刷新。</li>
+      <li><b>鱼缸日报</b>：设置里点<b>鱼缸日报</b>，可以看最近几天发生的小事（长大、学把戏、结伴、产卵、买回……）和每条鱼自己的小传。</li>
       <li><b>鱼的速度和贴底鱼</b>：不同鱼种快慢差得很明显——旗鱼、飞鱼、剑鱼游得飞快，金鱼、神仙鱼、海马慢悠悠的。<b>荧光虾虎鱼、机械蟹、电路鲶鱼、霓虹娃娃鱼、光纤鳗</b>一直贴着缸底游动或爬行，不会满缸乱窜。</li>
       <li><b>回来啦</b>：离开一阵再回来，会有一张小结，鱼会到前玻璃迎接。每次导入存档或重置鱼缸前都会留一份备份，设置里可以<b>恢复上一版</b>；读不懂的存档不会被覆盖，原文会保留。</li>
       <li><b>鱼缸可以变大</b>：设置里有一栏「鱼缸」，攒够金币就能把标准缸换成宽屏缸、巨缸——玻璃缸真的会变大，能养的鱼和摆的装饰也更多。缸只会变大不会变小，里面的东西不会动。</li>

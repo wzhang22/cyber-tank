@@ -120,7 +120,7 @@ export const CODEX_SETS = [
   { id: 'all', kind: 'all', name: '全图鉴', reward: 300 },
 ];
 
-export const APP = { version: '1.5' };
+export const APP = { version: '1.6' };
 
 // Rare individuals. A mutation changes the look (and the price), never the behaviour.
 // rarity: 0 普通, 1 稀有, 2 史诗 (shown on the codex card and used to weight the roll).
@@ -214,6 +214,38 @@ export const PLAY = {
   DIG_CHEER_R: 3,
   DIG_AFF: 0.5,                // was 1
 };
+
+// 1.6 鱼缸剧场：点霓虹拱门或量子传送门，学会小把戏的鱼轮流上台演一小段；有冷却，表演时
+// 冒出来的亮泡泡只是彩蛋（照常能戳，飘走也不扣任何东西）。
+export const SHOW = {
+  SECS: 14,                    // 一场演出多久
+  EVERY: 0.55,                 // 每隔多久请下一条鱼上台
+  COOLDOWN: 90,                // 两场之间歇多久
+  BUBBLE_EVERY: [2.6, 3.6],
+  BUBBLE_COUNT: 2,
+  ARCH: ['arch', 'portal'],    // 能当舞台的装饰
+};
+
+// 1.6 装饰机关：在观赏或逗鱼里点一下装饰的小反应（拱门 / 传送门开剧场，见 SHOW）。
+export const GADGET = { COOLDOWN: 18, SHELL_COINS: 1, TREASURE_COINS: 2, CHEER_R: 2.6, CHEER_AFF: 0.5 };
+
+// 1.6 鱼语：鱼偶尔冒一句心里话，只显示在鱼头顶，不改任何数值。
+export const MOOD = { EVERY: [40, 85], SECS: 4.5, MAX: 3, FIRST: [3, 10] };
+
+// 1.6 造景共鸣：同主题的装饰摆够 need 件，全体鱼就得到一次该主题的加成（每个主题各算一次、
+// 摆多少件都只算一次；卖掉一件后不够了就会停下）。装饰上的 grp 字段对应这里的 id。
+export const SCENES = [
+  { id: 'holo', name: '全息幻境', need: 3, color: '#b46bff', buff: { grow: 0.10 }, tip: '全体鱼 成长 +10%' },
+  { id: 'ruin', name: '遗迹探秘', need: 3, color: '#ffc24a', buff: { hunger: 0.10 }, tip: '全体鱼 饥饿速度 −10%' },
+  { id: 'party', name: '霓虹派对', need: 3, color: '#19e6ff', buff: { aff: 0.10 }, tip: '全体鱼 亲密 +10%' },
+];
+
+// 1.6 鱼店的小零食：买了当场用掉、放一场小奇观，每条鱼都开心一点；每天每种一份。
+export const TREATS = [
+  { id: 'rainbow', name: '彩虹糖', price: 15, tip: '撒下一把彩虹泡泡，每条鱼都开心一点' },
+  { id: 'starlight', name: '星光片', price: 15, tip: '整缸亮起星光，学会把戏的鱼会一起表演' },
+  { id: 'love', name: '爱心饵', price: 20, tip: '成对的鱼冒出爱心，每条鱼都更亲近一点' },
+];
 
 export const MODES = [
   { id: 'view', name: '观赏', hint: '拖动旋转视角 · 滚轮缩放 · 点击鱼或装饰查看 · 点空白水面敲敲玻璃、戳破泡泡', hintTouch: '单指拖动旋转视角 · 双指捏合缩放 · 点按鱼或装饰查看 · 点空白处敲敲玻璃、戳破泡泡' },

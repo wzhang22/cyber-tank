@@ -47,7 +47,7 @@ const swipe = async (x0, y0, x1, y1, steps = 8) => {
 };
 const fits = (p) => p.evaluate(() => {
   const W = innerWidth, H = innerHeight, bad = [];
-  for (const id of ['bar', 'modes', 'hint', 'palette', 'info', 'settings', 'goals', 'roster', 'shop', 'codex', 'dlg', 'toast', 'help', 'back', 'coach', 'photoBar', 'shot', 'cxBig']) {
+  for (const id of ['bar', 'modes', 'hint', 'palette', 'info', 'settings', 'goals', 'roster', 'shop', 'codex', 'diary', 'dlg', 'toast', 'help', 'back', 'coach', 'photoBar', 'shot', 'cxBig']) {
     const el = document.getElementById(id);
     if (!el || getComputedStyle(el).display === 'none') continue;
     const r = el.getBoundingClientRect();
@@ -272,6 +272,14 @@ await page.tap('#shop .offer');
 await sleep(350);
 const shop1 = await page.evaluate(() => ({ offers: document.querySelectorAll('#shop .offer').length, fish: window.__tank.fish.length, coins: window.__tank.state.coins }));
 check('a tap on a special offer buys that fish', shop1.offers === 2 && shop1.fish === fishBefore + 1, JSON.stringify(shop1));
+// 小零食 on the phone
+bad = await fits(page);
+const treatsPhone = await page.evaluate(() => ({ n: document.querySelectorAll('#shop .treat').length, left: window.__tank.shopData().treats.map((x) => x.left) }));
+await page.tap('#shop [data-treat="rainbow"]');
+await sleep(300);
+const treatBought = await page.evaluate(() => { const t = window.__tank, b = document.querySelector('#shop [data-treat="rainbow"]'); return { bought: !!t.state.treats.rainbow, disabled: !!b.disabled, left: t.shopData().treats.map((x) => x.left) }; });
+check('the 鱼店 treats fit the phone screen and a tap buys one', bad.length === 0 && treatsPhone.n === 3 && treatsPhone.left.every((n) => n === 1)
+  && treatBought.bought && treatBought.disabled && treatBought.left.join() === '0,1,1', `${JSON.stringify({ treatsPhone, treatBought })} ${bad.join(' | ')}`);
 await page.evaluate(() => window.__tank.previewAll());
 await page.tap('#btnCodex');
 await sleep(300);
@@ -418,7 +426,7 @@ const set15 = await page.evaluate(() => {
   const vr = v ? v.getBoundingClientRect() : null, ar = about ? about.getBoundingClientRect() : null;
   return { vol: !!v, volW: vr ? vr.width : 0, about: about ? about.textContent : '', aboutW: ar ? ar.right <= innerWidth + 0.5 && ar.left >= -0.5 : false, W: innerWidth };
 });
-check('settings shows the volume slider and the 关于 block on the phone', set15.vol && set15.volW > 40 && /v1\.5/.test(set15.about) && /图鉴/.test(set15.about) && /存档/.test(set15.about) && set15.aboutW, JSON.stringify(set15));
+check('settings shows the volume slider and the 关于 block on the phone', set15.vol && set15.volW > 40 && /v1\.6/.test(set15.about) && /图鉴/.test(set15.about) && /存档/.test(set15.about) && set15.aboutW, JSON.stringify(set15));
 await page.evaluate(() => { const v = document.getElementById('setVol'); v.value = '30'; v.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(150);
 const volPhone = await page.evaluate(() => ({ vol: window.__tank.audio().vol, label: document.getElementById('setVolV').textContent }));
@@ -431,6 +439,23 @@ await page.tap('#settings [data-k="ambient"][data-v="true"]');
 await sleep(120);
 check('the 环境音 switch turns it back on', await page.evaluate(() => window.__tank.audio().ambient === true));
 await page.tap('#settings .x');
+await sleep(150);
+// 鱼缸日报 on the phone
+await page.evaluate(() => window.__tank.logEvent('手机日报'));
+await page.tap('#btnSet');
+await sleep(250);
+await page.tap('#settings [data-act="diary"]');
+await sleep(300);
+bad = await fits(page);
+const diaryPhone = await page.evaluate(() => {
+  const d = document.getElementById('diary');
+  return { open: d.classList.contains('show'), setOpen: document.getElementById('settings').classList.contains('show'), rows: d.querySelectorAll('.drow').length, bios: d.querySelectorAll('.bio').length, fish: window.__tank.fish.length, text: d.textContent };
+});
+check('the 鱼缸日报 opens from settings on the phone and fits the screen',
+  bad.length === 0 && diaryPhone.open && !diaryPhone.setOpen && diaryPhone.rows >= 1 && diaryPhone.bios === diaryPhone.fish && /手机日报/.test(diaryPhone.text),
+  `${JSON.stringify({ ...diaryPhone, text: diaryPhone.text.slice(0, 80) })} ${bad.join(' | ')}`);
+await page.tap('#diary .x');
+await sleep(200);
 await page.screenshot({ path: path.join(out, 'mobile-portrait.png') });
 
 // ── landscape phone, inside the Android shell (user agent tag) ───────────────

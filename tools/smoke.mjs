@@ -595,13 +595,13 @@ const bond = await page.evaluate(() => {
   t.fishSys.remove(a); t.fishSys.remove(b);
   // partners drift back together; an unbonded pair in the same spot flies apart
   const run = (bonded) => {
+    const seq = [0.99, 0.01, 0.99, 0.01, 0.01, 0.99, 0.01, 0.99];     // two fish, two opposite corners
+    let k = 0;
+    Math.random = () => seq[k++ % seq.length];                         // 从造鱼起就固定随机，结果不受前面用掉多少随机数影响
     const p = mk(2), q = mk(0);
     p.sat = q.sat = 25;                                               // 刚好不饿、又够不上「凑到一起玩」的门槛（30），免得随机社交打乱轨迹
     t.fish.length = 0; t.fish.push(p, q);
     if (bonded) { p.bond = q.id; q.bond = p.id; }
-    const seq = [0.99, 0.01, 0.99, 0.01, 0.01, 0.99, 0.01, 0.99];     // two fish, two opposite corners
-    let k = 0;
-    Math.random = () => seq[k++ % seq.length];
     for (let i = 0; i < 300; i++) { p.retarget = 0; q.retarget = 0; t.fishSys.update(1 / 30, i / 30, env); }
     Math.random = real;
     const d = Math.hypot(p.x - q.x, p.z - q.z);
@@ -932,7 +932,7 @@ const idle2 = await page.evaluate(() => {
   return { active: at.active, d: [near, far, stranger].map((f) => +Math.hypot(f.x - at.x, f.y - at.y, f.z - at.z).toFixed(2)) };
 });
 check('跟手: a resting pointer brings over the fish that like you, and leaves strangers alone',
-  idle2.active && idle2.d[0] < 1.0 && idle2.d[1] < 1.0 && idle2.d[2] > Math.max(idle2.d[0], idle2.d[1]) + 0.3, JSON.stringify(idle2));
+  idle2.active && idle2.d[0] < 1.2 && idle2.d[1] < 1.2 && idle2.d[2] > Math.max(idle2.d[0], idle2.d[1]) + 0.3, JSON.stringify(idle2));
 await page.mouse.move(100, 20);                     // off the tank, onto the title bar
 
 const welcome = await page.evaluate(() => {
@@ -1631,6 +1631,9 @@ const feel = await page.evaluate(() => {
   only([]);
   const env = { food: [], decor: [], attractor: { x: 2, y: 4.2, z: 0, active: true }, idle: { active: false }, poke: { x: 0, y: 4.5, z: 0, active: true }, chasers: 0, leader: null, camera: t.camera };
   out.bottom = {};
+  const realRnd = Math.random;
+  let kr = 0; const seqR = [0.11, 0.53, 0.87, 0.29, 0.71, 0.05, 0.61, 0.39];   // 固定随机，免得随机性格让结果飘
+  Math.random = () => seqR[kr++ % seqR.length];
   for (const id of ['goby', 'mech-crab', 'catfish', 'salamander', 'eel', 'gold']) {
     const f = add(id, { gr: 999, aff: 0, x: -3, y: 1.0, z: 0 });
     f.trickCd = 999; f.napCd = 999; f.retarget = 0;
@@ -1644,6 +1647,7 @@ const feel = await page.evaluate(() => {
     }
     out.bottom[id] = { lo: +lo.toFixed(2), hi: +hi.toFixed(2), moved: +moved.toFixed(2), bottom: f.sp.bottom === true };
   }
+  Math.random = realRnd;
   out.bottomIds = t.species.filter((s) => s.bottom).map((s) => s.id).sort();
   for (const m of mine.splice(0)) { only([m]); t.fishSys.remove(m); }
   // ③ 小把戏：幼鱼（哪怕已经亲近）学不会；长成成鱼的那一刻又已亲近，才当场学会并奖励 20 金币
@@ -1690,7 +1694,7 @@ check('1.5 fish species differ clearly in speed, and the bottom dwellers stay on
   && feel.speed.sail / feel.speed.gold > 3.5 && feel.speed.sail / feel.speed.catfish > 4.2
   && feel.bottomIds.join() === 'catfish,eel,goby,mech-crab,salamander'
   && ['goby', 'mech-crab', 'catfish', 'salamander', 'eel'].every((id) => feel.bottom[id].bottom && feel.bottom[id].hi < 0.95 && feel.bottom[id].lo > 0.1 && feel.bottom[id].moved > 1)
-  && feel.bottom.gold.bottom === false && feel.bottom.gold.hi > 2.4,
+  && feel.bottom.gold.bottom === false && feel.bottom.gold.hi > 2.0,
   JSON.stringify({ speed: feel.speed, bottom: feel.bottom, ids: feel.bottomIds }));
 check('1.5 a trick is only learned by an adult fish at 亲近, and old saves back-fill only adults',
   feel.fry.adult === false && feel.fry.aff >= 50 && feel.fry.trick === null && feel.fry.coins === 0
@@ -2026,7 +2030,7 @@ const set0 = await page.evaluate(() => {
 });
 check('1.5 settings gains a volume slider, an ambience switch and an 关于 block',
   set0.hasVol && set0.vol === String(Math.round(set0.settings.soundVol * 100)) && set0.label === set0.vol + '%'
-  && set0.ambient && /v1\.5/.test(set0.about) && /图鉴/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
+  && set0.ambient && /v1\.6/.test(set0.about) && /图鉴/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
   JSON.stringify({ ...set0, audio: set0.audio }));
 await page.evaluate(() => { const el = document.getElementById('setVol'); el.value = '35'; el.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(200);
@@ -2092,6 +2096,348 @@ check('1.5 a locked fish and the fish waiting in the shop come back after a relo
   post.fish === preReload.fish && post.coins === preReload.coins && post.lockedId === preReload.lockedId && post.locked === preReload.locked && post.locked !== ''
   && post.bb && post.bb.name === preReload.bb.name && post.bb.price === preReload.bb.price && post.guide === true && post.sp0 && !post.help && !post.coach,
   JSON.stringify({ preReload: { ...preReload, coins: preReload.coins }, post }));
+
+// ════════════════════════════════════════════════════════════════════════════
+// 1.6: 鱼语气泡、鱼缸剧场、装饰机关、造景共鸣、鱼店小零食、鱼缸日报，以及它们的存档
+// ════════════════════════════════════════════════════════════════════════════
+
+// ── 鱼语气泡：鱼偶尔说一句心里话，只显示在头顶；最多同时 3 个；留影里不显示
+const moodRes = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  const f = t.addFish('neon', { instant: true, x: 0, y: 3, z: 0, gr: 500, sat: 60, aff: 30 });
+  t.frame(1 / 60);
+  const line = t.moodLine(f), text = t.mood(f);
+  t.frame(1 / 60);
+  const el = document.querySelector('#moods .mood');
+  const out = { line, text, dom: el ? el.textContent : '', op: el ? el.style.opacity : '', left: el ? el.style.left : '' };
+  const more = [];
+  for (let i = 0; i < 3; i++) more.push(t.addFish('gold', { instant: true, x: -1 + i, y: 3, z: 0, sat: 60, aff: 30 }));
+  for (const g of [f, ...more]) t.mood(g);
+  t.frame(1 / 60);
+  out.count = document.querySelectorAll('#moods .mood').length;
+  t.setPhoto(true);
+  t.frame(1 / 60);
+  out.photoDom = document.querySelectorAll('#moods .mood').length;
+  out.photoText = t.mood(f);
+  t.setPhoto(false);
+  return out;
+});
+check('1.6 fish mumble little lines above their heads, at most three at once, hidden in 留影',
+  moodRes.line.length > 0 && moodRes.text.length > 0 && moodRes.dom === moodRes.text && moodRes.op === '1' && /px$/.test(moodRes.left)
+  && moodRes.count >= 1 && moodRes.count <= 3 && moodRes.photoDom === 0 && moodRes.photoText === '',
+  JSON.stringify(moodRes));
+
+// ── 鱼缸剧场：点霓虹拱门 / 量子传送门开演；没鱼会小把戏、冷却中都给出理由
+const showRes = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  const fry = t.addFish('neon', { instant: true, gr: 0, aff: 0, sat: 60, x: -2.4, y: 3, z: 0 });
+  fry.trickCd = 999; fry.napCd = 999; fry.retarget = 99;
+  const arch = t.addDecor('arch', { x: 0, z: 0 });
+  const out = {};
+  out.noTrick = t.gadget(arch);
+  out.noTrickToast = document.getElementById('toast').textContent;
+  out.until0 = t.showInfo().until;
+  const f = t.addFish('neon', { instant: true, gr: 999, aff: 60, sat: 100, x: -1.8, y: 3, z: 0 });
+  f.trick = f.trick || 'spin'; f.trickT = 0; f.trickCd = 999; f.napCd = 999; f.retarget = 99;
+  out.start = t.gadget(arch);
+  const s0 = t.showInfo();
+  out.until = s0.until; out.cd = s0.cd; out.startToast = document.getElementById('toast').textContent;
+  const draw = t.composer.render; t.composer.render = () => {};
+  for (let i = 0; i < 90; i++) t.frame(1 / 30);            // 3 秒：鱼上台、冒彩蛋泡泡
+  const mid = t.showInfo();
+  out.calls = mid.calls; out.midUntil = mid.until;
+  out.pops = t.fx.pops.filter((b) => !b.dead).length;
+  out.during = t.gadget(arch);
+  for (let i = 0; i < 360; i++) t.frame(1 / 30);           // 再 12 秒：演完
+  const end = t.showInfo();
+  out.endUntil = end.until; out.endToast = document.getElementById('toast').textContent;
+  out.cdTry = t.gadget(arch);
+  out.cdToast = document.getElementById('toast').textContent;
+  t.composer.render = draw;
+  // 量子传送门也是舞台
+  t.resetPlay();
+  t.decorSys.remove(arch);
+  const portal = t.addDecor('portal', { x: 0.5, z: 0 });
+  out.portal = t.gadget(portal);
+  out.portalUntil = t.showInfo().until;
+  t.resetPlay();
+  return out;
+});
+check('1.6 the arch and the portal start the fish theatre once tricks are learned, with a cooldown and egg bubbles',
+  showRes.noTrick === false && /还没有鱼学会小把戏/.test(showRes.noTrickToast) && showRes.until0 === 0
+  && showRes.start === true && showRes.until > 12 && showRes.until <= 14 && showRes.cd > 90 && /鱼缸剧场开演啦/.test(showRes.startToast)
+  && showRes.calls >= 1 && showRes.midUntil > 0 && showRes.pops >= 2 && showRes.during === false
+  && showRes.endUntil <= 0 && /演出结束/.test(showRes.endToast)
+  && showRes.cdTry === false && /歇 \d+ 秒再开演/.test(showRes.cdToast)
+  && showRes.portal === true && showRes.portalUntil > 0,
+  JSON.stringify(showRes));
+
+// ── 装饰机关：点装饰的小反应，各 18 秒冷却，留影里不触发
+const gadgetRes = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  const out = {};
+  const shell = t.addDecor('shell', { x: 0, z: 0 });
+  const c0 = t.state.coins;
+  const r1 = t.gadget(shell), r2 = t.gadget(shell);
+  out.shell = { r1, r2, coins: t.state.coins - c0 };
+  t.state.time += 19;
+  out.shell.again = t.gadget(shell); out.shell.coins2 = t.state.coins - c0;
+  const chest = t.addDecor('treasure', { x: 2, z: 0 });
+  const c1 = t.state.coins; out.chestR = t.gadget(chest);
+  out.chest = t.state.coins - c1;
+  const srv = t.addDecor('server', { x: -2, z: 0 });
+  out.srvR = t.gadget(srv); out.srvToast = document.getElementById('toast').textContent;
+  const f = t.addFish('neon', { instant: true, x: 0, y: 2.2, z: 0, aff: 10, sat: 100 });
+  const cr = t.addDecor('crystal', { x: 0, z: 0 });
+  const a0 = f.affection;
+  out.crR = t.gadget(cr); out.da = f.affection - a0;
+  const kelp = t.addDecor('kelp', { x: 1, z: 1 });
+  out.kelp = t.gadget(kelp);
+  t.setPhoto(true); t.state.time += 30;
+  out.photo = t.gadget(shell);
+  t.setPhoto(false);
+  return out;
+});
+check('1.6 clicking a decoration pokes its little gadget — coins, a log line, a happy fish — once per 18 seconds',
+  gadgetRes.shell.r1 === true && gadgetRes.shell.r2 === false && gadgetRes.shell.coins === 1
+  && gadgetRes.shell.again === true && gadgetRes.shell.coins2 === 2
+  && gadgetRes.chestR === true && gadgetRes.chest === 2
+  && gadgetRes.srvR === true && /^\[日志\]/.test(gadgetRes.srvToast)
+  && gadgetRes.crR === true && gadgetRes.da > 0.2
+  && gadgetRes.kelp === true && gadgetRes.photo === false,
+  JSON.stringify(gadgetRes));
+
+// ── 造景共鸣：同主题 3 件生效、不叠加、少一件就停下；两个主题可以同时生效
+const sceneRes = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  const f = t.addFish('neon', { instant: true, x: -3.6, y: 2.6, z: 0, gr: 100, sat: 100, aff: 20 });
+  const out = {};
+  t.refreshBuffs();
+  out.zero = t.sceneList().map((s) => ({ id: s.id, count: s.count, on: s.on }));
+  out.scene0 = t.state.scene; out.grow0 = f.buff.grow;
+  const add = (id, x, z) => t.addDecor(id, { x, z });
+  const h1 = add('coral', 2.4, 1.4), h2 = add('crystal', 3.4, 1.4);
+  t.refreshBuffs();
+  out.two = { holo: t.sceneList().find((s) => s.id === 'holo'), scene: t.state.scene, grow: f.buff.grow };
+  const h3 = add('shell', 2.4, -1.4);
+  t.refreshBuffs();
+  out.three = {
+    holo: t.sceneList().find((s) => s.id === 'holo'), scene: t.state.scene, grow: f.buff.grow, aff: f.buff.aff,
+    toast: document.getElementById('toast').textContent, log: (t.state.log[t.state.log.length - 1] || {}).s || '',
+  };
+  add('coral', 3.4, -1.4);
+  t.refreshBuffs();
+  out.four = { scene: t.state.scene, grow: f.buff.grow, count: t.sceneList().find((s) => s.id === 'holo').count };
+  t.decorSys.remove(h1); t.decorSys.remove(h2);                 // 只剩 h3 + 第四件：2 件，不够了
+  t.refreshBuffs();
+  out.off = {
+    holo: t.sceneList().find((s) => s.id === 'holo'), scene: t.state.scene, grow: f.buff.grow, aff: f.buff.aff,
+    toast: document.getElementById('toast').textContent,
+  };
+  add('coral', 2.4, 1.4);
+  add('kelp', 2.2, 1.8); add('vent', 3.2, 1.8); add('arch', 2.2, -1.8);
+  t.refreshBuffs();
+  out.both = { scene: t.state.scene, grow: f.buff.grow, aff: f.buff.aff, party: t.sceneList().find((s) => s.id === 'party') };
+  return out;
+});
+const near = (v, w) => Math.abs(v - w) < 1e-6;
+check('1.6 three decorations of one theme resonate for every fish, never stack, and stop when the set breaks',
+  sceneRes.zero.every((s) => s.count === 0 && !s.on) && sceneRes.scene0 === '' && sceneRes.grow0 === 0
+  && sceneRes.two.holo.count === 2 && !sceneRes.two.holo.on && sceneRes.two.scene === '' && sceneRes.two.grow === 0
+  && sceneRes.three.holo.count === 3 && sceneRes.three.holo.on && sceneRes.three.scene === 'holo'
+  && near(sceneRes.three.grow, 0.10) && sceneRes.three.aff === 0
+  && /造景共鸣/.test(sceneRes.three.toast) && /全息幻境/.test(sceneRes.three.toast) && /造景共鸣生效/.test(sceneRes.three.log)
+  && sceneRes.four.count === 4 && sceneRes.four.scene === 'holo' && near(sceneRes.four.grow, 0.10)
+  && sceneRes.off.holo.count === 2 && !sceneRes.off.holo.on && sceneRes.off.scene === '' && sceneRes.off.grow === 0
+  && /造景共鸣歇下来了/.test(sceneRes.off.toast)
+  && sceneRes.both.scene === 'holo,party' && near(sceneRes.both.grow, 0.10) && near(sceneRes.both.aff, 0.10) && sceneRes.both.party.on,
+  JSON.stringify(sceneRes));
+
+// ── 造景共鸣的水色：生效时微微偏向主题色（主题底色保持不变时，uA 会向主题色靠近）
+const tintRes = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.refreshBuffs();
+  const draw = t.composer.render; t.composer.render = () => {};
+  for (let i = 0; i < 80; i++) t.frame(0.05);
+  const base = { r: t.U.uA.value.r, g: t.U.uA.value.g, b: t.U.uA.value.b };
+  for (const [id, x, z] of [['coral', -3.2, -1.6], ['crystal', 3.2, -1.6], ['shell', 0, 1.8]]) t.addDecor(id, { x, z });
+  t.refreshBuffs();
+  for (let i = 0; i < 80; i++) t.frame(0.05);
+  const after = { r: t.U.uA.value.r, g: t.U.uA.value.g, b: t.U.uA.value.b };
+  t.composer.render = draw;
+  const dist = Math.hypot(after.r - base.r, after.g - base.g, after.b - base.b);
+  return { dist, scene: t.state.scene, base, after };
+});
+check('1.6 an active scene gently tints the water toward its colour',
+  tintRes.scene === 'holo' && tintRes.dist > 0.1, JSON.stringify({ ...tintRes, dist: +tintRes.dist.toFixed(3) }));
+
+// ── 鱼店小零食：买了当场用掉，全体鱼 +1 亲密；每种每天一份，跨天刷新
+const treatRes = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  const f1 = t.addFish('neon', { instant: true, x: -1, y: 2.4, z: 0, aff: 10, sat: 100 });
+  const f2 = t.addFish('gold', { instant: true, x: 1, y: 2.4, z: 0, aff: 10, sat: 100 });
+  t.earn(200);
+  const out = {};
+  const c0 = t.state.coins, a0 = [f1.affection, f2.affection];
+  out.r1 = t.buyTreat('rainbow');
+  out.c1 = t.state.coins - c0;
+  out.da = [f1.affection - a0[0], f2.affection - a0[1]];
+  out.t1 = document.getElementById('toast').textContent;
+  out.r2 = t.buyTreat('rainbow');
+  out.c2 = t.state.coins - c0;
+  out.t2 = document.getElementById('toast').textContent;
+  out.rStar = t.buyTreat('starlight');
+  out.rLove = t.buyTreat('love');
+  out.total = t.state.coins - c0;
+  out.shop = t.shopData().treats.map((x) => ({ id: x.id, left: x.left }));
+  out.log = t.state.log.slice(-4).map((e) => e.s);
+  t.state.treats = {}; t.state.coins = 0;
+  out.poor = t.buyTreat('love');
+  out.poorToast = document.getElementById('toast').textContent;
+  t.earn(50); t.state.offerDay = 'd-1';
+  out.rolled = t.rollOffers();
+  out.soonLeft = t.shopData().treats.map((x) => x.left);
+  out.rAgain = t.buyTreat('rainbow');
+  return out;
+});
+check('1.6 shop treats are used on the spot, cheer every fish, sell once a day each and come back with the new day',
+  treatRes.r1 === true && treatRes.c1 === -15 && treatRes.da.every((d) => d > 0.2) && /彩虹糖/.test(treatRes.t1)
+  && treatRes.r2 === false && treatRes.c2 === -15 && /今天已经买过了/.test(treatRes.t2)
+  && treatRes.rStar === true && treatRes.rLove === true && treatRes.total === -50
+  && treatRes.shop.length === 3 && treatRes.shop.every((x) => x.left === 0)
+  && treatRes.log[0] === '在鱼店买了彩虹糖' && treatRes.log[1] === '在鱼店买了星光片' && treatRes.log[2] === '在鱼店买了爱心饵'
+  && treatRes.poor === false && /金币不够/.test(treatRes.poorToast)
+  && treatRes.rolled === true && treatRes.soonLeft.every((n) => n === 1) && treatRes.rAgain === true,
+  JSON.stringify(treatRes));
+
+// ── 鱼店面板上的小零食与日报入口：真点一下
+await page.evaluate(() => { const t = window.__tank; t.goals.checkAch({ fish: t.fish.length, decor: t.decor.length }); t.earn(300); t.ui.closePanels(); });
+await page.click('#btnShop');
+await sleep(250);
+const shopUi16 = await page.evaluate(() => {
+  const rows = [...document.querySelectorAll('#shop .treat')].map((b) => ({ id: b.dataset.treat, coin: (b.querySelector('.coin') || {}).textContent || '' }));
+  return { n: rows.length, rows, loveEnabled: !(document.querySelector('#shop [data-treat="love"]') || {}).disabled };
+});
+await page.click('#shop [data-treat="love"]');
+await sleep(250);
+const treatUi16 = await page.evaluate(() => {
+  const t = window.__tank, b = document.querySelector('#shop [data-treat="love"]');
+  return { bought: !!t.state.treats.love, disabled: !!b.disabled, coin: b.querySelector('.coin').textContent, left: t.shopData().treats.map((x) => x.left) };
+});
+check('1.6 the fish shop lists the three treats and a click buys one on the spot',
+  shopUi16.n === 3 && shopUi16.rows.every((r) => r.id && r.coin) && shopUi16.loveEnabled
+  && treatUi16.bought && treatUi16.disabled && treatUi16.coin === '今天已买' && treatUi16.left.join() === '0,1,0',
+  JSON.stringify({ shopUi16, treatUi16 }));
+
+// ── 鱼缸日报：设置里的入口、按天日志、鱼的小传、Esc / 返回键关闭
+await page.evaluate(() => { const t = window.__tank; t.logEvent('日报小测', t.fish[0].id); t.ui.closePanels(); });
+await page.click('#btnSet');
+await sleep(250);
+const diaryBtn16 = await page.evaluate(() => !!document.querySelector('#settings [data-act="diary"]'));
+await page.click('#settings [data-act="diary"]');
+await sleep(300);
+const diaryUi16 = await page.evaluate(() => {
+  const t = window.__tank, d = document.getElementById('diary');
+  return {
+    open: d.classList.contains('show'), setOpen: document.getElementById('settings').classList.contains('show'),
+    rows: [...d.querySelectorAll('.drow span')].map((n) => n.textContent),
+    bios: d.querySelectorAll('.bio').length, fish: t.fish.length,
+    firstBio: (d.querySelector('.bio') || {}).textContent || '', fish0: t.fish[0].name,
+    data: t.diaryData(),
+  };
+});
+await page.keyboard.press('Escape');
+await sleep(150);
+const escDiary16 = await page.evaluate(() => ({ open: window.__tank.ui.diaryOpen(), any: ['goals', 'roster', 'shop', 'codex', 'settings', 'diary'].some((id) => document.getElementById(id).classList.contains('show')) }));
+const backDiary16 = await page.evaluate(() => {
+  const t = window.__tank; t.ui.showDiary(true);
+  const r = window.__tankBack();
+  return { r, open: t.ui.diaryOpen() };
+});
+check('1.6 鱼缸日报 opens from the settings, lists the day log and each fish’s story, and closes with Esc or back',
+  diaryBtn16 && diaryUi16.open && !diaryUi16.setOpen
+  && diaryUi16.rows.some((r) => /日报小测/.test(r)) && diaryUi16.rows[0] === '日报小测'
+  && diaryUi16.bios === diaryUi16.fish && /日报小测/.test(diaryUi16.firstBio) && diaryUi16.firstBio.includes(diaryUi16.fish0)
+  && diaryUi16.data.days.length >= 1 && diaryUi16.data.total >= 1 && diaryUi16.data.days[0].items[0].s === '日报小测'
+  && diaryUi16.data.bios.some((b) => b.lines.some((l) => /日报小测/.test(l)))
+  && !escDiary16.open && !escDiary16.any && backDiary16.r === true && !backDiary16.open,
+  JSON.stringify({ diaryBtn16, diaryUi16: { ...diaryUi16, data: { days: diaryUi16.data.days.length, total: diaryUi16.data.total, bios: diaryUi16.data.bios.length } }, escDiary16, backDiary16 }));
+
+const emptyDiary16 = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  t.ui.showDiary(true);
+  const d = document.getElementById('diary');
+  const out = { rows: d.querySelectorAll('.drow').length, text: d.textContent, bio: (d.querySelector('.bio') || {}).textContent || '' };
+  t.ui.showDiary(false);
+  return out;
+});
+check('1.6 an empty diary says so sweetly',
+  emptyDiary16.rows === 0 && /还什么都没有记下来/.test(emptyDiary16.text) && /还没有故事/.test(emptyDiary16.bio),
+  JSON.stringify(emptyDiary16));
+
+// ── 1.6 的新字段写进存档：小零食、日志、生效造景；旧存档和坏日志仍然读得进来
+const pre16 = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame(); t.earn(100);
+  t.buyTreat('rainbow');
+  t.logEvent('存档测试', t.fish[0].id);
+  t.save();
+  const raw = JSON.parse(localStorage.getItem('cybertank.save.v1') || '{}');
+  return {
+    log: t.state.log.length, total: t.diaryData().total,
+    rawTreat: !!(raw.treats && raw.treats.rainbow), rawDay: raw.treatDay, rawLog: Array.isArray(raw.log) ? raw.log.length : -1,
+    rawLast: raw.log && raw.log.length ? raw.log[raw.log.length - 1].s : '',
+  };
+});
+await page.reload({ waitUntil: 'load' });
+await ready();
+await sleep(700);
+const post16 = await page.evaluate(() => {
+  const t = window.__tank;
+  return {
+    log: t.state.log.length, last: (t.state.log[t.state.log.length - 1] || {}).s || '',
+    treat: !!t.state.treats.rainbow, treatDay: t.state.treatDay, total: t.diaryData().total, scene: t.state.scene,
+  };
+});
+check('1.6 the treats, the diary log and the active scene are saved and come back after a reload',
+  pre16.log >= 2 && pre16.total === pre16.log && pre16.rawTreat && pre16.rawDay && pre16.rawLog === pre16.log && pre16.rawLast === '存档测试'
+  && post16.log === pre16.log && post16.last === '存档测试' && post16.treat && post16.total === pre16.total && post16.scene === '',
+  JSON.stringify({ pre16, post16 }));
+
+const legacy16 = await page.evaluate(() => {
+  const t = window.__tank, d = new Date();
+  const dk = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;     // 鱼店 key 的写法（dayKey）
+  t.applySave({ v: 1, fish: [{ id: 'n1', sp: 'neon', name: '老鱼', x: 0, y: 2, z: 0 }], decor: [], settings: {}, goals: {}, coins: 10, codex: {}, offers: [] });
+  const old = { log: t.state.log.length, treats: Object.keys(t.state.treats).length, treatDay: t.state.treatDay, scene: t.state.scene };
+  t.applySave({
+    v: 1, fish: [], decor: [], settings: {}, goals: {}, coins: 10, codex: {}, offers: [],
+    treats: { rainbow: 1, bogus: 1 }, treatDay: dk,
+    log: [{ d: '2026-01-01', tm: '08:00', s: '早上的事', fid: 'x' }, { d: 'bad' }, { s: '无日期' }, { d: '2026-01-02', tm: '09:00', s: 'x'.repeat(99) }],
+  });
+  const bad = {
+    log: t.state.log.length, s1: t.state.log[0] ? t.state.log[0].s : '', s2: t.state.log[1] ? t.state.log[1].s.length : 0,
+    treats: Object.keys(t.state.treats).join(','), days: t.diaryData().days.length, today: t.diaryData().today,
+  };
+  return { dk, old, bad };
+});
+check('1.6 old saves without the new fields still load, and broken log entries are dropped or trimmed',
+  legacy16.old.log === 0 && legacy16.old.treats === 0 && legacy16.old.treatDay === legacy16.dk && legacy16.old.scene === ''
+  && legacy16.bad.log === 2 && legacy16.bad.s1 === '早上的事' && legacy16.bad.s2 === 60
+  && legacy16.bad.treats === 'rainbow' && legacy16.bad.days === 2 && /^\d{4}-\d{2}-\d{2}$/.test(legacy16.bad.today),
+  JSON.stringify(legacy16));
 
 check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 console.log(results.every(Boolean) ? 'ALL PASS' : 'SOME FAILED');

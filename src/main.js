@@ -6,7 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { T, IN, THEMES, MODES, LIMITS, CARE, ECON, BREED, MUTATIONS, rollMutation, LIFE, TRICKS, PLAY, TANKS, setTankTier, CODEX_SETS, APP } from './world.js';
+import { T, IN, THEMES, MODES, LIMITS, CARE, ECON, BREED, MUTATIONS, rollMutation, LIFE, TRICKS, PLAY, TANKS, setTankTier, CODEX_SETS, APP, SHOW, GADGET, MOOD, SCENES, TREATS } from './world.js';
 import { clamp, damp, rnd, pick, uid, TAU } from './util.js';
 import { createTank } from './tank.js';
 import { createFishSystem, SPECIES, stageOf, levelOf, sizeOf } from './fish.js';
@@ -61,6 +61,9 @@ function start() {
     guideDone: false,                               // 新手引导是否已经完成或跳过
     buyback: null,                                  // 最近卖掉的鱼，可以在鱼店里买回来
     offers: [], offerDay: '',                       // the fish shop's daily specials
+    treats: {}, treatDay: '',                       // 今天在鱼店买过的小零食
+    scene: '',                                      // 生效中的造景共鸣（主题 id，用逗号分隔）
+    log: [],                                        // 鱼缸日报：最近发生的小事 { d, tm, s, fid? }
   };
   const theme = () => THEMES[state.settings.theme] || THEMES.neon;
 
@@ -82,7 +85,7 @@ function start() {
   scene.add(preview);
   let ui = null;
   const toast = (t) => { if (ui) ui.toast(t); };
-  const grewToast = (f) => toast(`${f.name} 长成了${stageOf(f)}`);
+  const grewToast = (f) => { toast(`${f.name} 长成了${stageOf(f)}`); if (stageOf(f) === '成鱼') logEvent(`${f.name} 长成了成鱼`, f.id); };
   const fx = createFx(scene, U, {
     onSplash(x, z) { tank.ripple(x, z, 1); fx.ring(x, T.WATER, z, theme().a, 0.5, true, 0.6); },
   });
@@ -98,9 +101,9 @@ function start() {
     onGrow(f) { sfx.grow(); grewToast(f); goals.bump('grow'); },          // grew while nobody was feeding
     onBubbles(f) { for (let i = 0; i < 3; i++) fx.bubble(f.x + Math.cos(f.heading) * f.len * 0.5, f.y + 0.04, f.z + Math.sin(f.heading) * f.len * 0.5, rnd(0.02, 0.05)); },
     onLevel(f, from, to) { goals.bump(to === '挚友' ? 'best' : 'level'); },
-    onTrick(f, t) { earn(ECON.TRICK_REWARD); toast(`${f.name} 学会了小把戏：${t.name} · +${ECON.TRICK_REWARD} 金币`); sfx.grow(); saveSoon(); },
-    onBond(a, b) { sfx.grow(); toast(`${a.name} 和 ${b.name} 成了伙伴`); saveSoon(); },
-    onEgg(egg, a, b) { sfx.grow(); toast(`${a.name} 和 ${b.name} 产下了一枚卵`); saveSoon(); },
+    onTrick(f, t) { earn(ECON.TRICK_REWARD); toast(`${f.name} 学会了小把戏：${t.name} · +${ECON.TRICK_REWARD} 金币`); sfx.grow(); logEvent(`${f.name} 学会了小把戏「${t.name}」`, f.id); saveSoon(); },
+    onBond(a, b) { sfx.grow(); toast(`${a.name} 和 ${b.name} 成了伙伴`); logEvent(`${a.name} 和 ${b.name} 成了伙伴`, a.id); saveSoon(); },
+    onEgg(egg, a, b) { sfx.grow(); toast(`${a.name} 和 ${b.name} 产下了一枚卵`); logEvent(`${a.name} 和 ${b.name} 产下了一枚卵`, a.id); saveSoon(); },
     onHatch(baby, egg) {
       sfx.hatch(); if (baby.mut) sfx.mutate();
       // the codex pays for anything new, but its own toast would replace the one that says the
@@ -109,6 +112,7 @@ function start() {
       if (discover('sp', baby.sp.id, true)) { const s = SPECIES.find((x) => x.id === baby.sp.id); news.push(`图鉴 +${ECON.CODEX_REWARD.sp[s.rarity] || 10}`); }
       if (baby.mut && discover('mut', baby.mut, true)) news.push(`变异「${mutName(baby.mut)}」 +${ECON.CODEX_REWARD.mut[0]}`);
       toast(`小鱼孵化了：${baby.name}（第 ${baby.gen} 代${baby.mut ? ' · ' + mutName(baby.mut) : ''}${baby.inherited ? ` · 继承了${baby.trait.name}的性格` : ''}）${news.length ? ' · ' + news.join(' · ') : ''}`, 3200);
+      logEvent(`小鱼 ${baby.name} 孵化了`, baby.id);
       goals.bump('born');
       refreshCounts(); saveSoon();
     },
@@ -214,8 +218,13 @@ function start() {
     ui.setInfo(s);
   }
 
-  // ── decoration aura: every piece buffs the fish swimming near it
+  // ── decoration aura: every piece buffs the fish swimming near it.
+  // 1.6 造景共鸣：同主题的装饰摆够 SCENES[i].need 件，全体鱼再加一次该主题的小加成。
   const NO_BUFF = { grow: 0, aff: 0, hunger: 0 };
+  const sceneCounts = () => { const c = {}; for (const it of decorSys.items) { const g = it.def.grp; if (g) c[g] = (c[g] || 0) + 1; } return c; };
+  const activeScenes = () => { const c = sceneCounts(); return SCENES.filter((s) => (c[s.id] || 0) >= s.need); };
+  const sceneList = () => { const c = sceneCounts(); return SCENES.map((s) => ({ id: s.id, name: s.name, tip: s.tip, color: s.color, count: c[s.id] || 0, need: s.need, on: (c[s.id] || 0) >= s.need })); };
+  let sceneInit = false;
   function refreshBuffs() {
     const fs = fishSys.fishes, items = decorSys.items;
     for (const f of fs) { const b = f.buff || (f.buff = { ...NO_BUFF }); b.grow = b.aff = b.hunger = 0; }
@@ -229,10 +238,29 @@ function start() {
         b.grow += e.grow || 0; b.aff += e.aff || 0; b.hunger += e.hunger || 0;
       }
     }
+    const act = activeScenes();
+    if (act.length) for (const f of fs) {
+      const b = f.buff;
+      for (const s of act) { b.grow += s.buff.grow || 0; b.aff += s.buff.aff || 0; b.hunger += s.buff.hunger || 0; }
+    }
     for (const f of fs) {
       const b = f.buff;
       b.grow = Math.min(CARE.BUFF_CAP, b.grow); b.aff = Math.min(CARE.BUFF_CAP, b.aff); b.hunger = Math.min(CARE.BUFF_CAP, b.hunger);
     }
+    const key = act.map((s) => s.id).join(',');
+    if (key !== state.scene) {
+      const was = state.scene ? state.scene.split(',') : [];
+      state.scene = key;
+      if (sceneInit && ui) {
+        if (act.length) {
+          const added = act.filter((s) => !was.includes(s.id));
+          const list = added.length ? added : act;
+          toast(`造景共鸣：${list.map((s) => `${s.name} · ${s.tip.replace('全体鱼 ', '')}`).join('、')}`, 3200);
+          sfx.grow(); logEvent(`造景共鸣生效：${list.map((s) => s.name).join('、')}`);
+        } else toast('造景共鸣歇下来了（同主题装饰不足 3 件）', 2600);
+      }
+    }
+    sceneInit = true;
   }
   function decorReach(d) {
     if (!d.def.effect) return 0;
@@ -327,6 +355,26 @@ function start() {
     return true;
   }
 
+  // ── 1.6 鱼缸日报：把每天发生的小事记下来，只记录、不催促。
+  const pad2 = (n) => String(n).padStart(2, '0');
+  const dayStr = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  function logEvent(text, fid) {
+    const d = new Date();
+    state.log.push({ d: dayStr(d), tm: `${pad2(d.getHours())}:${pad2(d.getMinutes())}`, s: String(text).slice(0, 60), fid: fid || undefined });
+    if (state.log.length > 120) state.log.splice(0, state.log.length - 120);
+    saveSoon();
+  }
+  function diaryData() {
+    const byDay = new Map();
+    for (const e of state.log) { if (!byDay.has(e.d)) byDay.set(e.d, []); byDay.get(e.d).push(e); }
+    const days = [...byDay.keys()].sort().reverse().slice(0, 5).map((d) => ({ d, items: byDay.get(d).slice().reverse() }));
+    const bios = fishSys.fishes.map((f) => ({
+      id: f.id, name: f.name, color: f.cols[0],
+      lines: state.log.filter((e) => e.fid === f.id).slice(-6).reverse().map((e) => `${e.d.slice(5)} ${e.tm} · ${e.s}`),
+    }));
+    return { today: dayStr(), days, bios, total: state.log.length };
+  }
+
   // ── 新手引导：新缸第一次关掉操作说明之后，用一条小提示带四步（放鱼 → 喂食 → 摸摸 → 图鉴）
   const GUIDE_STEPS = [
     { id: 'fish', text: '点底部的「放鱼」，再在缸里点一下，放一条新鱼', btn: '去放鱼' },
@@ -354,6 +402,7 @@ function start() {
   function finishGuide() {
     guideI = -1; state.guideDone = true; showGuide();
     earn(ECON.GUIDE_REWARD, '新手引导完成');
+    logEvent('跟着新手引导走完了 4 步');
     sfx.fanfare(); saveSoon();
   }
   // 只有当前这一步对应的事件才会推进引导，其它动作一律忽略
@@ -402,8 +451,8 @@ function start() {
     if (bridge && typeof bridge.saveImage === 'function') {
       let r = 'fail';
       try { r = String(bridge.saveImage(url)); } catch (e) { r = 'fail'; }
-      if (r === 'ok') { sfx.coin(); toast('图片已保存到相册：Pictures/CyberTank'); return 'ok'; }
-      if (r === 'app') { sfx.coin(); toast('图片已保存到相册文件夹（应用图片目录）'); return 'app'; }
+      if (r === 'ok') { sfx.coin(); toast('图片已保存到相册：Pictures/CyberTank'); logEvent('拍了一张留影'); return 'ok'; }
+      if (r === 'app') { sfx.coin(); toast('图片已保存到相册文件夹（应用图片目录）'); logEvent('拍了一张留影'); return 'app'; }
       if (IS_APP) { toast('长按图片可以保存到相册'); return 'fail'; }
     }
     try {
@@ -415,7 +464,7 @@ function start() {
       a.href = URL.createObjectURL(blob); a.download = name;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-      sfx.coin(); toast('图片已保存：' + name);
+      sfx.coin(); toast('图片已保存：' + name); logEvent('拍了一张留影');
       return 'ok';
     } catch (e) { toast('保存失败，可以长按图片试试'); return 'fail'; }
   }
@@ -566,7 +615,7 @@ function start() {
       if (state.codexSets[s.id] || s.total === 0 || s.got < s.total) continue;
       state.codexSets[s.id] = 1; out.push(s);
     }
-    if (out.length) { for (const s of out) earn(s.reward); if (ui) ui.setCodex(codexData()); saveSoon(); }
+    if (out.length) { for (const s of out) { earn(s.reward); logEvent(`图鉴「${s.name}」集齐了 · +${s.reward} 金币`); } if (ui) ui.setCodex(codexData()); saveSoon(); }
     return out;
   }
   // quiet: the reward is still paid, but the caller announces it (a toast can only show one line)
@@ -598,6 +647,7 @@ function start() {
     const day = dayKey();
     if (state.offerDay === day && state.offers.length) return false;
     state.offerDay = day;
+    if (state.treatDay !== day) { state.treatDay = day; state.treats = {}; }      // 小零食每天各一份，跟着鱼店一起刷新
     const out = [];
     for (const r of [0, 1, Math.random() < 0.3 ? 2 : 1]) {
       const list = SPECIES.filter((s) => s.rarity === r);
@@ -618,6 +668,7 @@ function start() {
         return sp ? { id: o.id, name: sp.name, tip: sp.tip, rarity: sp.rarity, mut: o.mut ? mutName(o.mut) : '', mutId: o.mut || '', price: o.price, color: sp.cols[0] } : null;
       }).filter(Boolean),
       buyback: bb && bbSp ? { name: bb.name || bbSp.name, spName: bbSp.name, mut: bb.entry.mut ? mutName(bb.entry.mut) : '', price: bb.price, locked: !!bb.entry.lk } : null,
+      treats: TREATS.map((t) => ({ id: t.id, name: t.name, tip: t.tip, price: t.price, left: (state.treatDay === dayKey() && state.treats[t.id]) ? 0 : 1 })),
     };
   };
   // 距离第二天 0 点（鱼店刷新）还有多久
@@ -657,8 +708,50 @@ function start() {
     if (f) select(f);
     sfx.buy();
     toast(`买回了 ${b.name || (f ? f.name : '小鱼')}（-${b.price} 金币）`);
+    logEvent(`买回了 ${b.name || (f ? f.name : '小鱼')}`, f ? f.id : undefined);
     syncPanels(); save();
     return true;
+  }
+  // 鱼店小零食：买了当场用掉，放一场小奇观，每条鱼 +1 亲密（只增不减）；每天每种一份
+  function buyTreat(id) {
+    const t = TREATS.find((x) => x.id === id);
+    if (!t) return false;
+    const today = dayKey();
+    if (state.treatDay !== today) { state.treatDay = today; state.treats = {}; }
+    if (state.treats[id]) { sfx.error(); toast(`${t.name}今天已经买过了，明天再来`); return false; }
+    if (!pay(t.price)) { sfx.error(); toast(`金币不够（${t.name}要 ${t.price} 金币）`); return false; }
+    state.treats[id] = 1;
+    sfx.buy();
+    doTreat(t);
+    toast(`${t.name}撒下去了！${t.tip}`, 3200);
+    if (ui) ui.setShop(shopData());
+    saveSoon();
+    return true;
+  }
+  function doTreat(t) {
+    const fs = fishSys.fishes;
+    fishSys.cheer(0, 2.2, 0, 99, 1);                   // 每条鱼都 +1 亲密，陌生的也会高兴一下
+    if (t.id === 'rainbow') {
+      const cols = ['#ff5fa2', '#ffc24a', '#3dff9a', '#19e6ff', '#b46bff'];
+      fs.forEach((f, i) => {
+        fx.burst(f.x, f.y, f.z, cols[i % cols.length], 8, 0.9, 0.11);
+        for (let k = 0; k < 3; k++) fx.bubble(f.x + rnd(-0.2, 0.2), f.y + rnd(0, 0.3), f.z + rnd(-0.2, 0.2), rnd(0.03, 0.07));
+      });
+      fx.ring(0, 2, 0, theme().b, 2.4, false, 1.2);
+    } else if (t.id === 'starlight') {
+      fx.ring(0, 2.2, 0, '#fff3b0', 3.0, false, 1.4);
+      for (let i = 0; i < 12; i++) fx.burst(rnd(-IN.X, IN.X), rnd(0.8, IN.Y1), rnd(-IN.Z, IN.Z), '#fff3b0', 6, 0.8, 0.12);
+      for (const f of fs) if (f.trick && f.trickT <= 0) { f.target = null; fishSys.startTrick(f, false); }
+    } else {                                           // love
+      fs.forEach((f) => {
+        fx.heart(f.x, f.y + 0.35, f.z);
+        if (f.partner) { fx.heart(f.x - 0.3, f.y + 0.5, f.z); fx.heart(f.x + 0.3, f.y + 0.45, f.z); }
+      });
+      fx.ring(0, 2.2, 0, '#ff7ab8', 2.6, false, 1.2);
+    }
+    sfx.grow();
+    logEvent(`在鱼店买了${t.name}`);
+    saveSoon();
   }
 
   const abilityText = (f) => (stageOf(f) === '成鱼' ? '成鱼：可以当领航鱼，可以和亲近的成鱼产卵' : `${stageOf(f)}：会跟着领航鱼长大，还不能繁殖`);
@@ -770,6 +863,7 @@ function start() {
     sfx.sell();
     refreshCounts();
     earn(price, `${f.name} 卖出了`);
+    logEvent(`卖出了 ${f.name}（+${price} 金币）`);
     goals.bump('sold');
     ui.setShop(shopData());
     saveSoon();
@@ -782,6 +876,7 @@ function start() {
     settings: { ...state.settings }, goals: goals.serialize(),
     coins: state.coins, codex: state.codex, offers: state.offers, offerDay: state.offerDay, tank: state.tank,
     codexSets: state.codexSets, guideDone: state.guideDone, buyback: state.buyback,
+    treats: state.treats, treatDay: state.treatDay, log: state.log,
   });
   const save = (keepBackup) => writeSave(snapshot(), { keepBackup: !!keepBackup });
   const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(save, 1200); };
@@ -848,6 +943,14 @@ function start() {
     state.buyback = bb && bb.entry && typeof bb.entry === 'object' && SPECIES.some((s) => s.id === bb.entry.sp) && Number.isFinite(bb.price) && bb.price >= 0
       ? { entry: bb.entry, price: Math.floor(bb.price), name: typeof bb.name === 'string' ? bb.name.slice(0, 12) : '' }
       : null;
+    // 1.6：鱼店小零食和鱼缸日报（旧存档没有就按空处理）
+    state.treatDay = typeof data.treatDay === 'string' ? data.treatDay.slice(0, 10) : '';
+    state.treats = {};
+    if (data.treats && typeof data.treats === 'object') for (const t of TREATS) if (data.treats[t.id]) state.treats[t.id] = 1;
+    state.log = Array.isArray(data.log)
+      ? data.log.filter((e) => e && typeof e.s === 'string' && typeof e.d === 'string').slice(-120)
+        .map((e) => ({ d: e.d.slice(0, 10), tm: String(e.tm || '').slice(0, 5), s: e.s.slice(0, 60), fid: typeof e.fid === 'string' ? e.fid : undefined }))
+      : [];
   }
   // whatever the tank already holds counts as seen, so an old save does not open with an empty codex
   function backfillCodex() {
@@ -882,6 +985,7 @@ function start() {
     state.codex = { sp: {}, decor: {}, mut: {} };
     state.codexSets = {}; state.guideDone = false; state.buyback = null;
     state.offers = []; state.offerDay = '';
+    state.treats = {}; state.treatDay = ''; state.log = []; state.scene = '';
     const f = fishSys.add('neon', { x: 0, y: 2.6, z: 0, gr: 0, sat: 80, aff: 0, instant: true });
     state.codex.sp.neon = 1;
     rollOffers();
@@ -1003,6 +1107,7 @@ function start() {
       if (a === 'closeSet') { ui.showSettings(false); return; }
       if (a === 'help') { ui.showSettings(false); ui.showHelp(true); return; }
       if (a === 'export') { exportSave(); return; }
+      if (a === 'diary') { ui.showSettings(false); ui.showDiary(true); return; }
       if (a === 'import') { importSave(); return; }
       if (a === 'restore') { restoreBackup(); return; }
       if (a === 'upgradeTank') { upgradeTank(); return; }
@@ -1069,6 +1174,9 @@ function start() {
     photoSnap: () => photoSnap(),
     shotSave: () => saveShot(),
     buyBack: () => buyBack(),
+    buyTreat: (id) => buyTreat(id),
+    scenes: () => sceneList(),
+    diary: () => diaryData(),
     saveState: () => {
       const cx = codexData();
       return {
@@ -1167,6 +1275,7 @@ function start() {
     play.bubT = rnd(PLAY.BUBBLE_EVERY[0], PLAY.BUBBLE_EVERY[1]); play.digT = rnd(PLAY.DIG_EVERY[0], PLAY.DIG_EVERY[1]);
     for (const b of fx.pops) b.dead = true;
     for (const g of fx.digs) g.dead = true;
+    resetShow(); resetMoods();
   }
   // 亮泡泡 / 缸底闪光点只由对应的装饰解锁：气泡柱、全息珊瑚、量子传送门会冒亮泡泡；
   // 沉没宝箱、遗迹石柱、电路石板让缸底闪光。它们都出现在那件装饰旁边。
@@ -1267,6 +1376,133 @@ function start() {
     return true;
   }
 
+  // ── 1.6 鱼语：鱼偶尔冒出一句心里话（只显示在头顶，不改任何数值）
+  const moodT = new Map();                               // fish id -> 距离下一句话还有几秒
+  const moods = [];                                      // { f, text, t }
+  function resetMoods() { moodT.clear(); moods.length = 0; if (ui) ui.setMoods([]); }
+  const trickNameOf = (id) => (TRICKS.find((x) => x.id === id) || {}).name || '';
+  function moodLine(f) {
+    if (f.satiety < 25) return '好饿呀…想吃东西';
+    if (f.trickT > 0) return '看我的！';
+    if (f.napT > 0) return 'Zzz…';
+    const opts = [];
+    if (f.satiety > 92) opts.push('吃得好饱～');
+    if (f.trick) opts.push(`我会${trickNameOf(f.trick)}啦`);
+    if (f.partner) opts.push(Math.hypot(f.partner.x - f.x, f.partner.z - f.z) < 1.6 ? `最喜欢${f.partner.name}` : `${f.partner.name}在哪儿呢`);
+    if (f.mut) opts.push('我和别的小鱼不太一样');
+    if (f.trait.id === 'shy') opts.push('我有点怕生…');
+    else if (f.trait.id === 'glutton') opts.push('还有吃的吗？');
+    else if (f.trait.id === 'lazy') opts.push('想再睡一会儿…');
+    else if (f.trait.id === 'clingy') opts.push('你来啦，真好');
+    else if (f.trait.id === 'lively') opts.push('来追我呀！');
+    if (stageOf(f) !== '成鱼') opts.push('我要快快长大');
+    opts.push('今天的灯好漂亮', '谢谢你来看我', '水里暖暖的');
+    return pick(opts);
+  }
+  function moodNow(f) {
+    if (!f || state.photo || !fishSys.fishes.includes(f)) return '';
+    const text = moodLine(f), cur = moods.find((m) => m.f === f);
+    if (cur) { cur.text = text; cur.t = MOOD.SECS; return text; }
+    if (moods.length >= MOOD.MAX) moods.shift();
+    moods.push({ f, text, t: MOOD.SECS });
+    return text;
+  }
+  let hadMoods = false;
+  function updateMoods(dt) {
+    for (let i = moods.length - 1; i >= 0; i--) { const m = moods[i]; m.t -= dt; if (m.t <= 0 || !fishSys.fishes.includes(m.f)) moods.splice(i, 1); }
+    for (const f of fishSys.fishes) {
+      let t = moodT.get(f.id);
+      if (t === undefined) { moodT.set(f.id, rnd(MOOD.FIRST[0], MOOD.FIRST[1])); continue; }
+      t -= dt;
+      if (t <= 0) { t = rnd(MOOD.EVERY[0], MOOD.EVERY[1]); moodNow(f); }
+      moodT.set(f.id, t);
+    }
+    const out = [];
+    if (!state.photo) for (const m of moods) {
+      const f = m.f, [sx, sy] = toScreen(f.x, f.y + f.len * 0.45 + 0.28, f.z);
+      if (sx < -60 || sx > window.innerWidth + 60 || sy < 16 || sy > window.innerHeight - 12) continue;
+      out.push({ id: f.id, text: m.text, x: sx, y: sy, a: clamp(m.t / 0.7, 0, 1), c: f.cols[1] || f.cols[0] });
+    }
+    if (out.length || hadMoods) { ui.setMoods(out); hadMoods = out.length > 0; }
+  }
+
+  // ── 1.6 鱼缸剧场：点霓虹拱门 / 量子传送门，学会小把戏的鱼轮流上台表演一小段
+  const show = { until: 0, cd: 0, callT: 0, bubT: 0, x: 0, z: 0, calls: 0, it: null };
+  const isStage = (it) => !!it && SHOW.ARCH.includes(it.def.id);
+  function resetShow() { show.until = 0; show.cd = 0; show.callT = 0; show.bubT = 0; show.calls = 0; show.it = null; }
+  function startShow(it) {
+    if (state.photo) return false;
+    if (show.until > 0) return false;
+    if (show.cd > 0) { toast(`鱼儿们刚演完，歇 ${Math.ceil(show.cd)} 秒再开演`, 1800); return false; }
+    const cast = fishSys.fishes.filter((f) => f.trick);
+    if (!cast.length) { toast('还没有鱼学会小把戏：成鱼混到「亲近」后就会学', 2600); return false; }
+    show.x = it ? it.x : 0; show.z = it ? it.z : 0; show.it = it || null;
+    show.until = SHOW.SECS; show.cd = SHOW.COOLDOWN + SHOW.SECS; show.callT = 0.15; show.bubT = 1.2; show.calls = 0;
+    sfx.fanfare();
+    toast(`鱼缸剧场开演啦！${cast.length} 条鱼准备了小把戏`, 2400);
+    logEvent('鱼缸剧场开演了');
+    return true;
+  }
+  function updateShow(dt) {
+    if (show.cd > 0) show.cd = Math.max(0, show.cd - dt);
+    if (show.until <= 0) return;
+    show.until -= dt;
+    show.callT -= dt; show.bubT -= dt;
+    if (show.callT <= 0) {
+      show.callT = SHOW.EVERY;
+      const cast = fishSys.fishes.filter((f) => f.trick && f.trickT <= 0 && !f.act && !(f.napT > 0) && !(f.cuddleT > 0) && !(f.greetT > 0));
+      if (cast.length) {
+        const f = pick(cast);
+        f.target = null;
+        if (fishSys.startTrick(f, false)) { show.calls++; fx.burst(f.x, f.y + 0.2, f.z, '#ffe86a', 8, 0.8, 0.1); }
+      }
+    }
+    if (show.bubT <= 0) {
+      show.bubT = rnd(SHOW.BUBBLE_EVERY[0], SHOW.BUBBLE_EVERY[1]);
+      fx.spawnPop(clamp(show.x + rnd(-1.4, 1.4), -IN.X * 0.8, IN.X * 0.8), clamp(show.z + rnd(-0.9, 0.9), -IN.Z * 0.72, IN.Z * 0.72), SHOW.BUBBLE_COUNT, PLAY);
+    }
+    if (show.until <= 0) toast('演出结束，鱼儿们谢幕啦 · 还给你留了几颗亮泡泡', 2600);
+  }
+
+  // ── 1.6 装饰机关：观赏 / 逗鱼里点一下装饰的小反应；拱门和传送门是舞台
+  const GADGET_LOG = ['[日志] 系统运行正常', '[日志] 检测到鱼群很活跃', '[日志] 今日心情：闪闪发光', '[日志] 已备份：所有鱼都很快乐', '[日志] 水温适宜，灯光刚好'];
+  function gadget(it) {
+    if (!it || state.photo) return false;
+    if (isStage(it)) return startShow(it);
+    if (it.gadAt && state.time - it.gadAt < GADGET.COOLDOWN) return false;
+    it.gadAt = state.time;
+    const id = it.def.id, c = it.def.palette[it.color % it.def.palette.length], r = it.r, h = it.h;
+    if (id === 'shell') {
+      fx.burst(it.x, h * 0.6, it.z, c, 10, 0.8, 0.1); fx.ring(it.x, h * 0.6, it.z, '#fff3b0', r * 2.2, false, 0.6);
+      earn(GADGET.SHELL_COINS, `${it.def.name}吐出一颗光珠`); sfx.coin();
+    } else if (id === 'crystal') {
+      fx.ring(it.x, h * 0.5, it.z, c, r * 3, false, 0.7); fx.burst(it.x, h * 0.6, it.z, c, 16, 1.1, 0.12);
+      fishSys.cheer(it.x, h * 0.5, it.z, GADGET.CHEER_R, GADGET.CHEER_AFF); sfx.grow();
+    } else if (id === 'vent') {
+      fx.ring(it.x, 0.08, it.z, c, r * 3, true, 0.7);
+      for (let i = 0; i < 14; i++) fx.bubble(it.x + rnd(-0.25, 0.25), rnd(0.2, 0.5), it.z + rnd(-0.25, 0.25), rnd(0.03, 0.08));
+      sfx.pop();
+    } else if (id === 'ufo') {
+      fx.ring(it.x, 0.08, it.z, c, r * 3.2, true, 0.9); fx.burst(it.x, h * 0.5, it.z, c, 14, 1.2, 0.11);
+      for (let i = 0; i < 6; i++) fx.bubble(it.x + rnd(-0.6, 0.6), 0.3, it.z + rnd(-0.6, 0.6), rnd(0.03, 0.06));
+      sfx.grow();
+    } else if (id === 'server') {
+      fx.ring(it.x, h * 0.6, it.z, c, r * 2.6, false, 0.6);
+      toast(GADGET_LOG[Math.floor(Math.random() * GADGET_LOG.length)], 2400); sfx.click();
+    } else if (id === 'treasure') {
+      fx.burst(it.x, h * 0.7, it.z, '#ffe14a', 16, 1.1, 0.12); fx.ring(it.x, 0.07, it.z, '#ffe14a', r * 2.8, true, 0.8);
+      earn(GADGET.TREASURE_COINS, `${it.def.name}里又滚出 ${GADGET.TREASURE_COINS} 枚金币`); sfx.coin();
+    } else if (id === 'coral') {
+      fx.ring(it.x, h * 0.5, it.z, c, r * 2.8, false, 0.8); fx.burst(it.x, h * 0.55, it.z, c, 12, 0.9, 0.1);
+      for (let i = 0; i < 4; i++) fx.bubble(it.x + rnd(-r, r), h * 0.4, it.z + rnd(-r, r), rnd(0.03, 0.06));
+      sfx.pop();
+    } else {                                           // kelp / slab / ruin：一圈光环和几点光屑
+      fx.ring(it.x, 0.07, it.z, c, r * 2.6, true, 0.8); fx.burst(it.x, h * 0.45, it.z, c, 10, 0.8, 0.1);
+      sfx.click();
+    }
+    return true;
+  }
+
   canvas.addEventListener('pointerenter', (e) => { pointer.over = true; if (e.pointerType === 'mouse') pointer.mouse = true; });
   // a finger never "leaves": keep the attractor on the last touched spot so 逗鱼 still works
   canvas.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') { pointer.over = false; pointer.mouse = false; } });
@@ -1340,6 +1576,7 @@ function start() {
     if (e.button === 0 && click) {
       if (state.mode === 'fish') placeFishAt(e.clientX, e.clientY);
       else if (state.mode === 'decor' && !dragDecor) placeDecorAt(e.clientX, e.clientY);
+      else if ((state.mode === 'view' || state.mode === 'play') && downDecor) { if (state.mode === 'play') select(downDecor); gadget(downDecor); }
       else if ((state.mode === 'view' || state.mode === 'play') && !downFish && !downDecor) { select(null); pokeAt(e.clientX, e.clientY); }
     }
     if (dragDecor) { saveSoon(); refreshBuffs(); }
@@ -1373,7 +1610,7 @@ function start() {
     else if (e.code === 'Escape') {
       if (ui.dlgOpen()) ui.closeDlg();
       else if (ui.cxBigOpen()) ui.closeCxBig();
-      else if (ui.goalsOpen() || ui.rosterOpen() || ui.shopOpen() || ui.codexOpen()) ui.closePanels();
+      else if (ui.goalsOpen() || ui.rosterOpen() || ui.shopOpen() || ui.codexOpen() || ui.diaryOpen()) ui.closePanels();
       else if (ui.helpOpen()) ui.showHelp(false);
       else if (ui.settingsOpen()) ui.showSettings(false);
       else if (ui.backOpen()) ui.hideBack();
@@ -1389,7 +1626,7 @@ function start() {
     if (state.photo) { setPhoto(false); return true; }
     if (ui.cxBigOpen()) { ui.closeCxBig(); return true; }
     if (ui.dlgOpen()) { ui.closeDlg(); return true; }
-    if (ui.goalsOpen() || ui.rosterOpen() || ui.shopOpen() || ui.codexOpen()) { ui.closePanels(); return true; }
+    if (ui.goalsOpen() || ui.rosterOpen() || ui.shopOpen() || ui.codexOpen() || ui.diaryOpen()) { ui.closePanels(); return true; }
     if (ui.helpOpen()) { ui.showHelp(false); return true; }
     if (ui.settingsOpen()) { ui.showSettings(false); return true; }
     if (state.sel) { select(null); return true; }
@@ -1438,6 +1675,16 @@ function start() {
     sat: f.satiety, aff: f.affection, gr: clamp((f.growth / f.sp.growMax) * 100, 0, 100), sel: state.sel === f,
     trait: f.trait.name, gen: f.gen || 1, mut: f.mut ? mutName(f.mut) : '', price: sellPrice(f), locked: !!f.locked,
   }));
+  // 造景共鸣：水色轻轻偏向当前生效主题的颜色，每帧平滑靠近
+  const _tintA = new THREE.Color(), _tintB = new THREE.Color(), _tintC = new THREE.Color();
+  function updateSceneTint(dt) {
+    const th = theme(), sid = state.scene ? state.scene.split(',')[0] : '';
+    const sc = sid ? SCENES.find((s) => s.id === sid) : null;
+    _tintA.set(th.a); _tintB.set(th.b);
+    if (sc) { _tintC.set(sc.color); _tintA.lerp(_tintC, 0.4); _tintB.lerp(_tintC, 0.25); }
+    const k = Math.min(1, dt * 2.5);
+    U.uA.value.lerp(_tintA, k); U.uB.value.lerp(_tintB, k);
+  }
   function frame(dt) {
     state.time += dt;
     U.uTime.value = state.time; cyber.uniforms.uTime.value = state.time;
@@ -1446,12 +1693,15 @@ function start() {
     poke.active = state.time < poke.until;
     updatePreview();
     updatePlay(dt);
+    updateShow(dt);
+    updateSceneTint(dt);
     env.leader = state.leader;
     fx.update(dt, state.time, env);
     fishSys.update(dt, state.time, env);
     decorSys.update(dt, state.time);
     updateCamera(dt);
     composer.render(dt);
+    updateMoods(dt);
     uiT += dt;
     if (uiT > 0.2) {
       uiT = 0;
@@ -1519,6 +1769,9 @@ function start() {
     eggs: fishSys.eggs, layEgg: (a, b) => fishSys.layEgg(a, b), breedNow: () => fishSys.breedNow(),
     sellPrice, decorRefund, buyOffer, rollOffers, discover, codexData, shopData, earn, rollMutation,
     buyBack, msToReset, checkCodexSets,
+    buyTreat, treats: TREATS, scenes: SCENES, diaryData, logEvent, sceneList, gadget, startShow,
+    showInfo: () => ({ until: show.until, cd: show.cd, calls: show.calls, x: show.x, z: show.z }),
+    moodLine, mood: (f) => { f = f || fishSys.fishes[0]; return f ? moodNow(f) : ''; },
     startGuide, skipGuide, finishGuide, guideEvent, guideStep: () => guideI,
     togglePhoto, setPhoto, photoSnap, saveShot, lastShot: () => lastShot, audio: audioInfo,
     previewAll, warmCodexArt, artKeys: () => [...codexArt.keys()], artDone: () => artDone,

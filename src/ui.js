@@ -46,7 +46,9 @@ export function createUI(cb) {
     if (mode === 'fish') {
       el.innerHTML = '<h4>选择鱼种</h4>' + SPECIES.filter((s) => s.rarity === 0).map((s) => `<button class="pick${s.id === pickFish ? ' on' : ''}${coins < s.price ? ' poor' : ''}" data-fish="${s.id}"><i class="sw" style="background:linear-gradient(135deg,${s.cols[0]},${s.cols[1]})"></i><span class="tx"><b>${s.name}</b><small>${s.tip}</small></span><span class="ct" data-ct="${s.id}"></span><span class="coin">${s.price}</span></button>`).join('') + '<div class="sub">稀有和史诗鱼种只出现在「鱼店」的今日特供里</div>';
     } else if (mode === 'decor') {
-      el.innerHTML = '<h4>选择装饰</h4>' + DECOR.map((d) => `<button class="pick${d.id === pickDecor ? ' on' : ''}${coins < d.price ? ' poor' : ''}" data-decor="${d.id}"><i class="sw" style="background:${d.palette[0]}">${GLYPH[d.id] || '◇'}</i><span class="tx"><b>${d.name}</b><small>${d.tip}</small><small class="fx">${effectText(d.effect)}${d.unlock ? ` · ${unlockText(d.unlock)}` : ''}</small></span><span class="coin">${d.price}</span></button>`).join('');
+      const sc = cb.scenes ? cb.scenes() : [];
+      const scenesHtml = sc.length ? `<div class="scenes">${sc.map((s) => `<div class="sc${s.on ? ' on' : ''}" style="--c:${esc(s.color)}" title="${esc(s.tip)}"><i></i><b>${esc(s.name)}</b><em>${s.count}/${s.need}</em><small>${esc(s.tip)}</small></div>`).join('')}</div>` : '';
+      el.innerHTML = '<h4>选择装饰</h4>' + DECOR.map((d) => `<button class="pick${d.id === pickDecor ? ' on' : ''}${coins < d.price ? ' poor' : ''}" data-decor="${d.id}"><i class="sw" style="background:${d.palette[0]}">${GLYPH[d.id] || '◇'}</i><span class="tx"><b>${d.name}</b><small>${d.tip}</small><small class="fx">${effectText(d.effect)}${d.unlock ? ` · ${unlockText(d.unlock)}` : ''}</small></span><span class="coin">${d.price}</span></button>`).join('') + scenesHtml;
     }
   }
   $('palette').addEventListener('click', (e) => {
@@ -150,7 +152,7 @@ export function createUI(cb) {
     const tankGrp = tk ? `<div class="grp"><label>鱼缸</label><div class="tankinfo">现在是 <b>${tk.name}</b> · ${tk.size.join(' × ')}<br>最多 ${tk.fish} 条鱼 · ${tk.decor} 件装饰${tk.next ? `<br>下一缸 <b>${tk.next.name}</b> · ${tk.next.size.join(' × ')} · 最多 ${tk.next.fish} 条鱼 / ${tk.next.decor} 件装饰` : '<br>已经是最大的缸了'}</div></div>` : '';
     const upBtn = tk && tk.next ? `<button data-act="upgradeTank" data-confirm="1" data-label="升级鱼缸 · ${tk.next.price}">升级鱼缸 · ${tk.next.price}</button>` : '';
     const kb = sv.size ? (sv.size / 1024).toFixed(1) : '0.0';
-    const about = `<div class="grp"><label>关于</label><div class="tankinfo" id="setAbout">赛博鱼缸 <b>v${esc(sv.version || '1.5')}</b> · 图鉴 鱼 ${sv.spGot ?? 0}/${sv.spTotal ?? 0} · 装饰 ${sv.decorGot ?? 0}/${sv.decorTotal ?? 0} · 变异 ${sv.mutGot ?? 0}/${sv.mutTotal ?? 0}<br>存档 ${kb} KB${sv.backupAt ? ` · 上次备份 ${when}` : ''}<br>1.5 新增：图鉴集齐奖励与筛选大图、留影模式、新手引导、环境音与音量、锁鱼与买回、鱼店倒计时</div></div>`;
+    const about = `<div class="grp"><label>关于</label><div class="tankinfo" id="setAbout">赛博鱼缸 <b>v${esc(sv.version || '1.6')}</b> · 图鉴 鱼 ${sv.spGot ?? 0}/${sv.spTotal ?? 0} · 装饰 ${sv.decorGot ?? 0}/${sv.decorTotal ?? 0} · 变异 ${sv.mutGot ?? 0}/${sv.mutTotal ?? 0}<br>存档 ${kb} KB${sv.backupAt ? ` · 上次备份 ${when}` : ''}<br>1.6 新增：鱼缸剧场、鱼语气泡、装饰机关、鱼店小零食、造景共鸣、鱼缸日报</div></div>`;
     $('settings').innerHTML = `
       <div class="hd"><b>设置</b><button class="x" data-act="closeSet" title="关闭">✕</button></div>
       <div class="grp"><label>主题</label>${seg('theme', Object.entries(THEMES).map(([k, t]) => [k, t.name]))}</div>
@@ -161,7 +163,7 @@ export function createUI(cb) {
       <div class="grp"><label>自动喂食</label>${seg('autoFeed', [[true, '开'], [false, '关']])}</div>
       <div class="grp"><label>画质</label>${seg('quality', [['high', '高'], ['low', '省电']])}</div>
       ${tankGrp}
-      <div class="btns"><button data-act="help">操作说明</button>${upBtn}<button data-act="export">导出存档</button><button data-act="import">导入存档</button><button data-act="restore"${sv.backupAt ? '' : ' disabled'} title="${sv.backupAt ? `回到 ${when} 的鱼缸` : '还没有备份：导入存档或重置鱼缸时会自动留一份'}">恢复上一版</button>${sv.broken ? '<button data-act="broken">损坏的存档</button>' : ''}<button data-act="reset" class="warn" data-confirm="1" data-label="重置鱼缸">重置鱼缸</button></div>
+      <div class="btns"><button data-act="help">操作说明</button>${upBtn}<button data-act="diary">鱼缸日报</button><button data-act="export">导出存档</button><button data-act="import">导入存档</button><button data-act="restore"${sv.backupAt ? '' : ' disabled'} title="${sv.backupAt ? `回到 ${when} 的鱼缸` : '还没有备份：导入存档或重置鱼缸时会自动留一份'}">恢复上一版</button>${sv.broken ? '<button data-act="broken">损坏的存档</button>' : ''}<button data-act="reset" class="warn" data-confirm="1" data-label="重置鱼缸">重置鱼缸</button></div>
       ${about}`;
   }
   $('settings').addEventListener('input', (e) => {
@@ -179,7 +181,7 @@ export function createUI(cb) {
 
   // ── goals, roster, shop, codex and the save dialog
   let goalsData = null, rosterRows = [], rosterSort = 'sat', dlgCb = null, dlgCancel = null, shopData = null, codexData = null, hintText = '';
-  const PANELS = ['settings', 'goals', 'roster', 'shop', 'codex'];
+  const PANELS = ['settings', 'goals', 'roster', 'shop', 'codex', 'diary'];
 
   function renderGoals() {
     if (!goalsData) return;
@@ -244,6 +246,8 @@ export function createUI(cb) {
       <div class="sec">今日特供</div>
       ${d.offers.length ? d.offers.map((o) => `<button class="offer${d.coins < o.price || full ? ' poor' : ''}" data-buy="${o.id}"><i class="dot" style="color:${o.color}"></i><span class="tx"><b>${esc(o.name)}</b><small>${RAR(o.rarity)}${o.mut ? ' · ' + esc(o.mut) : ''} · ${esc(o.tip)}</small></span><span class="coin">${o.price}</span></button>`).join('') : '<div class="sub">今天的特供卖完了，明天再来</div>'}
       ${bbHtml}
+      <div class="sec">小零食</div>
+      ${(d.treats || []).map((t) => `<button class="treat${t.left <= 0 ? ' sold' : d.coins < t.price ? ' poor' : ''}" data-treat="${t.id}"${t.left <= 0 ? ' disabled' : ''}><span class="tx"><b>${esc(t.name)}</b><small>${esc(t.tip)}</small></span><span class="coin">${t.left <= 0 ? '今天已买' : t.price}</span></button>`).join('')}
       <div class="sub">把鱼养大、喂熟再卖出，能赚回比买它更多的金币；孵出来的小鱼是白赚的。</div>`;
   }
   // the countdown only rewrites its own text node, so the panel is not rebuilt every second
@@ -337,6 +341,7 @@ export function createUI(cb) {
     if (on && name === 'roster') { if (cb.roster) rosterRows = cb.roster(); renderRoster(true); }   // fresh list the moment it opens
     if (on && name === 'shop') renderShop();
     if (on && name === 'codex') renderCodex();
+    if (on && name === 'diary') renderDiary();
     if (on && name && cb.panelOpen) cb.panelOpen(name);
   }
   const showSettings = (on) => { if (on) renderSettings(); showPanel('settings', on); };
@@ -350,9 +355,10 @@ export function createUI(cb) {
     else if (e.target.closest('.x')) { sfxTick(); showPanel('roster', false); }
   });
   $('shop').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-buy]'), bb = e.target.closest('[data-buyback]');
+    const b = e.target.closest('[data-buy]'), bb = e.target.closest('[data-buyback]'), tr = e.target.closest('[data-treat]');
     if (b) { sfxTick(); cb.buy(b.dataset.buy); }
     else if (bb) { sfxTick(); cb.buyBack && cb.buyBack(); }
+    else if (tr) { sfxTick(); cb.buyTreat && cb.buyTreat(tr.dataset.treat); }
     else if (e.target.closest('.x')) { sfxTick(); showPanel('shop', false); }
   });
   $('codex').addEventListener('click', (e) => {
@@ -372,6 +378,25 @@ export function createUI(cb) {
     if (e.target.id !== 'cxSearch') return;
     codexQuery = e.target.value;                       // 只重画列表，输入框保留焦点和输入法状态
     const list = $('codexList'); if (list) list.innerHTML = cxGroupsHtml(codexData);
+  });
+
+  // ── 1.6 鱼缸日报：按天的日志 + 每条鱼的小传
+  function renderDiary() {
+    const d = (cb.diary && cb.diary()) || { today: '', days: [], bios: [], total: 0 };
+    const dayTitle = (ds) => { const p = String(ds).split('-'); return `${+p[1] || 0} 月 ${+p[2] || 0} 日${ds === d.today ? ' · 今天' : ''}`; };
+    const daysHtml = d.days.length
+      ? d.days.map((day) => `<div class="sec"><span>${dayTitle(day.d)}</span><em>${day.items.length}</em></div>${day.items.map((e) => `<div class="drow"><i>${esc(e.tm)}</i><span>${esc(e.s)}</span></div>`).join('')}`).join('')
+      : '<div class="sub">还什么都没有记下来… 养养鱼、逛逛鱼店，这里就会热闹起来</div>';
+    const biosHtml = d.bios.length
+      ? d.bios.map((b) => `<div class="bio"><div class="hd"><i class="dot" style="color:${esc(b.color)}"></i><b>${esc(b.name)}</b><small>${b.lines.length ? `最近 ${b.lines.length} 件事` : '还没有故事'}</small></div>${b.lines.length ? `<ul>${b.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div>`).join('')
+      : '<div class="sub">鱼缸里还没有鱼</div>';
+    $('diary').innerHTML = `<div class="hd"><b>鱼缸日报</b><button class="x" title="关闭">✕</button></div>
+      <div class="sub">一共记了 ${d.total || 0} 件小事 · 只记录，不催你</div>
+      <div class="sec"><span>最近几天</span></div>${daysHtml}
+      <div class="sec"><span>鱼的小传</span></div>${biosHtml}`;
+  }
+  $('diary').addEventListener('click', (e) => {
+    if (e.target.closest('.x')) { sfxTick(); showPanel('diary', false); }
   });
   // 大图弹层：点背景、✕ 或按钮都关掉
   $('cxBig').addEventListener('click', (e) => {
@@ -462,6 +487,24 @@ export function createUI(cb) {
     else if (e.target.closest('#coachDo')) { sfxTick(); if (cb.coach) cb.coach('do'); }
   });
 
+  // ── 1.6 鱼语气泡：每帧由 main.js 给出 { id, text, x, y, a, c }，这里只把节点摆到位
+  const moodEls = new Map();
+  function setMoods(list) {
+    const box = $('moods'); if (!box) return;
+    const seen = new Set();
+    for (const m of list || []) {
+      seen.add(m.id);
+      let el = moodEls.get(m.id);
+      if (!el) { el = document.createElement('div'); el.className = 'mood'; el.dataset.mood = String(m.id); box.appendChild(el); moodEls.set(m.id, el); }
+      if (el.textContent !== m.text) el.textContent = m.text;
+      el.style.left = m.x.toFixed(1) + 'px';
+      el.style.top = m.y.toFixed(1) + 'px';
+      el.style.setProperty('--c', m.c || 'var(--a)');
+      el.style.opacity = m.a >= 1 ? '1' : Math.max(0, m.a).toFixed(2);
+    }
+    for (const [id, el] of moodEls) if (!seen.has(id)) { el.remove(); moodEls.delete(id); }
+  }
+
   // ── 留影：照片弹层与留影工具栏
   function setPhoto(on) { document.body.classList.toggle('photo', !!on); }
   function showShot(url) { $('shotImg').src = url; $('shot').classList.add('show'); }
@@ -490,6 +533,7 @@ export function createUI(cb) {
     setCounts(counts) { for (const s of SPECIES) { const n = document.querySelector(`[data-ct="${s.id}"]`); if (n) n.textContent = counts[s.id] ? '×' + counts[s.id] : ''; } },
     setInfo, updateInfo, showSettings, showHelp, closePanels,
     setCoach, openCodex: () => showPanel('codex', true),
+    setMoods, showDiary: (on) => showPanel('diary', on), diaryOpen: () => $('diary').classList.contains('show'),
     setPhoto, showShot, hideShot,
     setGoals(d) { goalsData = d; if ($('goals').classList.contains('show')) renderGoals(); },
     setHint(t) { if (t === hintText) return; hintText = t; if ($('goals').classList.contains('show')) renderGoals(); },
