@@ -241,17 +241,23 @@ const q1 = await dist();
 check('a fish that was never petted still follows the cursor', q1 < q0 - 0.5, `distance ${q0.toFixed(2)} -> ${q1.toFixed(2)}`);
 
 // ── feeding a tank where nobody is hungry explains itself
+// A 贪吃 fish counts as hungry the moment its satiety decays below 100%, so a tank with one in it
+// is never truly "nobody is hungry"; bring that threshold down to everyone else's for this step
 await page.keyboard.press('Digit2');
 await page.evaluate(() => {
   const t = window.__tank;
   t.fx.food.length = 0;
-  for (const f of t.fish) { f.satiety = 100; f.cooldown = 0; f.target = null; }
+  for (const f of t.fish) {
+    f.satiety = 100; f.cooldown = 0; f.target = null;
+    if (f.trait && f.trait.full > 96) { f._full0 = f.trait; f.trait = { ...f.trait, full: 96 }; }
+  }
   t.goals.checkAch({ fish: t.fish.length, decor: t.decor.length });     // 先把到点的里程碑发掉，别在这一秒里抢走提示
 });
 await page.mouse.click(500, 300);
 await sleep(300);
-const fullNote = await toastText();
-check('feeding a full tank says so instead of looking broken', /不饿/.test(fullNote), fullNote);
+const fullNote = await page.evaluate(() => { const el = document.getElementById('toast'); return { text: el.textContent, show: el.classList.contains('show') }; });
+await page.evaluate(() => { for (const f of window.__tank.fish) if (f._full0) { f.trait = f._full0; delete f._full0; } });
+check('feeding a full tank says so instead of looking broken', /不饿/.test(fullNote.text) && fullNote.show, JSON.stringify(fullNote));
 
 // ── hungry notice
 await page.keyboard.press('Digit1');
@@ -2101,17 +2107,33 @@ check('1.5 a locked fish and the fish waiting in the shop come back after a relo
 // 1.6: 鱼语气泡、鱼缸剧场、装饰机关、造景共鸣、鱼店小零食、鱼缸日报，以及它们的存档
 // ════════════════════════════════════════════════════════════════════════════
 
-// ── 鱼语气泡：鱼偶尔说一句心里话，只显示在头顶；最多同时 3 个；留影里不显示
+// ── 鱼语气泡：极少冒一句，尽量不重复；只显示在头顶；留影里不显示
 const moodRes = await page.evaluate(() => {
   const t = window.__tank;
   t.newGame();
   for (const g of t.fish.slice()) t.fishSys.remove(g);
   const f = t.addFish('neon', { instant: true, x: 0, y: 3, z: 0, gr: 500, sat: 60, aff: 30 });
   t.frame(1 / 60);
+  const out = { cfg: { gap: t.moodCfg.GAP.slice(), max: t.moodCfg.MAX, first: t.moodCfg.FIRST.slice(), recent: t.moodCfg.RECENT } };
+  out.wait0 = +t.moodWait().toFixed(2);
+  const draw = t.composer.render; t.composer.render = () => {};
+  for (let i = 0; i < 20; i++) t.frame(0.5);                 // 开头 10 秒里不会冒泡
+  out.early = document.querySelectorAll('#moods .mood').length;
+  const waitLeft = t.moodWait();
+  const untilFirst = Math.ceil(waitLeft / 0.5);              // 正好跑到第一条气泡冒出来的那一帧
+  for (let i = 0; i < untilFirst; i++) t.frame(0.5);
+  out.waitAfter = +t.moodWait().toFixed(2);
+  t.frame(1 / 60);
+  out.one = document.querySelectorAll('#moods .mood').length;
+  for (let i = 0; i < 240; i++) t.frame(0.5);                // 接下来 120 秒也不会有第二句（整缸间隔至少 150 秒）
+  out.after120wait = +t.moodWait().toFixed(2);
+  t.composer.render = draw;
+  const seq = []; for (let i = 0; i < 4; i++) seq.push(t.moodLine(f));
+  out.seq = seq; out.distinct = new Set(seq).size;
   const line = t.moodLine(f), text = t.mood(f);
   t.frame(1 / 60);
   const el = document.querySelector('#moods .mood');
-  const out = { line, text, dom: el ? el.textContent : '', op: el ? el.style.opacity : '', left: el ? el.style.left : '' };
+  out.line = line; out.text = text; out.dom = el ? el.textContent : ''; out.op = el ? el.style.opacity : ''; out.left = el ? el.style.left : '';
   const more = [];
   for (let i = 0; i < 3; i++) more.push(t.addFish('gold', { instant: true, x: -1 + i, y: 3, z: 0, sat: 60, aff: 30 }));
   for (const g of [f, ...more]) t.mood(g);
@@ -2124,9 +2146,13 @@ const moodRes = await page.evaluate(() => {
   t.setPhoto(false);
   return out;
 });
-check('1.6 fish mumble little lines above their heads, at most three at once, hidden in 留影',
-  moodRes.line.length > 0 && moodRes.text.length > 0 && moodRes.dom === moodRes.text && moodRes.op === '1' && /px$/.test(moodRes.left)
-  && moodRes.count >= 1 && moodRes.count <= 3 && moodRes.photoDom === 0 && moodRes.photoText === '',
+check('1.6 fish mumble rarely and freshly above their heads, at most two at once, hidden in 留影',
+  moodRes.cfg.gap[0] >= 150 && moodRes.cfg.gap[1] >= 360 && moodRes.cfg.max <= 2 && moodRes.cfg.recent >= 12
+  && moodRes.wait0 > 44 && moodRes.wait0 <= 120 && moodRes.early === 0 && moodRes.waitAfter >= 150 && moodRes.waitAfter <= 360
+  && moodRes.one === 1 && moodRes.after120wait > 20
+  && moodRes.distinct === 4 && moodRes.line.length > 0 && moodRes.text.length > 0 && !moodRes.seq.includes(moodRes.line) && moodRes.line !== moodRes.text
+  && moodRes.dom === moodRes.text && moodRes.op === '1' && /px$/.test(moodRes.left)
+  && moodRes.count >= 1 && moodRes.count <= moodRes.cfg.max && moodRes.photoDom === 0 && moodRes.photoText === '',
   JSON.stringify(moodRes));
 
 // ── 鱼缸剧场：点霓虹拱门 / 量子传送门开演；没鱼会小把戏、冷却中都给出理由

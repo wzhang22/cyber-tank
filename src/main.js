@@ -1377,16 +1377,25 @@ function start() {
   }
 
   // ── 1.6 鱼语：鱼偶尔冒出一句心里话（只显示在头顶，不改任何数值）
-  const moodT = new Map();                               // fish id -> 距离下一句话还有几秒
+  // 整缸共用一个很长的间隔计时（隔几分钟才可能有一句）；最近说过的话会记住，下一句尽量换新的。
+  let moodNext = rnd(MOOD.FIRST[0], MOOD.FIRST[1]);
+  const moodSaid = [];
   const moods = [];                                      // { f, text, t }
-  function resetMoods() { moodT.clear(); moods.length = 0; if (ui) ui.setMoods([]); }
+  function resetMoods() { moodNext = rnd(MOOD.FIRST[0], MOOD.FIRST[1]); moodSaid.length = 0; moods.length = 0; if (ui) ui.setMoods([]); }
   const trickNameOf = (id) => (TRICKS.find((x) => x.id === id) || {}).name || '';
+  function pickMoodLine(pool) {
+    const fresh = pool.filter((s) => !moodSaid.includes(s));
+    const text = pick(fresh.length ? fresh : pool);
+    moodSaid.push(text);
+    if (moodSaid.length > MOOD.RECENT) moodSaid.shift();
+    return text;
+  }
   function moodLine(f) {
-    if (f.satiety < 25) return '好饿呀…想吃东西';
-    if (f.trickT > 0) return '看我的！';
-    if (f.napT > 0) return 'Zzz…';
+    if (f.satiety < 25) return pickMoodLine(['好饿呀…想吃东西', '肚子咕咕叫了', '有没有吃的呀…', '什么时候开饭呀']);
+    if (f.trickT > 0) return pickMoodLine(['看我的！', '要表演啦！', '转呀转呀～']);
+    if (f.napT > 0) return pickMoodLine(['Zzz…', '呼…呼…', '就眯一小会儿…']);
     const opts = [];
-    if (f.satiety > 92) opts.push('吃得好饱～');
+    if (f.satiety > 92) opts.push('吃得好饱～', '吃得饱饱的～');
     if (f.trick) opts.push(`我会${trickNameOf(f.trick)}啦`);
     if (f.partner) opts.push(Math.hypot(f.partner.x - f.x, f.partner.z - f.z) < 1.6 ? `最喜欢${f.partner.name}` : `${f.partner.name}在哪儿呢`);
     if (f.mut) opts.push('我和别的小鱼不太一样');
@@ -1396,8 +1405,8 @@ function start() {
     else if (f.trait.id === 'clingy') opts.push('你来啦，真好');
     else if (f.trait.id === 'lively') opts.push('来追我呀！');
     if (stageOf(f) !== '成鱼') opts.push('我要快快长大');
-    opts.push('今天的灯好漂亮', '谢谢你来看我', '水里暖暖的');
-    return pick(opts);
+    opts.push('今天的灯好漂亮', '谢谢你来看我', '水里暖暖的', '慢慢游呀游', '有点想吐泡泡', '玻璃外面好安静', '游来游去真舒服', '这里的水真清');
+    return pickMoodLine(opts);
   }
   function moodNow(f) {
     if (!f || state.photo || !fishSys.fishes.includes(f)) return '';
@@ -1410,12 +1419,11 @@ function start() {
   let hadMoods = false;
   function updateMoods(dt) {
     for (let i = moods.length - 1; i >= 0; i--) { const m = moods[i]; m.t -= dt; if (m.t <= 0 || !fishSys.fishes.includes(m.f)) moods.splice(i, 1); }
-    for (const f of fishSys.fishes) {
-      let t = moodT.get(f.id);
-      if (t === undefined) { moodT.set(f.id, rnd(MOOD.FIRST[0], MOOD.FIRST[1])); continue; }
-      t -= dt;
-      if (t <= 0) { t = rnd(MOOD.EVERY[0], MOOD.EVERY[1]); moodNow(f); }
-      moodT.set(f.id, t);
+    moodNext -= dt;
+    if (moodNext <= 0) {                               // 整缸共用的间隔：隔 GAP 秒才可能有一条鱼开口
+      moodNext = rnd(MOOD.GAP[0], MOOD.GAP[1]);
+      const free = fishSys.fishes.filter((f) => !moods.some((m) => m.f === f));
+      if (free.length) moodNow(pick(free));
     }
     const out = [];
     if (!state.photo) for (const m of moods) {
@@ -1772,6 +1780,7 @@ function start() {
     buyTreat, treats: TREATS, scenes: SCENES, diaryData, logEvent, sceneList, gadget, startShow,
     showInfo: () => ({ until: show.until, cd: show.cd, calls: show.calls, x: show.x, z: show.z }),
     moodLine, mood: (f) => { f = f || fishSys.fishes[0]; return f ? moodNow(f) : ''; },
+    moodCfg: MOOD, moodWait: () => moodNext,
     startGuide, skipGuide, finishGuide, guideEvent, guideStep: () => guideI,
     togglePhoto, setPhoto, photoSnap, saveShot, lastShot: () => lastShot, audio: audioInfo,
     previewAll, warmCodexArt, artKeys: () => [...codexArt.keys()], artDone: () => artDone,

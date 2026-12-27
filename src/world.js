@@ -230,7 +230,9 @@ export const SHOW = {
 export const GADGET = { COOLDOWN: 18, SHELL_COINS: 1, TREASURE_COINS: 2, CHEER_R: 2.6, CHEER_AFF: 0.5 };
 
 // 1.6 鱼语：鱼偶尔冒一句心里话，只显示在鱼头顶，不改任何数值。
-export const MOOD = { EVERY: [40, 85], SECS: 4.5, MAX: 3, FIRST: [3, 10] };
+// 频率很低：整缸共用同一个间隔（GAP 秒），隔几分钟才有一条鱼说一句；最近说过的话会记住，
+// 尽量不重复（RECENT 是记住的条数）。
+export const MOOD = { GAP: [150, 360], SECS: 4.0, MAX: 2, FIRST: [45, 120], RECENT: 12 };
 
 // 1.6 造景共鸣：同主题的装饰摆够 need 件，全体鱼就得到一次该主题的加成（每个主题各算一次、
 // 摆多少件都只算一次；卖掉一件后不够了就会停下）。装饰上的 grp 字段对应这里的 id。
