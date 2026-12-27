@@ -9,6 +9,8 @@ import { COMMON_GLSL } from './glsl.js';
 // kind: 0 = fish, 1 = ray, 2 = jellyfish, 3 = puffer, 4 = seahorse, 5 = anglerfish.
 // pat: fragment pattern id.
 // depth: preferred swimming height band.  decay: hunger rate multiplier.
+// bottom: true = a bottom dweller (eel, catfish, salamander, crab, goby): it stays on the
+// tank floor and crawls/swims along it instead of roaming the whole tank.
 // price: coins for a fry.  rarity: 0 普通, 1 稀有, 2 史诗 (rare and epic fish are only sold as
 // daily special offers, never from the ordinary palette).
 export const SPECIES = [
@@ -16,7 +18,7 @@ export const SPECIES = [
   { id: 'gold', name: '量子金鱼', tip: '圆滚滚的双尾金鱼，全身泛起暖光', len: [0.62, 0.8], h: 0.42, w: 0.3, ped: 0.12, tail: { len: 0.5, spread: 0.34, fork: 0.15, double: true }, dorsal: [0.3, 0.66, 0.14], speed: 0.5, depth: [0.9, 3.6], turn: 1.8, pat: 1, kind: 0, cols: ['#ffb347', '#ff5a1f', '#3a1408'], decay: 1.0, growMax: 40, price: 30, rarity: 0 },
   { id: 'koi', name: '赛博锦鲤', tip: '白底发光斑纹，体内流淌着电路', len: [0.95, 1.25], h: 0.28, w: 0.21, ped: 0.09, tail: { len: 0.3, spread: 0.22, fork: 0.5 }, dorsal: [0.28, 0.62, 0.1], speed: 0.75, depth: [0.8, 3.2], turn: 1.6, pat: 2, kind: 0, cols: ['#ff2fd0', '#19e6ff', '#1a2038'], decay: 1.0, growMax: 50, price: 45, rarity: 0 },
   { id: 'jelly', name: '数据水母', tip: '半透明全息水母，缓慢脉动着漂浮', len: [0.7, 0.95], jelly: true, speed: 0.2, depth: [1.6, 4.5], turn: 0, pat: 3, kind: 2, cols: ['#b46bff', '#19e6ff', '#140a30'], decay: 0.6, growMax: 30, price: 60, rarity: 0 },
-  { id: 'eel', name: '光纤鳗', tip: '身体像一根流动的光纤，喜欢贴着缸底', len: [1.5, 1.8], h: 0.1, w: 0.09, ped: 0.08, sM: 0.1, eel: true, tail: { len: 0.1, spread: 0.05, fork: 0 }, dorsal: [0.1, 0.95, 0.03], speed: 0.7, depth: [0.5, 1.4], turn: 2.0, pat: 5, kind: 0, cols: ['#7bffb2', '#19e6ff', '#06201a'], decay: 0.9, growMax: 45, price: 70, rarity: 0 },
+  { id: 'eel', name: '光纤鳗', tip: '身体像一根流动的光纤，喜欢贴着缸底', len: [1.5, 1.8], h: 0.1, w: 0.09, ped: 0.08, sM: 0.1, eel: true, tail: { len: 0.1, spread: 0.05, fork: 0 }, dorsal: [0.1, 0.95, 0.03], speed: 0.7, depth: [0.5, 1.4], turn: 2.0, pat: 5, kind: 0, cols: ['#7bffb2', '#19e6ff', '#06201a'], decay: 0.9, growMax: 45, price: 70, rarity: 0, bottom: true },
   { id: 'betta', name: '霓虹斗鱼', tip: '拖着长长尾鳍的斗鱼，鳍像飘带一样散开', len: [0.55, 0.7], h: 0.3, w: 0.16, ped: 0.07, tail: { len: 0.55, spread: 0.42, fork: 0.1 }, dorsal: [0.25, 0.8, 0.28], pect: 1.6, speed: 0.55, depth: [0.9, 3.4], turn: 2.2, pat: 1, kind: 0, cols: ['#ff2fd0', '#3d7bff', '#1a0b30'], decay: 1.0, growMax: 35, price: 35, rarity: 0 },
   { id: 'clown', name: '电路小丑鱼', tip: '橙白相间的小丑鱼，喜欢在装饰之间钻来钻去', len: [0.5, 0.62], h: 0.34, w: 0.2, ped: 0.1, tail: { len: 0.28, spread: 0.24, fork: 0.1 }, dorsal: [0.3, 0.7, 0.12], speed: 0.8, depth: [0.8, 3.0], turn: 2.6, pat: 7, kind: 0, cols: ['#ff7a1a', '#ffffff', '#1b1030'], decay: 1.1, growMax: 30, price: 45, rarity: 0 },
   { id: 'puffer', name: '刺豚', tip: '受惊或吃饱就会鼓成一颗带刺的球', len: [0.42, 0.55], puff: true, speed: 0.45, depth: [0.9, 3.2], turn: 1.6, pat: 8, kind: 3, cols: ['#7bffb2', '#ffe14a', '#0a2a22'], decay: 1.0, growMax: 35, price: 55, rarity: 0 },
@@ -31,16 +33,16 @@ export const SPECIES = [
   { id: 'sword', name: '霓虹剑鱼', tip: '吻部拖着一柄发光长剑，偶尔会朝一个方向直线猛冲', len: [1.4, 1.75], h: 0.22, w: 0.13, ped: 0.05, sM: 0.4, bill: 0.35, tail: { len: 0.32, spread: 0.26, fork: 0.72 }, dorsal: [0.36, 0.66, 0.12], pect: 1.6, speed: 1.15, depth: [1.6, 4.4], turn: 2.6, pat: 16, kind: 0, cols: ['#bfe6ff', '#19e6ff', '#0b1830'], decay: 1.1, growMax: 55, price: 260, rarity: 1, dash: true },
   { id: 'sail', name: '量子旗鱼', tip: '背鳍高得像一面旗，靠着水面游时会跃出水面', len: [1.5, 1.8], h: 0.3, w: 0.14, ped: 0.05, sM: 0.42, sailFin: true, tail: { len: 0.34, spread: 0.28, fork: 0.78 }, dorsal: [0.24, 0.76, 0.46], pect: 2.4, speed: 1.35, depth: [2.6, 4.9], turn: 2.4, pat: 17, kind: 0, cols: ['#ff7a1a', '#19e6ff', '#1a2038'], decay: 1.2, growMax: 60, price: 520, rarity: 2, jump: true },
   { id: 'guppy', name: '光谱孔雀鱼', tip: '身上会闪过一片光谱的斑点，便宜到可以养一大群', len: [0.25, 0.35], h: 0.2, w: 0.09, ped: 0.05, tail: { len: 0.34, spread: 0.24, fork: 0.2 }, dorsal: [0.4, 0.72, 0.12], speed: 1.0, depth: [1.6, 4.2], turn: 3.4, pat: 18, kind: 0, school: true, cols: ['#ff5fa2', '#ffe14a', '#1a0b30'], decay: 1.3, growMax: 20, price: 25, rarity: 0 },
-  { id: 'catfish', name: '电路鲶鱼', tip: '贴着缸底慢慢爬，嘴角两撇触须一直晃', len: [1.0, 1.3], h: 0.24, w: 0.24, ped: 0.08, sM: 0.45, barbel: 0.18, tail: { len: 0.24, spread: 0.2, fork: 0.15 }, dorsal: [0.45, 0.68, 0.08], speed: 0.45, depth: [0.5, 1.6], turn: 1.6, pat: 19, kind: 0, cols: ['#7bffb2', '#3a2a1a', '#06201a'], decay: 0.9, growMax: 45, price: 190, rarity: 1 },
-  { id: 'salamander', name: '霓虹娃娃鱼', tip: '细长的身子贴着缸底爬，身上亮着一串霓虹灯', len: [1.3, 1.6], h: 0.17, w: 0.17, ped: 0.06, sM: 0.5, eel: true, legs: 4, tail: { len: 0.1, spread: 0.05, fork: 0 }, dorsal: [0.1, 0.95, 0.04], speed: 0.4, depth: [0.5, 2.0], turn: 2.0, pat: 20, kind: 0, cols: ['#b46bff', '#19e6ff', '#140a30'], decay: 0.9, growMax: 55, price: 460, rarity: 2 },
-  { id: 'mech-crab', name: '机械蟹', tip: '永远横着爬着走，两只大钳子偶尔开合', len: [0.7, 0.9], h: 0.26, w: 0.62, ped: 0.08, speed: 0.5, depth: [0.4, 1.6], turn: 1.6, pat: 11, kind: 6, mech: 'crab', cols: ['#ff9a3d', '#5d6c92', '#1a0b04'], decay: 0.9, growMax: 40, price: 240, rarity: 1, sideways: true },
+  { id: 'catfish', name: '电路鲶鱼', tip: '贴着缸底慢慢爬，嘴角两撇触须一直晃', len: [1.0, 1.3], h: 0.24, w: 0.24, ped: 0.08, sM: 0.45, barbel: 0.18, tail: { len: 0.24, spread: 0.2, fork: 0.15 }, dorsal: [0.45, 0.68, 0.08], speed: 0.45, depth: [0.5, 1.6], turn: 1.6, pat: 19, kind: 0, cols: ['#7bffb2', '#3a2a1a', '#06201a'], decay: 0.9, growMax: 45, price: 190, rarity: 1, bottom: true },
+  { id: 'salamander', name: '霓虹娃娃鱼', tip: '细长的身子贴着缸底爬，身上亮着一串霓虹灯', len: [1.3, 1.6], h: 0.17, w: 0.17, ped: 0.06, sM: 0.5, eel: true, legs: 4, tail: { len: 0.1, spread: 0.05, fork: 0 }, dorsal: [0.1, 0.95, 0.04], speed: 0.4, depth: [0.5, 2.0], turn: 2.0, pat: 20, kind: 0, cols: ['#b46bff', '#19e6ff', '#140a30'], decay: 0.9, growMax: 55, price: 460, rarity: 2, bottom: true },
+  { id: 'mech-crab', name: '机械蟹', tip: '永远横着爬着走，两只大钳子偶尔开合', len: [0.7, 0.9], h: 0.26, w: 0.62, ped: 0.08, speed: 0.5, depth: [0.4, 1.6], turn: 1.6, pat: 11, kind: 6, mech: 'crab', cols: ['#ff9a3d', '#5d6c92', '#1a0b04'], decay: 0.9, growMax: 40, price: 240, rarity: 1, sideways: true, bottom: true },
   { id: 'mech-turtle', name: '机械海龟', tip: '拱壳下面藏着四片金属桨鳍，慢慢划着水', len: [1.2, 1.5], h: 0.34, w: 0.5, ped: 0.08, speed: 0.35, depth: [0.6, 2.6], turn: 1.2, pat: 12, kind: 6, mech: 'turtle', cols: ['#7bffb2', '#34405e', '#06201a'], decay: 0.8, growMax: 55, price: 480, rarity: 2 },
   { id: 'mech-octopus', name: '机械章鱼', tip: '六条金属触手慢慢摆动，还会换上别的霓虹配色', len: [0.9, 1.2], h: 0.4, w: 0.4, ped: 0.08, speed: 0.55, depth: [1.0, 4.0], turn: 1.4, pat: 13, kind: 7, mech: 'octopus', cols: ['#ff5fa2', '#b46bff', '#140a30'], decay: 0.9, growMax: 50, price: 540, rarity: 2 },
   { id: 'mech-jelly', name: '机械水母', tip: '金属钟罩有节律地开合，上上下下慢慢漂着', len: [0.8, 1.05], h: 0.4, w: 0.4, ped: 0.08, float: true, speed: 0.25, depth: [2.0, 4.8], turn: 0, pat: 14, kind: 7, mech: 'jelly', cols: ['#19e6ff', '#c8d8ff', '#0b1830'], decay: 0.6, growMax: 40, price: 420, rarity: 2 },
   { id: 'mech-drone', name: '潜航无人机', tip: '沿着一条缓慢的环形航线巡逻，顶灯一闪一闪', len: [0.8, 1.0], h: 0.3, w: 0.34, ped: 0.08, speed: 0.7, depth: [1.2, 4.6], turn: 1.6, pat: 15, kind: 8, cols: ['#ffe14a', '#5d6c92', '#1b2233'], decay: 0.8, growMax: 50, price: 700, rarity: 2, patrol: true },
   // ── 1.4 再添十种，同样追加在末尾
   { id: 'candy', name: '糖豆灯鱼', tip: '身上一圈圈糖豆色的发光条纹，喜欢挤成一小群', len: [0.26, 0.36], h: 0.24, w: 0.1, ped: 0.05, tail: { len: 0.32, spread: 0.24, fork: 0.3 }, dorsal: [0.4, 0.7, 0.1], speed: 1.05, depth: [1.6, 4.2], school: true, turn: 3.4, pat: 21, kind: 0, cols: ['#ff8ad8', '#7bffb2', '#1b1030'], decay: 1.3, growMax: 20, price: 22, rarity: 0 },
-  { id: 'goby', name: '荧光虾虎鱼', tip: '趴在缸底的小家伙，脸颊鼓鼓的会发光', len: [0.34, 0.46], h: 0.24, w: 0.15, ped: 0.08, sM: 0.45, pect: 2.0, tail: { len: 0.26, spread: 0.2, fork: 0.15 }, dorsal: [0.3, 0.7, 0.16], speed: 0.55, depth: [0.5, 1.6], turn: 2.2, pat: 22, kind: 0, cols: ['#ffe14a', '#7bffb2', '#0a2018'], decay: 1.0, growMax: 25, price: 42, rarity: 0 },
+  { id: 'goby', name: '荧光虾虎鱼', tip: '趴在缸底的小家伙，脸颊鼓鼓的会发光', len: [0.34, 0.46], h: 0.24, w: 0.15, ped: 0.08, sM: 0.45, pect: 2.0, tail: { len: 0.26, spread: 0.2, fork: 0.15 }, dorsal: [0.3, 0.7, 0.16], speed: 0.55, depth: [0.5, 1.6], turn: 2.2, pat: 22, kind: 0, cols: ['#ffe14a', '#7bffb2', '#0a2018'], decay: 1.0, growMax: 25, price: 42, rarity: 0, bottom: true },
   { id: 'disc', name: '光盘丽丽鱼', tip: '圆圆扁扁像一张光盘，身上的光环一圈圈转', len: [0.55, 0.68], h: 0.62, w: 0.12, ped: 0.06, sM: 0.42, tail: { len: 0.28, spread: 0.24, fork: 0.2 }, dorsal: [0.3, 0.8, 0.22], speed: 0.5, depth: [1.0, 3.4], turn: 1.9, pat: 23, kind: 0, cols: ['#19e6ff', '#ff5fa2', '#120a30'], decay: 1.0, growMax: 35, price: 55, rarity: 0 },
   { id: 'lion', name: '霓虹狮子鱼', tip: '宽大的胸鳍像两把扇子，身上是火焰般的斑纹', len: [0.78, 0.98], h: 0.34, w: 0.2, ped: 0.07, sM: 0.4, pect: 3.2, tail: { len: 0.34, spread: 0.3, fork: 0.3 }, dorsal: [0.22, 0.82, 0.32], speed: 0.5, depth: [1.0, 3.2], turn: 1.8, pat: 24, kind: 0, cols: ['#ff5a3d', '#ffe14a', '#2a0a12'], decay: 1.0, growMax: 45, price: 340, rarity: 1 },
   { id: 'pike', name: '电光狗鱼', tip: '修长的猎手，会突然朝一个方向直线猛冲', len: [1.25, 1.55], h: 0.19, w: 0.13, ped: 0.05, sM: 0.38, pect: 1.6, tail: { len: 0.3, spread: 0.24, fork: 0.7 }, dorsal: [0.62, 0.8, 0.1], speed: 1.1, depth: [1.2, 3.6], turn: 2.8, pat: 25, kind: 0, cols: ['#7bffb2', '#ffe14a', '#0b2018'], decay: 1.1, growMax: 50, price: 390, rarity: 1, dash: true },
@@ -69,6 +71,11 @@ export const sizeOf = (f) => 0.6 + 0.4 * smoothstep(0, f.sp.growMax, f.growth);
 
 // 漂浮型：真正的水母（半透明、跟着水母的钟罩脉动）和机械水母（金属罩、上下漂）共用同一套漂动逻辑
 const floats = (k) => !!(k.jelly || k.float);
+
+// 速度差距放大：以 0.75 为基准做幂次拉伸（指数 1.35）。原来的 0.2～1.35 只差两三倍，
+// 放在一个缸里几乎看不出谁快谁慢；拉伸后水母只有 0.13、慢鱼 0.38～0.45，旗鱼能到 1.7 左右，
+// 快慢一眼就分得出来（最低的那些也留了够用的速度，不会饿到追不上食物）。
+const speedOf = (k) => 0.75 * Math.pow(Math.max(0.05, k.speed) / 0.75, 1.35);
 
 // 机械章鱼会在几套霓虹配色之间慢慢切换
 const OCTO_PALETTES = [
@@ -1090,8 +1097,8 @@ export function createFishSystem(scene, U, hooks) {
     const aff = num(o.aff, 0);
     const f = {
       id: o.id || uid(), kind: 'fish', sp, name: o.name || pick(NAMES),
-      x: num(o.x, rnd(-IN.X, IN.X)), y: num(o.y, rnd(sp.depth[0], sp.depth[1])), z: num(o.z, rnd(-IN.Z, IN.Z)),
-      heading: num(o.h, rnd(0, TAU)), pitch: 0, bank: 0, speed: sp.speed * 0.6, phase: rnd(0, TAU), amp: 0.08, turn: 0,
+      x: num(o.x, rnd(-IN.X, IN.X)), y: num(o.y, sp.bottom ? IN.Y0 * 0.45 + 0.25 : rnd(sp.depth[0], sp.depth[1])), z: num(o.z, rnd(-IN.Z, IN.Z)),
+      heading: num(o.h, rnd(0, TAU)), pitch: 0, bank: 0, speed: speedOf(sp) * 0.6, phase: rnd(0, TAU), amp: 0.08, turn: 0,
       gx: 0, gy: 0, gz: 0, retarget: 0, target: null, retargetFood: 0, cooldown: 0, excited: 0,
       satiety: num(o.sat, 72), affection: aff, growth: num(o.gr, 0), born: o.born || Date.now(),
       seed: Math.random(), flash: 0, joy: 0, spawn: o.instant ? 1 : 0, petCd: 0, spriteT: 0, spriteKind: '',
@@ -1118,10 +1125,11 @@ export function createFishSystem(scene, U, hooks) {
       octoT: rnd(0, 12),
       // 灵性小互动：亲近后学会的小把戏（存档里记成 tk），表演时只改动作不改位置
       trick: TRICKS.some((t) => t.id === o.tk) ? o.tk : null, trickT: 0, trickDur: 1, trickA: 0, trickBub: 0, trickCd: rnd(LIFE.TRICK_COOLDOWN[0], LIFE.TRICK_COOLDOWN[1]),
+      locked: !!o.lk,                                 // 锁定后不会被误卖
     };
     f.bondSecs = f.bondLv * CARE.BOND_LEVEL_SECS;
-    // 老存档里已经亲近的鱼读回来时补上一个小把戏，不弹提示
-    if (!f.trick && f.affection >= LIFE.TRICK_MIN_AFF && trickable(f)) f.trick = pick(TRICKS).id;
+    // 老存档里已经成鱼又亲近的鱼读回来时补上一个小把戏，不弹提示（还是幼鱼/亚成体的先不补）
+    if (!f.trick && stageOf(f) === '成鱼' && f.affection >= LIFE.TRICK_MIN_AFF && trickable(f)) f.trick = trickPick(f).id;
     f.gx = f.x; f.gy = f.y; f.gz = f.z;
     const mat = makeFishMaterial(sp, U, f.cols, mut);
     const mesh = new THREE.Mesh(geometry(sp), mat);
@@ -1207,8 +1215,8 @@ export function createFishSystem(scene, U, hooks) {
   // can never pass that NaN on to the fish it plays with.
   function rescue(f) {
     const sp = f.sp;
-    f.x = rnd(-IN.X, IN.X); f.y = rnd(sp.depth[0], sp.depth[1]); f.z = rnd(-IN.Z, IN.Z);
-    f.heading = rnd(0, TAU); f.pitch = 0; f.bank = 0; f.turn = 0; f.speed = sp.speed * 0.6;
+    f.x = rnd(-IN.X, IN.X); f.y = sp.bottom ? IN.Y0 * 0.45 + 0.25 : rnd(sp.depth[0], sp.depth[1]); f.z = rnd(-IN.Z, IN.Z);
+    f.heading = rnd(0, TAU); f.pitch = 0; f.bank = 0; f.turn = 0; f.speed = speedOf(sp) * 0.6;
     f.vx = 0; f.vy = 0; f.vz = 0;
     f.gx = f.x; f.gy = f.y; f.gz = f.z; f.retarget = 0;
     f.target = null; f.act = null; f.cuddleT = 0; f.greetT = 0; f.napT = 0; f.scootT = 0;
@@ -1224,6 +1232,8 @@ export function createFishSystem(scene, U, hooks) {
   // 小把戏只由自由游动的鱼来演：水母、海马和横着走的机械蟹不参与
   const trickable = (f) => !floats(f.sp) && !f.sp.upright && !f.sp.sideways;
   const trickObj = (id) => TRICKS.find((t) => t.id === id) || null;
+  // 贴底的鱼一直贴在缸底，学不会需要腾空的「翻跟头」，在转圈、翻滚、吐泡泡圈里抽一个
+  const trickPick = (f) => pick(f.sp.bottom ? TRICKS.filter((t) => t.id !== 'loop') : TRICKS);
   // 表演一个小把戏：不改变位置与存档状态，只是几秒钟的动作；就近的伙伴会跟着一起演
   function startTrick(f, alone) {
     if (f.trickT > 0 || !trickable(f) || busy(f) || f.target) return false;
@@ -1255,7 +1265,7 @@ export function createFishSystem(scene, U, hooks) {
     wake(f); endAct(f); f.greetT = 0;
     f.cuddleT = rnd(LIFE.CUDDLE_SECS[0], LIFE.CUDDLE_SECS[1]);
     f.cx = clamp(x ?? f.x + rnd(-1, 1), -IN.X * 0.8, IN.X * 0.8);
-    f.cy = clamp(f.y, IN.Y0 + 0.6, IN.Y1 - 0.5);
+    f.cy = f.sp.bottom ? f.y : clamp(f.y, IN.Y0 + 0.6, IN.Y1 - 0.5);
     return true;
   }
   // 打盹: doze off where it is; a 伙伴 that is close by dozes off with it
@@ -1305,7 +1315,7 @@ export function createFishSystem(scene, U, hooks) {
       wake(f); endAct(f); f.cuddleT = 0;
       f.greetT = rnd(6, 9);
       f.greetX = list.length === 1 ? 0 : -IN.X * 0.72 + (i / (list.length - 1)) * IN.X * 1.44;
-      f.greetY = clamp(rnd(1.3, 3.6), f.sp.depth[0], f.sp.depth[1]);
+      f.greetY = f.sp.bottom ? IN.Y0 * 0.45 + 0.35 : clamp(rnd(1.3, 3.6), f.sp.depth[0], f.sp.depth[1]);
       showSprite(f, 'heart', 1.6);
     });
     return list.length;
@@ -1338,10 +1348,12 @@ export function createFishSystem(scene, U, hooks) {
       if (p && sane(p) && !p.target && !busy(p) && Math.random() < LIFE.BOND_TRAVEL) {
         // 结伴同行：往伙伴身边挑个位置，两条鱼常常一路一起游
         f.gx = clamp(p.x + rnd(-0.9, 0.9), -IN.X, IN.X); f.gz = clamp(p.z + rnd(-0.7, 0.7), -IN.Z, IN.Z);
-        f.gy = clamp(p.y + rnd(-0.4, 0.4), k.depth[0], k.depth[1]); f.retarget = rnd(4, 8);
+        const bLo = k.bottom ? IN.Y0 * 0.45 + 0.2 : k.depth[0], bHi = k.bottom ? IN.Y0 * 0.45 + 0.45 : k.depth[1];
+        f.gy = clamp(p.y + rnd(-0.4, 0.4), bLo, bHi); f.retarget = rnd(4, 8);
       } else {
         f.gx = rnd(-IN.X, IN.X); f.gz = rnd(-IN.Z, IN.Z);
-        f.gy = tr && tr.bottom ? rnd(k.depth[0], k.depth[0] + 0.35) : rnd(k.depth[0], k.depth[1]);   // a lazy fish stays near the floor
+        // 贴底鱼只挑缸底的位置；慵懒的鱼也待在下层；其余的按鱼种的高度带挑
+        f.gy = k.bottom ? IN.Y0 * 0.45 + 0.3 : tr && tr.bottom ? rnd(k.depth[0], k.depth[0] + 0.35) : rnd(k.depth[0], k.depth[1]);
         f.retarget = rnd(5, 11);
       }
     }
@@ -1349,14 +1361,18 @@ export function createFishSystem(scene, U, hooks) {
 
   // everything that makes affection grow faster, capped so that nothing runs away
   const affMul = (f) => 1 + Math.min(CARE.AFF_CAP, buffOf(f).aff + (f.leadBonus || 0));
+  // 小把戏要成鱼才学得会：得是「成鱼」并且到了「亲近」（水母、海马、机械蟹不参与）
+  function maybeLearnTrick(f) {
+    if (f.trick || stageOf(f) !== '成鱼' || f.affection < LIFE.TRICK_MIN_AFF || !trickable(f)) return false;
+    const t = trickPick(f);
+    f.trick = t.id;
+    hooks.onTrick?.(f, t);
+    return true;
+  }
   function addAff(f, n) {
     const lvl = levelOf(f);
     f.affection = Math.min(100, f.affection + n * affMul(f));
-    if (!f.trick && f.affection >= LIFE.TRICK_MIN_AFF && trickable(f)) {
-      const t = pick(TRICKS);              // 混到「亲近」就学会一个小把戏
-      f.trick = t.id;
-      hooks.onTrick?.(f, t);
-    }
+    maybeLearnTrick(f);
     if (levelOf(f) !== lvl) hooks.onLevel(f, lvl, levelOf(f));
   }
 
@@ -1371,6 +1387,7 @@ export function createFishSystem(scene, U, hooks) {
     const grew = stageOf(f) !== before;
     if (grew) showSprite(f, 'grow', 2.2);
     hooks.onEat(f, p, grew);
+    if (grew) maybeLearnTrick(f);        // 这一口刚好长成成鱼：又已亲近的话当场学会把戏（提示盖在「长成了成鱼」上面）
   }
 
   // How a pet lands depends on how well the fish knows you: a stranger scoots off, an old
@@ -1405,7 +1422,8 @@ export function createFishSystem(scene, U, hooks) {
     const k = f.sp, L = f.len * sizeOf(f), tr = f.trait;
     const hunger = f.satiety < 25;
     const energy = 0.55 + 0.45 * clamp(f.satiety / 60, 0, 1);
-    let want = k.speed * energy * (0.85 + 0.2 * Math.sin(time * 0.4 + f.seed * 9)) * (tr ? tr.speed : 1);
+    const ks = speedOf(k);
+    let want = ks * energy * (0.85 + 0.2 * Math.sin(time * 0.4 + f.seed * 9)) * (tr ? tr.speed : 1);
     if (env.leader === f && f.waiting) want *= CARE.LEADER_WAIT_SPEED;      // the 领航鱼 waits for its fry
     // Every branch below must set all three. They start out as "stay where you are", so a branch
     // that ends early (an activity that just finished, a nap that was just woken up) can never
@@ -1433,7 +1451,7 @@ export function createFishSystem(scene, U, hooks) {
       f.cuddleT = 0; f.greetT = 0; wake(f); endAct(f);
       gx = p.x; gy = p.y; gz = p.z; arrive = 0;
       f.excited = Math.min(1, f.excited + dt * 1.5);
-      want = k.speed * (1.2 + 1.3 * f.excited) * clamp(d / 0.8, 0.45, 1.2);
+      want = ks * (1.2 + 1.3 * f.excited) * clamp(d / 0.8, 0.45, 1.2);
       if (d < 0.14 + L * 0.3) { eat(f, p); }
     } else {
       const at = env.attractor, follow = !!(at && at.active);
@@ -1478,13 +1496,13 @@ export function createFishSystem(scene, U, hooks) {
         f.greetT -= dt;
         if (f.greetT <= 0) f.retarget = 0;
         gx = f.greetX + Math.sin(time * 2.4 + f.seed * 30) * 0.35; gy = f.greetY + Math.sin(time * 1.7 + f.seed * 11) * 0.15;
-        gz = T.HZ - 0.3 - L * 0.12; arrive = 0.25; want = Math.max(want, k.speed * 1.15); front = true;
+        gz = T.HZ - 0.3 - L * 0.12; arrive = 0.25; want = Math.max(want, ks * 1.15); front = true;
       } else if (f.cuddleT > 0) {
         // 贴贴: it rubs along the front glass
         f.cuddleT -= dt;
         if (f.cuddleT <= 0) f.retarget = 0;
         gx = f.cx + Math.sin(time * 1.6 + f.seed * 20) * 0.4; gy = f.cy + Math.sin(time * 2.3 + f.seed * 7) * 0.12;
-        gz = T.HZ - 0.28 - L * 0.1; arrive = 0.2; want = Math.max(want, k.speed * 0.9); front = true;
+        gz = T.HZ - 0.28 - L * 0.1; arrive = 0.2; want = Math.max(want, ks * 0.9); front = true;
         if (time - f.heartAt > 2.4) { f.heartAt = time; showSprite(f, 'heart', 1.0); }
       } else if (f.act) {
         const A = f.act, o = A.other;
@@ -1496,63 +1514,63 @@ export function createFishSystem(scene, U, hooks) {
           if (A.sub === 'through') {                     // in one side of the arch or portal, out of the other
             const s = A.stage ? -1 : 1, off = d.r + 0.55;
             gx = d.x + Math.sin(d.rot) * off * s; gz = d.z + Math.cos(d.rot) * off * s; gy = Math.max(d.h * 0.45, IN.Y0 + 0.25);
-            arrive = 0.2; want = Math.max(want, k.speed * 1.2);
+            arrive = 0.2; want = Math.max(want, ks * 1.2);
             if (Math.hypot(gx - f.x, gz - f.z) < 0.4) { if (A.stage) endAct(f); else A.stage = 1; }
           } else if (A.sub === 'perch') {                 // settle on top of the chest
             gx = d.x + f.ox * 0.25; gz = d.z + f.oz * 0.25; gy = d.h + 0.3 + L * 0.12;
             // it slows down as it gets there, or it would keep circling a spot it cannot turn into
-            want = Math.min(want, k.speed * 0.6) * clamp(Math.hypot(gx - f.x, gz - f.z) / 0.6, 0.1, 1);
+            want = Math.min(want, ks * 0.6) * clamp(Math.hypot(gx - f.x, gz - f.z) / 0.6, 0.1, 1);
             arrive = 0.3; f.excited = 0;
           } else {                                        // tuck itself in among the kelp
             const a = time * 0.3 + f.seed * 30;
             gx = d.x + Math.cos(a) * d.r * 0.35; gz = d.z + Math.sin(a) * d.r * 0.35;
             gy = clamp(d.h * 0.45 + Math.sin(time * 0.5 + f.seed * 9) * d.h * 0.2, IN.Y0 + 0.4, IN.Y1);
-            want = Math.min(want, k.speed * 0.5) * clamp(Math.hypot(gx - f.x, gz - f.z) / 0.6, 0.2, 1);
+            want = Math.min(want, ks * 0.5) * clamp(Math.hypot(gx - f.x, gz - f.z) / 0.6, 0.2, 1);
             arrive = 0.3; f.excited = 0;
           }
         } else if (A.type === 'circle') {                 // 绕圈: the two of them swim a ring around a shared centre
           A.th += A.dir * A.w * dt;
           gx = A.cx + Math.cos(A.th) * A.r; gz = A.cz + Math.sin(A.th) * A.r; gy = A.cy + Math.sin(A.th * 2) * 0.12;
-          arrive = 0; want = Math.max(want, k.speed * 1.3);
+          arrive = 0; want = Math.max(want, ks * 1.3);
         } else if (A.type === 'chase') {                  // 追逐: one runs, the other runs after it
           if (A.role === 'chase') {
-            gx = o.x; gy = o.y; gz = o.z; arrive = 0; want = Math.max(want, k.speed * 1.55);
+            gx = o.x; gy = o.y; gz = o.z; arrive = 0; want = Math.max(want, ks * 1.55);
             if (Math.hypot(o.x - f.x, o.z - f.z) < 0.35 + L * 0.3) { endAct(o); endAct(f); showSprite(f, 'heart', 1.2); }
           } else {
             const ax = f.x - o.x, az = f.z - o.z, al = Math.hypot(ax, az) || 1;
             gx = f.x + (ax / al) * 1.6 + Math.sin(time * 1.3 + f.seed * 20) * 0.6; gz = f.z + (az / al) * 1.6 + Math.cos(time * 1.1 + f.seed * 17) * 0.6;
-            gy = f.y + Math.sin(time * 0.9 + f.seed * 5) * 0.3; arrive = 0; want = Math.max(want, k.speed * 1.35);
+            gy = f.y + Math.sin(time * 0.9 + f.seed * 5) * 0.3; arrive = 0; want = Math.max(want, ks * 1.35);
           }
         } else {                                          // 打招呼: they meet face to face and blow bubbles
           const ax = f.x - o.x, az = f.z - o.z, al = Math.hypot(ax, az) || 1, gap = 0.42 + (L + o.len) * 0.3;
           gx = o.x + (ax / al) * gap; gz = o.z + (az / al) * gap; gy = lerp(f.y, o.y, 0.5);
-          arrive = 0.15; want = Math.max(want, k.speed * 0.9); f.excited = 0;
+          arrive = 0.15; want = Math.max(want, ks * 0.9); f.excited = 0;
           if (al < gap + 0.35) { A.bub -= dt; if (A.bub <= 0) { A.bub = 0.45; hooks.onBubbles?.(f); } }
         }
       } else if (f.dashT > 0) {
         // 冲刺: the swordfish rockets in a straight line
         gx = f.x + Math.cos(f.dashH) * 3; gz = f.z + Math.sin(f.dashH) * 3; gy = f.y;
-        arrive = 0; want = Math.max(want, k.speed * 2.4);
+        arrive = 0; want = Math.max(want, ks * 2.4);
       } else if (f.jumpT > 0) {
         // 跃出水面: the sailfish throws itself up out of the water
         gx = f.x + Math.cos(f.heading) * 2; gz = f.z + Math.sin(f.heading) * 2; gy = f.y + 0.5;
-        arrive = 0; want = Math.max(want, k.speed * 1.6);
+        arrive = 0; want = Math.max(want, ks * 1.6);
       } else if (f.trickT > 0) {
         // 小把戏（计时在 update() 里统一走）：转圈 / 翻滚 / 翻跟头 / 吐泡泡圈
         const u = clamp(1 - f.trickT / f.trickDur, 0, 1);
         if (f.trick === 'spin') {
           f.heading += dt * 9.0;
           gx = f.x + Math.cos(f.heading) * 0.5; gz = f.z + Math.sin(f.heading) * 0.5; gy = f.y; arrive = 0;
-          want = Math.min(want, k.speed * 0.3);
+          want = Math.min(want, ks * 0.3);
         } else if (f.trick === 'bubbles') {
           gx = f.x + Math.cos(f.heading) * 0.35; gz = f.z + Math.sin(f.heading) * 0.35; gy = f.y; arrive = 0;
-          want = Math.min(want, k.speed * 0.22);
+          want = Math.min(want, ks * 0.22);
           f.trickBub -= dt;
           if (f.trickBub <= 0) { f.trickBub = 0.26; hooks.onBubbles?.(f); }
         } else {
           gx = f.x + Math.cos(f.heading) * 1.5; gz = f.z + Math.sin(f.heading) * 1.5;
           gy = f.y + (f.trick === 'loop' ? Math.sin(u * Math.PI) * 0.55 : 0);
-          arrive = 0; want = Math.min(want, k.speed * 0.55);
+          arrive = 0; want = Math.min(want, ks * 0.55);
         }
       } else if (ld) {
         // young fish trail the 领航鱼 and grow faster for it
@@ -1606,7 +1624,7 @@ export function createFishSystem(scene, U, hooks) {
     if (f.scootT > 0) {                                   // a stranger that was petted darts off for a moment
       f.scootT -= dt;
       gx = f.x + Math.cos(f.scootH) * 2; gz = f.z + Math.sin(f.scootH) * 2; gy = f.y; arrive = 0; front = false;
-      want = Math.max(want, k.speed * 2.4);
+      want = Math.max(want, ks * 2.4);
     }
 
     // horizontal steering vector
@@ -1617,14 +1635,15 @@ export function createFishSystem(scene, U, hooks) {
     const mx = IN.X - L * 0.5, mz = IN.Z - L * 0.5;
     dx -= (smoothstep(mx - 0.9, mx + 0.3, f.x) - smoothstep(mx - 0.9, mx + 0.3, -f.x)) * 2.6;
     dz -= (smoothstep(mz - 0.9, mz + 0.3, f.z) - smoothstep(mz - 0.9, mz + 0.3, -f.z)) * (front ? 0 : 2.6);
-    let floorY = IN.Y0 + L * 0.2;
+    let floorY = k.bottom ? IN.Y0 * 0.45 + L * 0.22 : IN.Y0 + L * 0.2;
     for (const d of env.decor) {
       if (d.ghost || (f.act && f.act.d === d)) continue;      // the decoration it is busy with does not push it away
       const ox = f.x - d.x, oz = f.z - d.z, od = Math.hypot(ox, oz), reach = d.r + L * 0.45;
       if (od < reach && f.y < d.h + 0.25) {
-        const push = (1 - od / reach) * 2.4;
+        // 贴底鱼不会从装饰上面翻过去，所以横向让得更用力一些，只贴着缸底绕开
+        const push = (1 - od / reach) * (k.bottom ? 3.4 : 2.4);
         if (od > 1e-3) { dx += (ox / od) * push; dz += (oz / od) * push; } else { dx += Math.cos(f.seed * 50) * push; dz += Math.sin(f.seed * 50) * push; }
-        floorY = Math.max(floorY, d.h + 0.2);
+        if (!k.bottom) floorY = Math.max(floorY, d.h + 0.2);
       }
     }
     const weak = k.school ? 0.2 : 0.34;
@@ -1650,8 +1669,10 @@ export function createFishSystem(scene, U, hooks) {
     // at the front glass a long fish has to stay further back, or its snout pokes out through it
     f.z = clamp(f.z, -T.HZ + 0.25, T.HZ - 0.25 - (front ? Math.max(0, L * 0.5 - 0.25) : 0));
 
-    const ty = clamp(gy, floorY, IN.Y1 - (f.target ? 0 : L * 0.15)), py = f.y;
-    f.y = damp(f.y, ty, f.target ? 2.6 : 0.8, dt);
+    // 贴底鱼的目标高度被收在缸底上方很窄的一条带里（贴底的鱼贴得紧一些，回到缸底也更快）
+    const topY = k.bottom ? Math.min(floorY + 0.18, IN.Y1) : IN.Y1 - (f.target ? 0 : L * 0.15);
+    const ty = clamp(gy, floorY, topY), py = f.y;
+    f.y = damp(f.y, ty, f.target || k.bottom ? 2.6 : 0.8, dt);
     f.pitch = damp(f.pitch, clamp(Math.atan2(f.y - py, Math.max(f.speed * dt, 1e-4)) * 0.7, -0.55, 0.55), 6, dt);
     // 跃出水面: a real upward push, but never past the glass — the tank always holds the fish in
     if (f.jumpT > 0) {
@@ -1662,13 +1683,13 @@ export function createFishSystem(scene, U, hooks) {
     }
     if (!Number.isFinite(f.x + f.y + f.z + f.heading + f.speed + f.pitch + f.bank)) rescue(f);
 
-    const rel = f.speed / Math.max(k.speed, 0.01);
+    const rel = f.speed / Math.max(ks, 0.01);
     if (k.ray) { f.phase += dt * (2.4 + rel * 2.2); f.amp = damp(f.amp, 0.55 + 0.45 * rel, 3, dt); }
     else { f.phase += dt * (k.eel ? 5 : 7) * (0.35 + rel * 0.75); f.amp = damp(f.amp, 0.05 + 0.075 * Math.min(1.6, rel), 4, dt); }
   }
 
   function updateJelly(f, dt, time, env) {
-    const k = f.sp;
+    const k = f.sp, ks = speedOf(k);
     f.cycle += dt * (1.5 + 0.5 * f.seed);
     const c = 0.5 + 0.5 * Math.sin(f.cycle);
     f.retarget -= dt;
@@ -1677,7 +1698,7 @@ export function createFishSystem(scene, U, hooks) {
     else if (f.retarget <= 0 || Math.hypot(f.gx - f.x, f.gy - f.y, f.gz - f.z) < 0.5) pickGoal(f, false, env);
     let dx = f.gx - f.x, dy = f.gy - f.y, dz = f.gz - f.z;
     const d = Math.hypot(dx, dy, dz) || 1;
-    const sp = k.speed * (0.35 + 2.0 * c * c * c);
+    const sp = ks * (0.35 + 2.0 * c * c * c);
     f.vx = damp(f.vx, (dx / d) * sp, 1.5, dt); f.vy = damp(f.vy, (dy / d) * sp, 1.5, dt); f.vz = damp(f.vz, (dz / d) * sp, 1.5, dt);
     for (const o of env.decor) {
       if (o.ghost) continue;
@@ -1698,7 +1719,7 @@ export function createFishSystem(scene, U, hooks) {
     if (f.growth < f.sp.growMax) {
       const before = stageOf(f);
       grow(f, growthRate(f) * dt);
-      if (stageOf(f) !== before) { showSprite(f, 'grow', 2.2); hooks.onGrow?.(f); }
+      if (stageOf(f) !== before) { showSprite(f, 'grow', 2.2); hooks.onGrow?.(f); maybeLearnTrick(f); }
     }
   }
 
@@ -1873,7 +1894,7 @@ export function createFishSystem(scene, U, hooks) {
   const serialize = () => fishes.map((f) => ({
     id: f.id, sp: f.sp.id, name: f.name, x: r(f.x, 3), y: r(f.y, 3), z: r(f.z, 3), h: r(f.heading, 3),
     sat: r(f.satiety, 1, 72), aff: r(f.affection, 1), gr: r(f.growth, 3), born: f.born, len: r(f.len, 3, 0.6),
-    tr: f.trait.id, gen: f.gen, mut: f.mut || undefined, bond: f.bond || undefined, bl: f.bondLv || undefined, pn: f.parents || undefined, ba: f.breedAt || undefined, tk: f.trick || undefined,
+    tr: f.trait.id, gen: f.gen, mut: f.mut || undefined, bond: f.bond || undefined, bl: f.bondLv || undefined, pn: f.parents || undefined, ba: f.breedAt || undefined, tk: f.trick || undefined, lk: f.locked || undefined,
     cols: f.baseCols !== f.sp.cols ? f.baseCols : undefined,
   }));
   const load = (list) => { for (const o of list || []) if (SPECIES.some((s) => s.id === o.sp)) add(o.sp, { ...o, instant: true }); };
@@ -1896,5 +1917,5 @@ export function createFishSystem(scene, U, hooks) {
     return { sp, mesh, mat, mut: mid };
   }
 
-  return { fishes, eggs, add, remove, clear, update, pet, serialize, load, serializeEggs, loadEggs, layEgg, breedNow, canBreed, canLead, showSprite, offline, anyHungry, greet, trySocial, startCuddle, startNap, startDecorUse, startTrick, cheer, previewMesh, rescues: () => rescued, mended: () => mended, setTankHeight };
+  return { fishes, eggs, add, remove, clear, update, pet, serialize, load, serializeEggs, loadEggs, layEgg, breedNow, canBreed, canLead, showSprite, offline, anyHungry, greet, trySocial, startCuddle, startNap, startDecorUse, startTrick, cheer, previewMesh, speedOf, rescues: () => rescued, mended: () => mended, setTankHeight };
 }

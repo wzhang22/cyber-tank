@@ -1,19 +1,42 @@
 // Tiny WebAudio synth: no audio files, every sound is a few oscillators.
-let ctx = null, master = null, enabled = true;
+// Beyond the one-shot effects there is a very quiet ambient layer (slow water hush plus an
+// occasional soft bubble), a master volume and an on/off switch for the ambience.
+let ctx = null, master = null, enabled = true, vol = 0.7, ambientOn = true, pageVisible = true;
+let amb = null, ambTimer = 0, ambSeed = 12345;
 const last = {};
 
-export function setSound(on) { enabled = !!on; }
+// a tiny deterministic generator: the ambient layer must never touch Math.random, or it would
+// shift the game's own random sequence
+const nextRnd = () => {
+  ambSeed = (Math.imul(ambSeed, 1664525) + 1013904223) | 0;
+  return ((ambSeed >>> 8) & 0xffffff) / 0x1000000;
+};
+
+export function setSound(on) { enabled = !!on; syncAmbient(); }
+
+export function setVolume(v) {
+  const n = Number(v);
+  vol = Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.7;
+  if (master) master.gain.value = 0.2 * vol;
+}
+
+export function setAmbient(on) { ambientOn = !!on; syncAmbient(); }
+export function setPageVisible(on) { pageVisible = !!on; syncAmbient(); }
+export function audioInfo() {
+  return { enabled, vol, ambient: ambientOn, visible: pageVisible, running: !!(ctx && ctx.state === 'running'), ambientPlaying: !!amb };
+}
 
 export function unlock() {
   if (!ctx) {
     try {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       master = ctx.createGain();
-      master.gain.value = 0.2;
+      master.gain.value = 0.2 * vol;
       master.connect(ctx.destination);
     } catch (e) { ctx = null; }
   }
-  if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+  if (ctx && ctx.state === 'suspended') ctx.resume().then(syncAmbient, () => {});
+  syncAmbient();
 }
 
 function tone(freq, dur, { type = 'sine', gain = 0.5, to = null, delay = 0 } = {}) {
@@ -38,6 +61,47 @@ function gate(key, ms) {
   return true;
 }
 
+// ── ambient layer: a looped brown-noise hush through a low-pass, with a slow breathing gain
+// and every few seconds one small soft bubble.
+function startAmbient() {
+  if (amb || !ctx || ctx.state !== 'running') return;
+  try {
+    const len = Math.floor(ctx.sampleRate * 4);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    let b = 0;
+    for (let i = 0; i < len; i++) { const w = nextRnd() * 2 - 1; b = (b + 0.02 * w) / 1.02; d[i] = b * 3.0; }
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 340; lp.Q.value = 0.6;
+    const g = ctx.createGain(); g.gain.value = 0.55;
+    const lfo = ctx.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = 0.06;
+    const lfoG = ctx.createGain(); lfoG.gain.value = 0.18;
+    lfo.connect(lfoG); lfoG.connect(g.gain);
+    src.connect(lp); lp.connect(g); g.connect(master);
+    src.start(); lfo.start();
+    amb = { src, lfo, g };
+    const bubble = () => {
+      if (!amb) return;
+      if (enabled && ambientOn && pageVisible && ctx && ctx.state === 'running') {
+        const f = 420 + nextRnd() * 320;
+        tone(f, 0.14, { type: 'sine', gain: 0.05 + nextRnd() * 0.03, to: f * (1.7 + nextRnd() * 0.5) });
+      }
+      ambTimer = setTimeout(bubble, 1800 + nextRnd() * 3200);
+    };
+    clearTimeout(ambTimer);
+    ambTimer = setTimeout(bubble, 1400);
+  } catch (e) { amb = null; }
+}
+function stopAmbient() {
+  clearTimeout(ambTimer); ambTimer = 0;
+  if (!amb) return;
+  try { amb.src.stop(); amb.lfo.stop(); amb.src.disconnect(); amb.lfo.disconnect(); amb.g.disconnect(); } catch (e) { /* ignore */ }
+  amb = null;
+}
+function syncAmbient() {
+  if (ctx && ctx.state === 'running' && enabled && ambientOn && pageVisible) startAmbient();
+  else stopAmbient();
+}
+
 export const sfx = {
   feed() { if (gate('feed', 50)) { tone(620, 0.12, { type: 'triangle', gain: 0.35, to: 300 }); tone(180, 0.08, { type: 'sine', gain: 0.3, delay: 0.1 }); } },
   eat() { if (gate('eat', 70)) tone(900 + Math.random() * 500, 0.07, { type: 'square', gain: 0.12, to: 1500 }); },
@@ -50,4 +114,15 @@ export const sfx = {
   remove() { tone(700, 0.18, { type: 'triangle', gain: 0.22, to: 200 }); },
   pop() { if (gate('pop', 40)) tone(560, 0.07, { type: 'sine', gain: 0.3, to: 1180 }); },
   dig() { tone(880, 0.08, { type: 'triangle', gain: 0.24 }); tone(1320, 0.14, { type: 'triangle', gain: 0.2, delay: 0.07 }); },
+  // 金币进出的清脆声
+  buy() { tone(1319, 0.06, { type: 'triangle', gain: 0.24 }); tone(1760, 0.14, { type: 'triangle', gain: 0.2, delay: 0.06 }); },
+  sell() { tone(1175, 0.08, { type: 'triangle', gain: 0.22, to: 880 }); tone(880, 0.12, { type: 'triangle', gain: 0.18, delay: 0.07 }); },
+  coin() { if (gate('coin', 60)) { tone(1568, 0.05, { type: 'sine', gain: 0.18 }); tone(2093, 0.1, { type: 'sine', gain: 0.14, delay: 0.05 }); } },
+  // 小鱼孵化 / 变异 / 图鉴集齐 / 引导完成
+  hatch() { [659, 784, 988, 1319].forEach((f, i) => tone(f, 0.14, { type: 'triangle', gain: 0.2, delay: i * 0.07 })); },
+  mutate() { [1047, 1319, 1568, 2093].forEach((f, i) => tone(f, 0.16, { type: 'sine', gain: 0.16, delay: i * 0.05 })); },
+  fanfare() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i === 3 ? 0.34 : 0.18, { type: 'triangle', gain: 0.22, delay: i * 0.1 })); },
+  // 留影快门 / 锁定
+  shutter() { if (gate('shutter', 120)) { tone(1700, 0.025, { type: 'square', gain: 0.12 }); tone(700, 0.05, { type: 'square', gain: 0.09, delay: 0.035 }); } },
+  lock() { tone(520, 0.05, { type: 'square', gain: 0.1 }); tone(780, 0.06, { type: 'square', gain: 0.1, delay: 0.05 }); },
 };

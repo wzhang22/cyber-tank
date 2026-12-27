@@ -193,7 +193,7 @@ body.has-panel #palette{display:none}
 #settings .btns{margin-top:12px}
 #settings .btns button{min-width:74px;white-space:nowrap}
 
-#toast{position:fixed;left:50%;top:52px;transform:translateX(-50%);padding:6px 18px;font-size:12px;z-index:40;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;border-radius:999px}
+#toast{position:fixed;left:50%;top:52px;transform:translateX(-50%);padding:6px 18px;font-size:12px;z-index:55;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;border-radius:999px}
 #toast.show{opacity:1}
 
 /* 回来啦: what happened while the tank was closed; it never blocks the tank */
@@ -221,7 +221,7 @@ body.has-panel #palette{display:none}
 
 #peek{position:fixed;right:8px;top:8px;z-index:45;border:0;background:transparent;color:var(--a);opacity:.35;font-size:18px;display:none}
 body.clean #peek{display:block}
-body.clean #bar,body.clean #modes,body.clean #hint,body.clean #palette,body.clean #info,body.clean #settings,body.clean #goals,body.clean #roster,body.clean #shop,body.clean #codex,body.clean #toast,body.clean #back{display:none!important}
+body.clean #bar,body.clean #modes,body.clean #hint,body.clean #palette,body.clean #info,body.clean #settings,body.clean #goals,body.clean #roster,body.clean #shop,body.clean #codex,body.clean #toast,body.clean #back,body.clean #coach{display:none!important}
 
 @media (max-width:760px){#bar .brand span{display:none}#stat{gap:8px}#palette{width:178px}#info{width:198px}#modes button{width:58px}}
 @media (max-height:520px){#hint{display:none}#modes button{height:44px}#modes button svg{width:18px;height:18px}#palette{max-height:calc(100% - 110px)}#help .box{width:min(760px,94%);padding:10px 14px}#help h3{font-size:14px;margin-bottom:4px}#help li{margin:2px 0;font-size:12px;line-height:1.35}#help .go{margin-top:8px}#dlg .box{padding:10px 14px}#dlg textarea{height:92px}}
@@ -230,6 +230,94 @@ body.clean #bar,body.clean #modes,body.clean #hint,body.clean #palette,body.clea
 body.touch .win button{width:40px;height:32px}
 body.touch .win button svg{width:17px;height:17px}
 body.touch #peek{font-size:24px;padding:8px 12px;opacity:.6}
+
+/* 新手引导条 */
+#coach{position:fixed;left:50%;bottom:112px;transform:translateX(-50%);z-index:36;display:none;align-items:center;gap:10px;padding:8px 10px 8px 14px;max-width:min(470px,calc(100vw - 20px))}
+#coach.show{display:flex}
+#coach .tx{min-width:0;flex:1}
+#coach .tx i{display:block;font-style:normal;font-size:10px;letter-spacing:2px;color:var(--a)}
+#coach .tx span{display:block;font-size:12px;line-height:1.45}
+#coach button{flex:none;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-size:12px;color:var(--dim);white-space:nowrap}
+#coach button:hover{color:var(--txt)}
+#coach #coachDo{border-color:var(--a);color:var(--a);background:color-mix(in srgb,var(--a) 14%,transparent)}
+
+/* 留影：工具栏和照片弹层 */
+#photoBar{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:30;display:none;align-items:center;gap:6px;padding:6px;border-radius:999px}
+body.photo #photoBar{display:flex}
+#photoBar button{display:flex;align-items:center;gap:6px;padding:8px 16px;border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:999px;font-size:13px;white-space:nowrap}
+#photoBar button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#photoBar #photoSnap{border-color:var(--a);color:var(--a);background:color-mix(in srgb,var(--a) 16%,transparent)}
+body.photo #bar,body.photo #modes,body.photo #hint,body.photo #palette,body.photo #info,body.photo #settings,body.photo #goals,body.photo #roster,body.photo #shop,body.photo #codex,body.photo #coach,body.photo #back,body.photo #peek,body.photo #cxBig,body.photo #dlg,body.photo #help{display:none!important}
+#shot{position:fixed;inset:0;z-index:44;display:none;place-items:center;background:rgba(2,4,10,.72)}
+#shot.show{display:grid}
+#shot .box{width:min(560px,92%);max-height:calc(100% - 16px);padding:10px 12px;display:flex;flex-direction:column}
+#shotImg{display:block;width:100%;max-height:calc(100vh - 170px);object-fit:contain;border-radius:10px;background:#04060e;-webkit-touch-callout:default}
+#shot .btns{margin-top:10px;flex:none}
+
+/* 图鉴：筛选工具条、进度条、集齐奖励和大图弹层 */
+.cxtool{display:flex;align-items:center;gap:6px;margin:4px 0 2px}
+.cxtool .seg{flex:1}
+.cxtool input{width:92px;flex:none;padding:4px 8px;border:1px solid var(--line);border-radius:999px;background:rgba(0,0,0,.25);color:var(--txt);font:12px var(--font);outline:none;-webkit-user-select:text;user-select:text}
+.cxtool input:focus{border-color:var(--a)}
+.cxtool input::placeholder{color:var(--dim)}
+.sec{display:flex;align-items:center;gap:8px}
+.sec>span{white-space:nowrap}
+.sec>em{font-style:normal;font:10px Consolas,monospace;color:var(--dim)}
+.sec>.pbar{flex:1;min-width:26px;height:4px;background:rgba(255,255,255,.08);overflow:hidden;border-radius:999px}
+.sec>.pbar b{display:block;height:100%;width:0;background:var(--a);box-shadow:0 0 6px var(--a);border-radius:999px}
+.cxsets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:6px 0 2px}
+.cxset{display:flex;align-items:center;gap:5px;min-width:0;padding:4px 6px;border:1px solid var(--line);border-radius:9px;background:rgba(255,255,255,.03);font-size:11px}
+.cxset i{flex:none;font-style:normal;color:var(--dim)}
+.cxset b{flex:1;min-width:0;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dim)}
+.cxset .coin{flex:none;font:10px Consolas,monospace;color:var(--a)}
+.cxset.done{border-color:color-mix(in srgb,#7bffb2 40%,var(--line))}
+.cxset.done i{color:#7bffb2}
+.cxset.done b{color:var(--txt)}
+.cxset.done .coin{color:#7bffb2}
+#cxBig{position:fixed;inset:0;z-index:48;display:none;place-items:center;background:rgba(2,4,10,.66)}
+#cxBig.show{display:grid}
+#cxBig .box{width:min(400px,90%);max-height:calc(100% - 16px);overflow:auto;padding:12px 14px;scrollbar-width:thin;overscroll-behavior:contain}
+#cxBig .bigart{position:relative;aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:radial-gradient(120% 100% at 50% 40%,#16264a 0%,#0a1226 58%,#04060e 100%);display:grid;place-items:center}
+#cxBig .bigart img{display:block;width:100%;height:100%;object-fit:contain}
+#cxBig .bigart.unk img{filter:grayscale(1) brightness(.32) contrast(.75);opacity:.75}
+#cxBig .bigart .q{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:40px;color:var(--dim);opacity:.6;text-shadow:0 0 12px rgba(0,0,0,.8)}
+#cxBig .bigart .ph{display:block;width:100%;height:100%;background:linear-gradient(135deg,rgba(255,255,255,.05),rgba(255,255,255,.01))}
+#cxBig .bigart.deco{background:radial-gradient(120% 100% at 50% 35%,color-mix(in srgb,var(--c) 28%,#0a1226),#050811 75%)}
+#cxBig .bigart.deco i{font-style:normal;font-size:64px;color:var(--c);text-shadow:0 0 18px var(--c),0 0 40px color-mix(in srgb,var(--c) 50%,transparent)}
+#cxBig .bigart.deco.unk i{color:#5d6c92;text-shadow:none}
+#cxBig .cxbmeta{display:flex;align-items:center;gap:8px;margin:8px 0 4px;font-size:11px;color:var(--dim)}
+#cxBig .cxbmeta .unk{color:#ffb020}
+#cxBig .cxbtext{margin:4px 0;font-size:12px;color:var(--txt)}
+#cxBig .cxbhow{margin:4px 0 0;font-size:11px;line-height:1.5;color:var(--dim)}
+
+/* 鱼店：买回刚刚卖掉的鱼；设置：音量滑杆 */
+.bbrow{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;margin-bottom:4px;border:1px dashed color-mix(in srgb,#ffd76a 45%,var(--line));background:color-mix(in srgb,#ffd76a 6%,transparent);text-align:left;border-radius:var(--r2)}
+.bbrow:hover{background:color-mix(in srgb,#ffd76a 12%,transparent)}
+.bbrow.poor{opacity:.6}
+.bbrow .dot{width:9px;height:9px;flex:none;border-radius:50%;background:currentColor;box-shadow:0 0 6px currentColor}
+.bbrow .tx{flex:1;min-width:0}
+.bbrow .tx b{display:block;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bbrow .tx small{display:block;color:var(--dim);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bbrow .coin{font:11px Consolas,monospace;color:#ffd76a;flex:none}
+input.vol{flex:1;min-width:0;height:18px;accent-color:var(--a);background:transparent;cursor:pointer}
+.volv{flex:none;width:38px;text-align:right;font:11px Consolas,monospace;color:var(--dim)}
+
+/* 窄屏手机上标题栏按钮更多：把触摸按钮收窄一点，保证全部装得下 */
+@media (max-width:520px){
+  body.touch .win button{width:30px;height:30px}
+  body.touch .win button svg{width:15px;height:15px}
+  body.touch .win #btnShop{width:auto;padding:0 5px;gap:3px}
+  #bar{gap:6px}
+  #bar .brand b{font-size:13px;letter-spacing:1px}
+  #coach{top:46px;bottom:auto;left:10px;right:10px;transform:none;max-width:none}
+  #coach.show ~ #toast{top:108px}
+  #cxBig .bigart{aspect-ratio:16/9}
+}
+@media (max-height:520px){
+  #coach{bottom:78px}
+  #shotImg{max-height:calc(100vh - 130px)}
+  #cxBig .bigart{aspect-ratio:16/7}
+}
 </style>
 </head>
 <body>
@@ -247,6 +335,7 @@ body.touch #peek{font-size:24px;padding:8px 12px;opacity:.6}
     <button id="btnRoster" title="鱼的名册"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
     <button id="btnShop" title="鱼店"><svg viewBox="0 0 24 24"><path d="M4 9h16l-1.6-5H5.6z"/><path d="M5 9v10h14V9"/><path d="M9 19v-5h6v5"/></svg><i class="coin">◈</i><b id="stCoins">0</b></button>
     <button id="btnCodex" title="图鉴"><svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M8 4v16"/></svg></button>
+    <button id="btnPhoto" title="留影（P）"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.2"/></svg></button>
     <button id="btnFull" class="web-only" title="全屏"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button id="btnPin" class="host-only" title="窗口置顶"><svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6 3 3v2H7v-2l3-3zM12 14v7"/></svg></button>
     <button id="btnMin" class="host-only" title="最小化"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
@@ -258,6 +347,7 @@ body.touch #peek{font-size:24px;padding:8px 12px;opacity:.6}
 <aside id="palette" class="panel"></aside>
 <aside id="info" class="panel"></aside>
 <div id="hint" class="panel"></div>
+<div id="coach" class="panel"></div>
 <nav id="modes" class="panel"></nav>
 <div id="toast" class="panel"></div>
 <aside id="back" class="panel"><div class="hd"><b>回来啦</b><button class="x" id="backX" title="关闭">✕</button></div><div class="sub" id="backSub"></div><ul id="backList"></ul></aside>
@@ -266,6 +356,13 @@ body.touch #peek{font-size:24px;padding:8px 12px;opacity:.6}
 <aside id="roster" class="panel"></aside>
 <aside id="shop" class="panel"></aside>
 <aside id="codex" class="panel"></aside>
+
+<div id="cxBig">
+  <div class="box panel">
+    <div class="hd"><b id="cxBigName"></b><button class="x" id="cxBigX" title="关闭">✕</button></div>
+    <div id="cxBigBody"></div>
+  </div>
+</div>
 
 <div id="dlg">
   <div class="box panel">
@@ -287,14 +384,18 @@ body.touch #peek{font-size:24px;padding:8px 12px;opacity:.6}
       <li><b>装饰</b>：选好装饰后点击缸底放置；拖动可移动，滚轮或 Q / E 旋转，点选后可缩放、换色、卖出。每件装饰会给游到附近的鱼加成。</li>
       <li><b>逗鱼</b>：移动鼠标，鱼会跟着游过来；点击鱼可以抚摸它。每条鱼有<b>性格</b>（贪吃、害羞、活泼、粘人、慵懒），待在一起的鱼会结成<b>伙伴</b>。</li>
       <li><b>领航鱼与繁殖</b>：成鱼可以当<b>领航鱼</b>，小鱼会跟着它并长得更快；两条<b>亲近</b>以上的成鱼靠在一起会产卵，孵出的小鱼是下一代，有小概率<b>变异</b>（异色、白化、巨型、荧光、金箔、幽灵、流光），卖价翻倍。</li>
-      <li>标题栏的 <b>★</b> 是今日目标（完成有金币），<b>☰</b> 是鱼的名册，<b>商店</b> 图标是鱼店，书本图标是<b>图鉴</b>（每条鱼种、装饰和变异都是一张卡片，有预览图、稀有度和简介；解锁有奖励）。</li>
+      <li>标题栏的 <b>★</b> 是今日目标（完成有金币），<b>☰</b> 是鱼的名册，<b>商店</b> 图标是鱼店，书本图标是<b>图鉴</b>（每条鱼种、装饰和变异都是一张卡片，有预览图、稀有度和简介；解锁有奖励；可以筛选、搜索，点卡片看大图，集齐一组还有额外奖励）。</li>
+      <li><b>留影</b>：点标题栏的相机图标（或按 <b>P</b>）收起界面，只留下「拍照」和「退出留影」，拖动可以换个角度；拍完可以保存图片、接着拍或退出。</li>
+      <li><b>卖鱼和买回</b>：信息卡里可以<b>锁定</b>一条鱼，锁上之后不会被误卖；卖掉的鱼会留在鱼店的「刚刚卖掉的」里，按原价可以原样买回来（亲密、成长和伙伴都还在）。鱼店每天 0 点刷新，面板上写着还有多久。</li>
+      <li><b>声音</b>：设置里可以开关声音、拖动<b>音量</b>滑杆，也可以单独开关水下的<b>环境音</b>。</li>
       <li>鱼会慢慢变饿，但<b>不会死</b>。饿了会游到缸前讨食，也可以打开“自动喂食”。</li>
       <li><b>它们的小动作</b>：鱼养熟了会自己游到前玻璃<b>贴贴</b>；鼠标在缸上停一会儿，亲近的鱼会<b>靠过来</b>；鱼会<b>打盹</b>（头顶冒 Zz），会两两<b>绕圈、追逐、吐泡泡打招呼</b>，也会<b>钻拱门、停在宝箱上、藏进水草</b>。摸鱼的反应随亲密升级：陌生的鱼会躲一下，挚友会转着圈来蹭玻璃。</li>
-      <li><b>小把戏</b>：鱼混到「<b>亲近</b>」会学会一个小把戏（转圈、翻滚、翻跟头、吐泡泡圈），之后会自己想起来就表演一段；<b>伙伴</b>在旁边的话会跟着一起做，平时也爱结伴同游。</li>
-      <li><b>敲缸和小惊喜</b>：在观赏或逗鱼里，点一下空白水面像<b>敲敲玻璃</b>，亲近的鱼会游过来看看。缸里时不时会冒出一簇<b>亮泡泡</b>，点破得金币、整簇戳破还有额外奖励；缸底偶尔会<b>闪光</b>，点一下挖到一小袋金币。这些都会自己出现、自己消失，不玩也不会少任何东西。</li>
+      <li><b>小把戏</b>：鱼长成<b>成鱼</b>并且混到「<b>亲近</b>」才会学会一个小把戏（转圈、翻滚、翻跟头、吐泡泡圈；贴底的鱼只会转圈、翻滚和吐泡泡圈），之后会自己想起来就表演一段；<b>伙伴</b>在旁边的话会跟着一起做，平时也爱结伴同游。</li>
+      <li><b>敲缸和小惊喜</b>：在观赏或逗鱼里，点一下空白水面像<b>敲敲玻璃</b>，亲近的鱼会游过来看看。摆上<b>气泡柱、全息珊瑚或量子传送门</b>之后，缸里每隔一分钟左右会在它旁边冒出一簇<b>亮泡泡</b>，点破得金币、整簇戳破还有额外奖励；摆上<b>沉没宝箱、遗迹石柱或电路石板</b>之后，缸底偶尔会<b>闪光</b>，点一下挖到一小袋金币。这些都会自己出现、自己消失，不玩也不会少任何东西。</li>
+      <li><b>鱼的速度和贴底鱼</b>：不同鱼种快慢差得很明显——旗鱼、飞鱼、剑鱼游得飞快，金鱼、神仙鱼、海马慢悠悠的。<b>荧光虾虎鱼、机械蟹、电路鲶鱼、霓虹娃娃鱼、光纤鳗</b>一直贴着缸底游动或爬行，不会满缸乱窜。</li>
       <li><b>回来啦</b>：离开一阵再回来，会有一张小结，鱼会到前玻璃迎接。每次导入存档或重置鱼缸前都会留一份备份，设置里可以<b>恢复上一版</b>；读不懂的存档不会被覆盖，原文会保留。</li>
       <li><b>鱼缸可以变大</b>：设置里有一栏「鱼缸」，攒够金币就能把标准缸换成宽屏缸、巨缸——玻璃缸真的会变大，能养的鱼和摆的装饰也更多。缸只会变大不会变小，里面的东西不会动。</li>
-      <li>快捷键：<b>1–5</b> 切换模式，<b>F</b> 随机投喂，<b>H</b> 隐藏界面，<b>R</b> 复位视角，<b>Del</b> 卖出选中的装饰。</li>
+      <li>快捷键：<b>1–5</b> 切换模式，<b>F</b> 随机投喂，<b>H</b> 隐藏界面，<b>R</b> 复位视角，<b>P</b> 留影，<b>Esc</b> 关闭当前的面板或退出留影，<b>Del</b> 卖出选中的装饰。</li>
       <li class="touch-only">触屏：单指拖动旋转视角，<b>双指捏合</b>缩放；标题栏右侧的三个按钮分别是复位视角、随机投喂、隐藏界面（隐藏后点右上角 ◈ 恢复）。</li>
     </ul>
     <div class="go"><button id="helpGo">开始养鱼</button></div>
@@ -302,6 +403,19 @@ body.touch #peek{font-size:24px;padding:8px 12px;opacity:.6}
 </div>
 
 <button id="peek" title="显示界面（H）">◈</button>
+
+<div id="photoBar" class="panel">
+  <button id="photoSnap" title="拍下这一张"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13.5" r="3.2"/></svg><span>拍照</span></button>
+  <button id="photoExit" title="退出留影（Esc）"><span>退出留影</span></button>
+</div>
+
+<div id="shot">
+  <div class="box panel">
+    <div class="hd"><b>留影</b><button class="x" id="shotClose" title="回到留影（继续拍）">✕</button></div>
+    <img id="shotImg" alt="留影" draggable="false">
+    <div class="btns"><button id="shotSave">保存图片</button><button id="shotAgain">继续拍</button><button id="shotExit">退出留影</button></div>
+  </div>
+</div>
 
 <div id="veil"><div class="boot"><i></i><span id="veilMsg">正在注入水体…</span></div></div>
 <script>/*__BUNDLE__*/</script>

@@ -23,6 +23,13 @@ export function readSave() {
   return { data, raw, broken: !!raw && !data };
 }
 
+// how big the save is in bytes (shown in 设置 → 关于)
+export function saveSize() {
+  const raw = get(KEY);
+  if (!raw) return 0;
+  try { return new TextEncoder().encode(raw).length; } catch (e) { return raw.length; }
+}
+
 export function readBackup() {
   const data = parse(get(BAK));
   return data ? { data, at: data.savedAt || 0 } : null;

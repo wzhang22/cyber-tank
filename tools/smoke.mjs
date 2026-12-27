@@ -75,6 +75,15 @@ check('the help panel leaves the title bar usable', await page.evaluate(() => {
 }));
 await page.click('#helpGo');
 check('开始养鱼 closes the help', !(await page.evaluate(() => document.getElementById('help').classList.contains('show'))));
+// closing the first-launch help starts the four-step rookie guide; skip it here so it does not
+// move the purse while the coin arithmetic below is exact (the full guide is checked at the end)
+await sleep(150);
+const coach0 = await page.evaluate(() => { const c = document.getElementById('coach'); return { open: c.classList.contains('show'), text: c.textContent }; });
+check('closing the first-launch help starts the four-step rookie guide', coach0.open && /放鱼/.test(coach0.text) && /1\/4/.test(coach0.text), JSON.stringify(coach0));
+await page.click('#coachSkip');
+await sleep(150);
+const coach1 = await page.evaluate(() => ({ open: document.getElementById('coach').classList.contains('show'), done: window.__tank.state.guideDone, step: window.__tank.guideStep(), coins: window.__tank.state.coins }));
+check('跳过 closes the guide and pays nothing', !coach1.open && coach1.done && coach1.step === -1 && coach1.coins === a.coins, JSON.stringify(coach1));
 
 // ── buying a fish costs coins
 // Today's goals can pay out in the middle of a purchase, which would make exact coin arithmetic
@@ -587,6 +596,7 @@ const bond = await page.evaluate(() => {
   // partners drift back together; an unbonded pair in the same spot flies apart
   const run = (bonded) => {
     const p = mk(2), q = mk(0);
+    p.sat = q.sat = 25;                                               // 刚好不饿、又够不上「凑到一起玩」的门槛（30），免得随机社交打乱轨迹
     t.fish.length = 0; t.fish.push(p, q);
     if (bonded) { p.bond = q.id; q.bond = p.id; }
     const seq = [0.99, 0.01, 0.99, 0.01, 0.01, 0.99, 0.01, 0.99];     // two fish, two opposite corners
@@ -1102,7 +1112,7 @@ check('恢复上一版 brings back the tank from before the last import',
   && safety.after.fish === safety.before.fish && safety.after.coins === safety.before.coins && safety.after.name === '备份鱼', JSON.stringify(safety));
 
 const BROKEN = '{"v":1,"fish":[{"sp":"koi","name":"坏掉';
-await page.evaluateOnNewDocument((raw) => { localStorage.setItem('cybertank.save.v1', raw); }, BROKEN);
+const badScript = await page.evaluateOnNewDocument((raw) => { localStorage.setItem('cybertank.save.v1', raw); }, BROKEN);
 await page.reload({ waitUntil: 'load' });
 await ready();
 await sleep(900);
@@ -1123,6 +1133,8 @@ await sleep(600);
 const recovered = await page.evaluate(() => ({ dlg: document.getElementById('dlg').classList.contains('show'), fish: window.__tank.fish.length, name: window.__tank.fish[0] && window.__tank.fish[0].name, coins: window.__tank.state.coins }));
 check('the notice offers the previous version, and one click restores it',
   !recovered.dlg && recovered.fish === 1 && recovered.name === '备份鱼' && recovered.coins >= 321, JSON.stringify(recovered));
+// 这个注入脚本会在每次导航时把坏存档写回去，只属于上面这一项检查，做完就摘掉
+await page.removeScriptToEvaluateOnNewDocument(badScript.identifier);
 
 // ── a save whose positions are missing or not numbers (JSON has no NaN, it becomes null) must
 // still give back every fish, and a long run must never produce a position that is not a number
@@ -1562,22 +1574,131 @@ const dig1 = await page.evaluate((c0) => {
 check('a sparkle on the floor pays a few coins with a real click',
   dig1.coins >= 4 && dig1.coins <= 9 && dig1.left === 0, JSON.stringify(dig1));
 
-// ── 随缘出现：不用管它们也会按计时冒出来；飘走的泡泡不扣任何东西
+// ── 随缘出现：要先摆上对应的装饰才会冒；出现的位置就在那件装饰旁边；飘走的泡泡不扣任何东西；
+// 频率也调低了（BUBBLE_EVERY 45～95 秒、DIG_EVERY 75～140 秒）
 const auto = await page.evaluate(() => {
   const t = window.__tank;
   t.resetPlay();
-  const c0 = t.state.coins, p0 = t.fx.pops.filter((b) => !b.dead).length, g0 = t.fx.digs.length;
+  const c0 = t.state.coins, p0 = t.fx.pops.filter((b) => !b.dead).length, g0 = t.fx.digs.filter((g) => !g.dead).length;
+  // ① 空的缸：到点了也什么都不会冒，计时器停在 0 等着装饰
   t.play.bubT = 0.001; t.play.digT = 0.001;
   t.frame(0.05);
-  const p1 = t.fx.pops.filter((b) => !b.dead).length, g1 = t.fx.digs.length, total = t.play.cluster.total;
+  const noDecor = { pops: t.fx.pops.filter((b) => !b.dead).length, digs: t.fx.digs.filter((g) => !g.dead).length, bubT: t.play.bubT, digT: t.play.digT };
+  // ② 只摆一件跟泡泡、闪光都无关的装饰（水草）：仍然不解锁
+  const kelp = t.addDecor('kelp', { x: 0, z: 0 });
+  t.play.bubT = 0.001; t.play.digT = 0.001;
+  t.frame(0.05);
+  const kelpOnly = { pops: t.fx.pops.filter((b) => !b.dead).length, digs: t.fx.digs.filter((g) => !g.dead).length };
+  t.decorSys.remove(kelp); t.resetPlay();
+  // ③ 摆上气泡柱和沉没宝箱：一簇泡泡和一点闪光只在它们旁边出现
+  const vent = t.addDecor('vent', { x: -3, z: -0.8 }), chest = t.addDecor('treasure', { x: 2.5, z: 0.6 });
+  t.play.bubT = 0.001; t.play.digT = 0.001;
+  t.frame(0.05);
+  const pops = t.fx.pops.filter((b) => !b.dead), digs = t.fx.digs.filter((g) => !g.dead);
+  const p1 = pops.length, g1 = digs.length, total = t.play.cluster.total;
+  const popD = pops.length ? Math.max(...pops.map((b) => Math.hypot(b.x - vent.x, b.z - vent.z))) : 99;
+  const digD = digs.length ? Math.hypot(digs[0].x - chest.x, digs[0].z - chest.z) : 99;
   // 让其中一颗自己漂出水面：这一簇的奖励没了，但金币一分不少
   const b = t.fx.pops.find((x) => !x.dead); b.y = 99;
   t.frame(1 / 30); t.frame(1 / 30);
-  return { c0, p0, p1, g0, g1, total, afterEscape: t.fx.pops.filter((x) => !x.dead).length, cluster: t.play.cluster.total, coins: t.state.coins - c0, popsDead: t.fx.pops.filter((x) => x.dead).length };
+  const out = {
+    c0, p0, g0, noDecor, kelpOnly, p1, g1, total, popD: +popD.toFixed(2), digD: +digD.toFixed(2),
+    afterEscape: t.fx.pops.filter((x) => !x.dead).length, cluster: t.play.cluster.total, coins: t.state.coins - c0,
+    every: [t.playCfg.BUBBLE_EVERY[0], t.playCfg.BUBBLE_EVERY[1], t.playCfg.DIG_EVERY[0], t.playCfg.DIG_EVERY[1]],
+    count: t.playCfg.BUBBLE_COUNT.slice(),
+  };
+  t.decorSys.remove(vent); t.decorSys.remove(chest); t.resetPlay();
+  out.clean = { pops: t.fx.pops.filter((x) => !x.dead).length, digs: t.fx.digs.filter((x) => !x.dead).length, decor: t.decor.length };
+  return out;
 });
-check('bubbles and floor sparkles show up on their own, and a bubble that floats away costs nothing',
-  auto.p0 === 0 && auto.p1 >= 3 && auto.total === auto.p1 && auto.g1 === auto.g0 + 1 && auto.afterEscape === auto.p1 - 1 && auto.cluster === 0 && auto.coins === 0,
+check('bubbles and floor sparkles need their decoration first, then show up beside it, and a bubble that floats away costs nothing',
+  auto.p0 === 0 && auto.g0 === 0 && auto.noDecor.pops === 0 && auto.noDecor.digs === 0 && auto.noDecor.bubT === 0 && auto.noDecor.digT === 0
+  && auto.kelpOnly.pops === 0 && auto.kelpOnly.digs === 0
+  && auto.p1 >= 3 && auto.p1 <= auto.count[1] && auto.total === auto.p1 && auto.g1 === 1 && auto.popD < 1.9 && auto.digD < 2.0
+  && auto.afterEscape === auto.p1 - 1 && auto.cluster === 0 && auto.coins === 0
+  && auto.every[0] >= 45 && auto.every[1] >= 90 && auto.every[2] >= 75 && auto.every[3] >= 130 && auto.clean.pops === 0 && auto.clean.digs === 0 && auto.clean.decor === 0,
   JSON.stringify(auto));
+
+// ── 1.5：鱼种速度差距、贴底鱼始终贴底、小把戏要成鱼才能学会
+const feel = await page.evaluate(() => {
+  const t = window.__tank, saved = t.fish.slice(), mine = [], out = {};
+  const only = (list) => { t.fish.length = 0; for (const f of list) t.fish.push(f); };
+  const add = (sp, o) => { const f = t.addFish(sp, { instant: true, sat: 100, ...o }); mine.push(f); return f; };
+  // ① 不同鱼种的实际速度（speedOf）拉开距离：旗鱼最快要 1.6 左右，金鱼 0.43，水母只有 0.13
+  const so = (id) => t.fishSys.speedOf(t.species.find((s) => s.id === id));
+  out.speed = { sail: so('sail'), sword: so('sword'), flying: so('flying'), gold: so('gold'), catfish: so('catfish'), jelly: so('jelly') };
+  // ② 贴底鱼：跟着高处的光标、被敲缸吸引、自由游动时都一直贴在缸底；普通鱼在同样的环境里会游上去
+  only([]);
+  const env = { food: [], decor: [], attractor: { x: 2, y: 4.2, z: 0, active: true }, idle: { active: false }, poke: { x: 0, y: 4.5, z: 0, active: true }, chasers: 0, leader: null, camera: t.camera };
+  out.bottom = {};
+  for (const id of ['goby', 'mech-crab', 'catfish', 'salamander', 'eel', 'gold']) {
+    const f = add(id, { gr: 999, aff: 0, x: -3, y: 1.0, z: 0 });
+    f.trickCd = 999; f.napCd = 999; f.retarget = 0;
+    only([f]);
+    let lo = 9, hi = -9, moved = 0, px = f.x, pz = f.z;
+    for (let i = 0; i < 360; i++) {
+      if (i === 120) env.attractor.active = false;              // 之后不再跟着光标，只剩敲缸和自由游动
+      t.fishSys.update(1 / 30, i / 30, env);
+      if (i >= 30) { lo = Math.min(lo, f.y); hi = Math.max(hi, f.y); moved += Math.hypot(f.x - px, f.z - pz); }
+      px = f.x; pz = f.z;
+    }
+    out.bottom[id] = { lo: +lo.toFixed(2), hi: +hi.toFixed(2), moved: +moved.toFixed(2), bottom: f.sp.bottom === true };
+  }
+  out.bottomIds = t.species.filter((s) => s.bottom).map((s) => s.id).sort();
+  for (const m of mine.splice(0)) { only([m]); t.fishSys.remove(m); }
+  // ③ 小把戏：幼鱼（哪怕已经亲近）学不会；长成成鱼的那一刻又已亲近，才当场学会并奖励 20 金币
+  const g = t.goals;
+  for (const it of g.describe().items) if (!it.done) g.bump(it.kind, 99);
+  g.checkAch({ fish: t.fish.length, decor: t.decor.length });
+  const fry = add('gold', { aff: 49, gr: 5, x: 0, y: 3, z: 0 });
+  only([fry]);
+  const c0 = t.state.coins;
+  fry.petCd = 0; t.fishSys.pet(fry);
+  out.fry = { adult: fry.growth >= fry.sp.growMax * 0.75, aff: fry.affection, trick: fry.trick, coins: t.state.coins - c0 };
+  fry.petCd = 0; t.fishSys.pet(fry);
+  out.stillFry = { trick: fry.trick };
+  const near = add('gold', { aff: 60, gr: 29.8, sat: 50, x: 0, y: 3, z: 0 });
+  only([near]);
+  const adultBefore = near.growth >= near.sp.growMax * 0.75, c1 = t.state.coins;
+  const env2 = { food: [{ x: near.x, y: near.y, z: near.z, dead: false, claims: 0 }], decor: [], attractor: { active: false }, idle: { active: false }, poke: { active: false }, chasers: 0, leader: null, camera: t.camera };
+  t.fishSys.update(1 / 30, 0, env2);
+  out.growToAdult = { adultBefore, adultAfter: near.growth >= near.sp.growMax * 0.75, trick: near.trick, valid: t.tricks.some((x) => x.id === near.trick), coins: t.state.coins - c1, toast: document.getElementById('toast').textContent };
+  // ④ 老存档：已经亲近的幼鱼读回来不补把戏；亲近的成鱼补上
+  for (const m of mine.splice(0)) { only([m]); t.fishSys.remove(m); }
+  only([]);
+  t.fishSys.load([{ id: 'oldfry', sp: 'gold', name: '小不点', aff: 60, gr: 5 }]);
+  const loadFry = { trick: t.fish[0].trick, adult: t.fish[0].growth >= t.fish[0].sp.growMax * 0.75 };
+  t.fishSys.remove(t.fish[0]);
+  t.fishSys.load([{ id: 'oldadult', sp: 'gold', name: '老伙计', aff: 60, gr: 40 }]);
+  const loadAdult = { trick: t.fish[0].trick, valid: t.tricks.some((x) => x.id === t.fish[0].trick) };
+  t.fishSys.remove(t.fish[0]);
+  out.load = { loadFry, loadAdult };
+  // ⑤ 贴底鱼不演「翻跟头」（会腾空），随机挑到的只能是另外三个
+  const bottomTricks = new Set();
+  for (let i = 0; i < 60; i++) {
+    const f = add('goby', { aff: 60, gr: 25, x: 0, y: 0.3, z: 0 });
+    bottomTricks.add(f.trick);
+    only([f]); t.fishSys.remove(f); mine.pop();
+  }
+  out.bottomTricks = [...bottomTricks].sort();
+  for (const m of mine.splice(0)) { only([m]); t.fishSys.remove(m); }
+  only(saved);
+  return out;
+});
+check('1.5 fish species differ clearly in speed, and the bottom dwellers stay on the tank floor',
+  feel.speed.sail > 1.55 && feel.speed.sword > 1.25 && feel.speed.flying > 1.4 && feel.speed.gold < 0.47 && feel.speed.catfish < 0.4 && feel.speed.jelly < 0.16
+  && feel.speed.sail / feel.speed.gold > 3.5 && feel.speed.sail / feel.speed.catfish > 4.2
+  && feel.bottomIds.join() === 'catfish,eel,goby,mech-crab,salamander'
+  && ['goby', 'mech-crab', 'catfish', 'salamander', 'eel'].every((id) => feel.bottom[id].bottom && feel.bottom[id].hi < 0.95 && feel.bottom[id].lo > 0.1 && feel.bottom[id].moved > 1)
+  && feel.bottom.gold.bottom === false && feel.bottom.gold.hi > 2.4,
+  JSON.stringify({ speed: feel.speed, bottom: feel.bottom, ids: feel.bottomIds }));
+check('1.5 a trick is only learned by an adult fish at 亲近, and old saves back-fill only adults',
+  feel.fry.adult === false && feel.fry.aff >= 50 && feel.fry.trick === null && feel.fry.coins === 0
+  && feel.stillFry.trick === null
+  && feel.growToAdult.adultBefore === false && feel.growToAdult.adultAfter && feel.growToAdult.valid && feel.growToAdult.coins === 20 && /学会了小把戏/.test(feel.growToAdult.toast)
+  && feel.load.loadFry.adult === false && feel.load.loadFry.trick === null && feel.load.loadAdult.valid
+  && feel.bottomTricks.join() === 'bubbles,roll,spin',
+  JSON.stringify({ fry: feel.fry, stillFry: feel.stillFry, grown: feel.growToAdult, load: feel.load, bottomTricks: feel.bottomTricks }));
 
 // ── 1.4 的四种新变异：外观、透明材质与卖价；变异按稀有度加权掉落
 // （放在最后跑：这几项会造鱼，消耗 Math.random，不打扰前面那些依赖随机种子的检查）
@@ -1615,6 +1736,362 @@ check('mutations roll by rarity: common 6, rare 3, epic 1',
   muts14.roll.hue === 600 && muts14.roll.albino === 300 && muts14.roll.giant === 300
   && muts14.roll.neon === 600 && muts14.roll.gold === 300 && muts14.roll.ghost === 100 && muts14.roll.rainbow === 100,
   JSON.stringify(muts14.roll));
+
+// ════════════════════════════════════════════════════════════════════════════
+// 1.5: codex filters / big plate / set rewards, lock & buy back, the full rookie guide,
+// 留影, the volume slider and the 关于 block, and the new fields in the save file.
+// ════════════════════════════════════════════════════════════════════════════
+
+// settle everything that could move the purse on its own, so the coin arithmetic below is exact
+await page.evaluate(() => {
+  const t = window.__tank, g = t.goals;
+  for (const it of g.describe().items) if (!it.done) g.bump(it.kind, 99);
+  g.checkAch({ fish: t.fish.length, decor: t.decor.length });
+});
+await sleep(700);
+
+// ── 图鉴：进度条、集齐奖励、筛选、搜索和大图
+await page.evaluate(() => { const t = window.__tank; t.earn(1000); t.previewAll(); });
+await page.click('#btnCodex');
+await sleep(300);
+const cx0 = await page.evaluate(() => {
+  const t = window.__tank, d = t.codexData();
+  return {
+    secs: document.querySelectorAll('#codex .sec').length,
+    pbars: document.querySelectorAll('#codex .sec .pbar').length,
+    sets: document.querySelectorAll('#codex .cxset').length,
+    setsDone: document.querySelectorAll('#codex .cxset.done').length,
+    wantSets: d.sets.length, wantDone: d.sets.filter((s) => s.done).length,
+    filter: !!document.getElementById('cxFilter'), search: !!document.getElementById('cxSearch'),
+    cards: document.querySelectorAll('#codex .cx-card').length,
+    got: document.querySelectorAll('#codex .cx-card.got').length,
+    wantGot: d.sp.filter((x) => x.got).length + d.decor.filter((x) => x.got).length + d.mut.filter((x) => x.got).length,
+  };
+});
+check('1.5 the codex keeps its three groups and gains progress bars, six set rewards and a filter bar',
+  cx0.secs === 3 && cx0.pbars === 3 && cx0.sets === 6 && cx0.sets === cx0.wantSets && cx0.setsDone === cx0.wantDone
+  && cx0.filter && cx0.search && cx0.cards === 54 && cx0.got === cx0.wantGot && cx0.got > 0,
+  JSON.stringify(cx0));
+await page.click('#cxFilter [data-cxf="got"]');
+await sleep(200);
+const cxGot = await page.evaluate(() => ({ cards: document.querySelectorAll('#codex .cx-card').length, allGot: [...document.querySelectorAll('#codex .cx-card')].every((c) => c.classList.contains('got')), on: document.querySelector('#cxFilter [data-cxf="got"]').classList.contains('on') }));
+await page.click('#cxFilter [data-cxf="unk"]');
+await sleep(200);
+const cxUnk = await page.evaluate(() => ({ cards: document.querySelectorAll('#codex .cx-card').length, noneGot: [...document.querySelectorAll('#codex .cx-card')].every((c) => !c.classList.contains('got')) }));
+await page.click('#cxFilter [data-cxf="all"]');
+await sleep(150);
+check('1.5 the codex filters to 已发现 and 未发现',
+  cxGot.cards === cx0.got && cxGot.allGot && cxGot.on && cxUnk.cards === 54 - cx0.got && cxUnk.noneGot, JSON.stringify({ cxGot, cxUnk }));
+const gotName = await page.evaluate(() => window.__tank.codexData().sp.find((x) => x.got).name);
+await page.click('#cxSearch');
+await page.type('#cxSearch', gotName.slice(0, 1));
+await sleep(250);
+const cxQ = await page.evaluate(() => ({
+  focus: document.activeElement && document.activeElement.id,
+  cards: document.querySelectorAll('#codex .cx-card').length,
+  names: [...document.querySelectorAll('#codex .cx-card.got b')].map((b) => b.textContent),
+}));
+check('1.5 searching the codex keeps the focus in the box and narrows the cards',
+  cxQ.focus === 'cxSearch' && cxQ.cards >= 1 && cxQ.cards < 54 && cxQ.names.length >= 1, JSON.stringify(cxQ));
+await page.evaluate(() => { const el = document.getElementById('cxSearch'); el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); });
+await sleep(150);
+await page.click('#codex .cx-card.got');
+await sleep(250);
+const bigGot = await page.evaluate(() => {
+  const el = document.getElementById('cxBig');
+  return {
+    open: el.classList.contains('show'), name: document.getElementById('cxBigName').textContent,
+    img: !!el.querySelector('.bigart img'), tip: (el.querySelector('.cxbtext') || {}).textContent || '',
+    how: (el.querySelector('.cxbhow') || {}).textContent || '', want: window.__tank.codexData().sp.find((x) => x.got).name,
+  };
+});
+check('1.5 clicking a card opens a plate with the big picture and where to find it',
+  bigGot.open && bigGot.name === bigGot.want && bigGot.img && bigGot.tip.length > 4 && /怎么遇到/.test(bigGot.how) && bigGot.how.length > 8, JSON.stringify(bigGot));
+await page.keyboard.press('Escape');
+await sleep(150);
+const bigClosed = await page.evaluate(() => ({ big: document.getElementById('cxBig').classList.contains('show'), codex: document.getElementById('codex').classList.contains('show') }));
+check('1.5 Esc closes the big plate and leaves the codex open', !bigClosed.big && bigClosed.codex, JSON.stringify(bigClosed));
+await page.click('#codex .cx-card:not(.got)');
+await sleep(250);
+const bigUnk = await page.evaluate(() => {
+  const el = document.getElementById('cxBig');
+  return { open: el.classList.contains('show'), name: document.getElementById('cxBigName').textContent, how: (el.querySelector('.cxbhow') || {}).textContent || '', text: (el.querySelector('.cxbtext') || {}).textContent || '' };
+});
+check('1.5 an unseen entry opens a hint of where to meet it',
+  bigUnk.open && bigUnk.name === '？？？' && /怎么遇到/.test(bigUnk.how) && bigUnk.how.length > 10 && /还没发现/.test(bigUnk.text), JSON.stringify(bigUnk));
+await page.keyboard.press('Escape');
+await sleep(120);
+await page.keyboard.press('Escape');
+await sleep(150);
+const closedCx = await page.evaluate(() => ({ codex: document.getElementById('codex').classList.contains('show'), big: document.getElementById('cxBig').classList.contains('show') }));
+check('1.5 Esc closes the codex again', !closedCx.codex && !closedCx.big, JSON.stringify(closedCx));
+
+// completing a set pays exactly once
+const setChk = await page.evaluate(() => {
+  const t = window.__tank;
+  const c0 = t.state.coins;
+  const list = t.species.filter((s) => s.rarity === 0 && !t.state.codex.sp[s.id]);
+  for (const s of list) t.discover('sp', s.id, true);
+  const d = t.codexData();
+  const after = t.state.coins;
+  const again = t.checkCodexSets();
+  return {
+    c0, delta: after - c0, wantPay: list.length * 10, listed: list.length, again: again.length, againCoins: t.state.coins - after,
+    setDone: d.sets.find((s) => s.id === 'sp0').done, claimed: t.state.codexSets.sp0 === 1, snap: !!t.snapshot().codexSets.sp0,
+    stillOpen: d.sets.filter((s) => !s.done && s.got >= s.total).map((s) => s.id), claims: Object.keys(t.state.codexSets).length,
+  };
+});
+check('1.5 finishing a set of the codex pays the set reward once, and only once',
+  setChk.listed === 11 && setChk.delta === setChk.wantPay + 80 && setChk.setDone && setChk.claimed && setChk.snap && setChk.again === 0 && setChk.againCoins === 0 && setChk.stillOpen.length === 0,
+  JSON.stringify(setChk));
+
+// ── 锁定 / 买回
+const lock0 = await page.evaluate(() => { const t = window.__tank, f = t.fish[0]; f.locked = false; t.select(f); return { id: f.id, name: f.name, price: t.sellPrice(f), coins: t.state.coins }; });
+await sleep(450);
+await page.click('#iLock');
+await sleep(300);
+const lock1 = await page.evaluate(() => {
+  const t = window.__tank, f = t.state.sel;
+  return { locked: !!f.locked, btn: document.getElementById('iLock').textContent, sellDisabled: document.getElementById('iSell').disabled, cls: document.getElementById('iLock').classList.contains('on'), toast: document.getElementById('toast').textContent };
+});
+check('1.5 锁定 locks the fish and disables its sell button', lock1.locked && lock1.btn === '已锁定' && lock1.sellDisabled && lock1.cls && /已锁定/.test(lock1.toast), JSON.stringify(lock1));
+const cLocked = (await info()).coins, fLocked = (await info()).fish;
+await page.click('#iSell');
+await sleep(120);
+await page.click('#iSell');
+await sleep(250);
+const stayed = await page.evaluate(() => ({ fish: window.__tank.fish.length, coins: window.__tank.state.coins }));
+check('1.5 a locked fish cannot be sold', stayed.fish === fLocked && stayed.coins === cLocked, JSON.stringify(stayed));
+await page.click('#iLock');
+await sleep(300);
+const unlock = await page.evaluate(() => ({ locked: !!window.__tank.state.sel.locked, btn: document.getElementById('iLock').textContent, sellDisabled: document.getElementById('iSell').disabled }));
+check('1.5 tapping 锁定 again unlocks the fish', !unlock.locked && unlock.btn === '锁定' && !unlock.sellDisabled, JSON.stringify(unlock));
+const cSell2 = (await info()).coins;
+await page.click('#iSell');
+await sleep(150);
+const fishAfterArm = (await info()).fish;
+await page.click('#iSell');
+await sleep(350);
+const sold1 = await page.evaluate(() => {
+  const t = window.__tank;
+  return { fish: t.fish.length, coins: t.state.coins, bb: t.state.buyback ? { name: t.state.buyback.name, price: t.state.buyback.price, id: t.state.buyback.entry.id } : null };
+});
+check('1.5 selling a fish keeps it in the shop for buying back',
+  fishAfterArm === sold1.fish + 1 && sold1.coins === cSell2 + lock0.price && sold1.bb && sold1.bb.price === lock0.price && sold1.bb.id === lock0.id, JSON.stringify({ cSell2, sold1 }));
+await page.click('#btnShop');
+await sleep(300);
+const bbUi = await page.evaluate(() => {
+  const b = document.querySelector('#shop [data-buyback]');
+  return { has: !!b, text: b ? b.textContent : '', offers: document.querySelectorAll('#shop .offer').length, reset: (document.getElementById('shopReset') || {}).textContent || '' };
+});
+check('1.5 the fish shop shows the refresh countdown and the fish just sold',
+  bbUi.has && /买回/.test(bbUi.text) && bbUi.offers === 3 && /刷新/.test(bbUi.reset) && bbUi.has !== undefined, JSON.stringify(bbUi));
+const bb1 = await page.evaluate((id) => {
+  const t = window.__tank, b = document.querySelector('#shop [data-buyback]');
+  const c0 = t.state.coins;
+  if (b) b.click();
+  const f = t.fish.find((x) => x.id === id);
+  return { c0, back: !!f, name: f ? f.name : '', fish: t.fish.length, coins: t.state.coins, bb: t.state.buyback, sel: t.state.sel === f, toast: document.getElementById('toast').textContent };
+}, lock0.id);
+await sleep(350);
+const bb2 = await page.evaluate(() => ({ fish: window.__tank.fish.length, coins: window.__tank.state.coins, bb: window.__tank.state.buyback, btn: !!document.querySelector('#shop [data-buyback]'), open: document.getElementById('shop').classList.contains('show') }));
+check('1.5 买回 brings the same fish back for the same price and is a one-time offer',
+  bb1.back && bb1.name === lock0.name && bb1.fish === 1 && bb1.coins === bb1.c0 - lock0.price && bb1.bb === null && bb1.sel && !bb2.btn && bb2.fish === 1 && bb2.bb === null && /买回了/.test(bb1.toast), JSON.stringify({ price: lock0.price, bb1, bb2 }));
+await page.keyboard.press('Escape');
+await sleep(150);
+
+// ── 新手引导：真实操作走完四步（放鱼 → 喂食 → 摸鱼 → 图鉴）并拿到奖励
+await page.evaluate(() => { const t = window.__tank; t.state.guideDone = false; });
+const guide0 = await page.evaluate(() => { const t = window.__tank; const r = t.startGuide(); const c = document.getElementById('coach'); return { r, step: t.guideStep(), open: c.classList.contains('show'), text: c.textContent, coins: t.state.coins }; });
+check('1.5 startGuide shows step 1 of 4 (放鱼)', guide0.r && guide0.step === 0 && guide0.open && /1\/4/.test(guide0.text) && /放鱼/.test(guide0.text), JSON.stringify(guide0));
+await page.click('#coachDo');
+await sleep(200);
+const gMode = await page.evaluate(() => ({ mode: window.__tank.state.mode, step: window.__tank.guideStep() }));
+check('1.5 去放鱼 switches to the fish mode', gMode.mode === 'fish' && gMode.step === 0, JSON.stringify(gMode));
+await page.click('#palette [data-fish="gold"]');
+await page.mouse.click(480, 330);
+await sleep(350);
+const gPlace = await page.evaluate(() => { const t = window.__tank; return { fish: t.fish.length, step: t.guideStep(), text: document.getElementById('coach').textContent, coins: t.state.coins }; });
+check('1.5 placing a fish moves the guide to step 2 (喂食)', gPlace.fish === 2 && gPlace.step === 1 && /2\/4/.test(gPlace.text) && /喂食/.test(gPlace.text) && gPlace.coins === guide0.coins - 30, JSON.stringify(gPlace));
+const gWrong = await page.evaluate(() => ({ r: window.__tank.guideEvent('codex'), step: window.__tank.guideStep() }));
+check('1.5 a guide event for another step is ignored', gWrong.r === false && gWrong.step === 1, JSON.stringify(gWrong));
+await page.click('#coachDo');
+await sleep(200);
+const gFeedMode = await page.evaluate(() => window.__tank.state.mode);
+await page.mouse.click(500, 300);
+await page.waitForFunction(() => window.__tank.guideStep() === 2, { timeout: 45000 });
+const gFeed = await page.evaluate(() => ({ mode: window.__tank.state.mode, step: window.__tank.guideStep(), text: document.getElementById('coach').textContent }));
+check('1.5 feeding the fish moves the guide to step 3 (逗鱼)', gFeedMode === 'feed' && gFeed.step === 2 && /3\/4/.test(gFeed.text) && /逗鱼/.test(gFeed.text), JSON.stringify({ gFeedMode, ...gFeed }));
+await page.click('#coachDo');
+await sleep(200);
+const petSpot = await page.evaluate(() => {
+  const t = window.__tank, f = t.fish[t.fish.length - 1], other = t.fish[0];
+  f.x = 0; f.y = 3; f.z = 0; f.gx = 0; f.gy = 3; f.gz = 0; f.target = null; f.retarget = 99; f.petCd = 0;
+  other.x = -3; other.y = 3.4; other.z = -1;
+  const p = t.screenOf(f);
+  return { x: p[0], y: p[1], mode: t.state.mode };
+});
+await page.mouse.click(petSpot.x, petSpot.y);
+await page.waitForFunction(() => window.__tank.guideStep() === 3, { timeout: 5000 });
+const gPet = await page.evaluate(() => ({ step: window.__tank.guideStep(), text: document.getElementById('coach').textContent, aff: window.__tank.fish[window.__tank.fish.length - 1].affection }));
+check('1.5 petting a fish in 逗鱼 moves the guide to step 4 (图鉴)', petSpot.mode === 'play' && gPet.step === 3 && /4\/4/.test(gPet.text) && /图鉴/.test(gPet.text) && gPet.aff > 0, JSON.stringify({ petSpot, gPet }));
+const gBeforeDone = (await info()).coins;
+await page.click('#coachDo');
+await sleep(300);
+const gDone = await page.evaluate(() => {
+  const t = window.__tank;
+  return { step: t.guideStep(), done: t.state.guideDone, coach: document.getElementById('coach').classList.contains('show'), codex: document.getElementById('codex').classList.contains('show'), coins: t.state.coins, toast: document.getElementById('toast').textContent, snap: t.snapshot().guideDone };
+});
+check('1.5 打开图鉴 finishes the guide, closes the bar and pays 30 coins',
+  gDone.step === -1 && gDone.done && !gDone.coach && gDone.codex && gDone.coins === gBeforeDone + 30 && /新手引导完成/.test(gDone.toast) && gDone.snap, JSON.stringify(gDone));
+await page.keyboard.press('Escape');
+await sleep(150);
+
+// ── 留影
+await page.keyboard.press('Digit1');
+await sleep(150);
+await page.click('#btnPhoto');
+await sleep(300);
+const ph0 = await page.evaluate(() => {
+  const vis = (id) => getComputedStyle(document.getElementById(id)).display !== 'none';
+  return { on: window.__tank.state.photo, body: document.body.classList.contains('photo'), bar: vis('photoBar'), hidden: !vis('bar') && !vis('modes') && !vis('codex') && !vis('info') && !vis('coach'), peek: !vis('peek'), sel: window.__tank.state.sel ? window.__tank.state.sel.kind : null };
+});
+check('1.5 the 留影 button hides the interface and shows the photo bar',
+  ph0.on && ph0.body && ph0.bar && ph0.hidden && ph0.peek && ph0.sel === null, JSON.stringify(ph0));
+const phAz0 = await page.evaluate(() => window.__tank.cam.tAz);
+await page.mouse.move(480, 340);
+await page.mouse.down();
+await page.mouse.move(560, 350, { steps: 6 });
+await page.mouse.up();
+await sleep(150);
+const phDrag = await page.evaluate(() => ({ az: window.__tank.cam.tAz, sel: window.__tank.state.sel, mode: window.__tank.state.mode, food: window.__tank.fx.food.length }));
+await page.keyboard.press('Digit4');
+await page.keyboard.press('KeyF');
+await page.keyboard.press('KeyH');
+await sleep(200);
+const phKeys = await page.evaluate(() => ({ az: window.__tank.cam.tAz, sel: window.__tank.state.sel, mode: window.__tank.state.mode, photo: window.__tank.state.photo, food: window.__tank.fx.food.length, clean: document.body.classList.contains('clean') }));
+check('1.5 in 留影 a drag only turns the camera and the other shortcuts are ignored',
+  Math.abs(phDrag.az - phAz0) > 0.05 && phDrag.sel === null && phKeys.sel === null && phKeys.mode === 'view' && phKeys.photo && phKeys.food === phDrag.food && !phKeys.clean, JSON.stringify({ phAz0, phDrag, phKeys }));
+await page.click('#photoSnap');
+await page.waitForFunction(() => { const i = document.getElementById('shotImg'); return document.getElementById('shot').classList.contains('show') && i.complete && i.naturalWidth > 0; }, { timeout: 10000 });
+const shot1 = await page.evaluate(() => {
+  const t = window.__tank, img = document.getElementById('shotImg');
+  return { open: document.getElementById('shot').classList.contains('show'), src: img.src.slice(0, 22), len: img.src.length, w: img.naturalWidth, h: img.naturalHeight, last: t.lastShot().length, photo: t.state.photo, toast: document.getElementById('toast').textContent };
+});
+check('1.5 拍照 captures the canvas into a PNG picture and shows it',
+  shot1.open && shot1.src === 'data:image/png;base64,' && shot1.len > 20000 && shot1.w > 200 && shot1.h > 150 && shot1.photo && shot1.last === shot1.len, JSON.stringify(shot1));
+const savedOk = await page.evaluate(() => {
+  const calls = [];
+  window.CTHost = { saveImage: (u) => { calls.push(u.length); return 'ok'; } };
+  const r1 = window.__tank.saveShot();
+  const r2 = window.__tank.saveShot();
+  delete window.CTHost;
+  return { r1, r2, calls, toast: document.getElementById('toast').textContent };
+});
+check('1.5 保存图片 hands the picture to the Android bridge and reports where it went',
+  savedOk.r1 === 'ok' && savedOk.r2 === 'ok' && savedOk.calls.length === 2 && savedOk.calls.every((n) => n > 20000) && /相册/.test(savedOk.toast), JSON.stringify({ ...savedOk, calls: savedOk.calls.map((n) => n > 20000) }));
+const savedBrowser = await page.evaluate(() => {
+  window.CTHost = { saveImage: () => 'fail' };                 // a bridge that could not write falls back to a download
+  const r = window.__tank.saveShot();
+  delete window.CTHost;
+  return { r, toast: document.getElementById('toast').textContent };
+});
+check('1.5 without a working bridge 保存图片 falls back to a browser download', savedBrowser.r === 'ok' && /图片已保存：赛博鱼缸-\d{8}-\d{6}\.png/.test(savedBrowser.toast), JSON.stringify(savedBrowser));
+await page.click('#shotAgain');
+await sleep(200);
+const again = await page.evaluate(() => ({ shot: document.getElementById('shot').classList.contains('show'), photo: window.__tank.state.photo, bar: getComputedStyle(document.getElementById('photoBar')).display !== 'none' }));
+check('1.5 继续拍 closes the picture and stays in 留影', !again.shot && again.photo && again.bar, JSON.stringify(again));
+await page.keyboard.press('KeyP');
+await sleep(250);
+const phOff = await page.evaluate(() => ({ photo: window.__tank.state.photo, body: document.body.classList.contains('photo'), bar: getComputedStyle(document.getElementById('bar')).display !== 'none', modes: getComputedStyle(document.getElementById('modes')).display !== 'none', photoBar: getComputedStyle(document.getElementById('photoBar')).display !== 'none' }));
+check('1.5 P leaves 留影 and brings the interface back', !phOff.photo && !phOff.body && phOff.bar && phOff.modes && !phOff.photoBar, JSON.stringify(phOff));
+await page.click('#btnPhoto');
+await sleep(200);
+await page.click('#photoExit');
+await sleep(200);
+const phExitBtn = await page.evaluate(() => window.__tank.state.photo);
+const phBack = await page.evaluate(() => { window.__tank.setPhoto(true); const r = window.__tankBack(); return { r, photo: window.__tank.state.photo }; });
+check('1.5 退出留影 and the back hook both leave photo mode', phExitBtn === false && phBack.r === true && phBack.photo === false, JSON.stringify({ phExitBtn, phBack }));
+
+// ── 设置：音量滑杆、环境音开关和「关于」
+await page.click('#btnSet');
+await sleep(250);
+const set0 = await page.evaluate(() => {
+  const t = window.__tank, vol = document.getElementById('setVol'), a = t.audio();
+  return {
+    hasVol: !!vol, vol: vol ? vol.value : '', label: (document.getElementById('setVolV') || {}).textContent || '',
+    ambient: !!document.querySelector('#settings [data-k="ambient"]'),
+    about: (document.getElementById('setAbout') || {}).textContent || '', audio: a, settings: t.state.settings,
+  };
+});
+check('1.5 settings gains a volume slider, an ambience switch and an 关于 block',
+  set0.hasVol && set0.vol === String(Math.round(set0.settings.soundVol * 100)) && set0.label === set0.vol + '%'
+  && set0.ambient && /v1\.5/.test(set0.about) && /图鉴/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
+  JSON.stringify({ ...set0, audio: set0.audio }));
+await page.evaluate(() => { const el = document.getElementById('setVol'); el.value = '35'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+await sleep(200);
+const set1 = await page.evaluate(() => {
+  const t = window.__tank, el = document.getElementById('setVol');
+  return { vol: t.state.settings.soundVol, label: document.getElementById('setVolV').textContent, audio: t.audio().vol, slider: el ? el.value : '', open: document.getElementById('settings').classList.contains('show'), snap: t.snapshot().settings.soundVol };
+});
+check('1.5 dragging the volume slider changes the volume live without rebuilding the panel',
+  Math.abs(set1.vol - 0.35) < 1e-6 && set1.label === '35%' && Math.abs(set1.audio - 0.35) < 1e-6 && set1.slider === '35' && set1.open && Math.abs(set1.snap - 0.35) < 1e-6, JSON.stringify(set1));
+await page.click('#settings [data-k="ambient"][data-v="false"]');
+await sleep(200);
+const set2 = await page.evaluate(() => ({ amb: window.__tank.state.settings.ambient, audio: window.__tank.audio().ambient, onFalse: document.querySelector('#settings [data-k="ambient"][data-v="false"]').classList.contains('on'), onTrue: document.querySelector('#settings [data-k="ambient"][data-v="true"]').classList.contains('on') }));
+check('1.5 the 环境音 switch turns the ambience off and back on', set2.amb === false && set2.audio === false && set2.onFalse && !set2.onTrue, JSON.stringify(set2));
+await page.click('#settings [data-k="ambient"][data-v="true"]');
+await sleep(200);
+await page.evaluate(() => { const el = document.getElementById('setVol'); el.value = '70'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+await sleep(150);
+const set3 = await page.evaluate(() => ({ amb: window.__tank.state.settings.ambient, audio: window.__tank.audio().ambient, vol: window.__tank.state.settings.soundVol }));
+check('1.5 turning 环境音 back on restores it', set3.amb === true && set3.audio === true && Math.abs(set3.vol - 0.7) < 1e-6, JSON.stringify(set3));
+await page.keyboard.press('Escape');
+await sleep(150);
+check('1.5 Esc closes the settings again', !(await page.evaluate(() => document.getElementById('settings').classList.contains('show'))));
+
+// ── 新字段写进存档：锁定的鱼和鱼店里等着买回的鱼，重新打开后都还在
+const prep = await page.evaluate(() => { const t = window.__tank; const f = t.fish[0]; f.locked = false; t.select(f); return f.id; });
+await sleep(450);
+await page.click('#iLock');
+await sleep(250);
+await page.evaluate(() => { const t = window.__tank; const g = t.addFish('neon', { name: '待卖鱼', instant: true, x: 1, y: 3, z: 0 }); t.select(g); });
+await sleep(450);
+await page.click('#iSell');
+await sleep(150);
+await page.click('#iSell');
+await sleep(350);
+const preReload = await page.evaluate(() => {
+  const t = window.__tank, lk = t.fish.find((x) => !!x.locked), bb = t.state.buyback;
+  t.save();
+  const raw = JSON.parse(localStorage.getItem('cybertank.save.v1') || '{}');
+  return {
+    fish: t.fish.length, coins: t.state.coins, locked: lk ? lk.name : '', lockedId: lk ? lk.id : '',
+    bb: bb ? { name: bb.name, price: bb.price } : null, guideDone: raw.guideDone, sp0: raw.codexSets && raw.codexSets.sp0,
+    rawBb: raw.buyback ? raw.buyback.name : '', lk: raw.fish ? raw.fish.some((f) => !!f.lk) : false,
+  };
+});
+check('1.5 the save file carries the guide flag, the claimed sets, the lock and the fish waiting to be bought back',
+  preReload.locked !== '' && preReload.guideDone === true && preReload.sp0 === 1 && preReload.bb && preReload.rawBb === preReload.bb.name && preReload.lk
+  && (await page.evaluate((id) => JSON.parse(localStorage.getItem('cybertank.save.v1')).fish.find((f) => f.id === id).lk === true, prep)),
+  JSON.stringify(preReload));
+await page.reload({ waitUntil: 'load' });
+await ready();
+await sleep(900);
+const post = await page.evaluate(() => {
+  const t = window.__tank, lk = t.fish.find((x) => !!x.locked), bb = t.state.buyback;
+  const rs = t.readSave(), raw = rs.raw || '';
+  return {
+    fish: t.fish.length, coins: t.state.coins, locked: lk ? lk.name : '', lockedId: lk ? lk.id : '',
+    bb: bb ? { name: bb.name, price: bb.price } : null, guide: t.state.guideDone, sp0: !!t.state.codexSets.sp0,
+    help: document.getElementById('help').classList.contains('show'), coach: document.getElementById('coach').classList.contains('show'),
+    rs: { broken: rs.broken, has: !!rs.data, len: raw.length, head: raw.slice(0, 90) },
+  };
+});
+check('1.5 a locked fish and the fish waiting in the shop come back after a reload, and the guide stays done',
+  post.fish === preReload.fish && post.coins === preReload.coins && post.lockedId === preReload.lockedId && post.locked === preReload.locked && post.locked !== ''
+  && post.bb && post.bb.name === preReload.bb.name && post.bb.price === preReload.bb.price && post.guide === true && post.sp0 && !post.help && !post.coach,
+  JSON.stringify({ preReload: { ...preReload, coins: preReload.coins }, post }));
 
 check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 console.log(results.every(Boolean) ? 'ALL PASS' : 'SOME FAILED');

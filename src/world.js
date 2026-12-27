@@ -104,9 +104,23 @@ export const ECON = {
   HATCH_MUTATION: 0.12,     // chance that a hatched baby is a mutant
   OFFER_MUTATION: 0.25,     // chance that a daily offer is a mutant
   GOAL_REWARD: 15, ALL_GOALS_REWARD: 30, ACH_REWARD: 40, TRICK_REWARD: 20,
+  GUIDE_REWARD: 30,         // 完成第一次的新手引导
   CODEX_REWARD: { sp: [10, 40, 150], decor: [5, 20, 60], mut: [30] },
   RARITY_NAME: ['普通', '稀有', '史诗'],
 };
+
+// 图鉴集齐奖励：收齐某一档稀有度的鱼种、收齐装饰、收齐变异，以及全图鉴。
+// 每个套装只奖励一次，记录在存档的 codexSets 里。
+export const CODEX_SETS = [
+  { id: 'sp0', kind: 'sp', rarity: 0, name: '普通鱼种集齐', reward: 80 },
+  { id: 'sp1', kind: 'sp', rarity: 1, name: '稀有鱼种集齐', reward: 120 },
+  { id: 'sp2', kind: 'sp', rarity: 2, name: '史诗鱼种集齐', reward: 200 },
+  { id: 'decor', kind: 'decor', name: '装饰集齐', reward: 150 },
+  { id: 'mut', kind: 'mut', name: '变异集齐', reward: 120 },
+  { id: 'all', kind: 'all', name: '全图鉴', reward: 300 },
+];
+
+export const APP = { version: '1.5' };
 
 // Rare individuals. A mutation changes the look (and the price), never the behaviour.
 // rarity: 0 普通, 1 稀有, 2 史诗 (shown on the codex card and used to weight the roll).
@@ -160,9 +174,9 @@ export const LIFE = {
   SOCIAL_RANGE: 3.2,
   DECOR_CHANCE: 0.22,          // chance that a new wander goal is "go and use that decoration"
   BACK_MIN: 300,               // seconds away before the tank says 回来啦
-  // 灵性小互动：亲近以后的鱼会学一个小把戏，自己想起来就表演，伙伴跟着一起做；
+  // 灵性小互动：成鱼混到「亲近」以后会学一个小把戏，自己想起来就表演，伙伴跟着一起做；
   // 走到哪都爱和伙伴结伴；点空白水面「敲缸」，附近的鱼会游过来看看。
-  TRICK_MIN_AFF: 50,           // 亲近（50）起学会小把戏
+  TRICK_MIN_AFF: 50,           // 成鱼 + 亲近（50）才学会小把戏
   TRICK_CHANCE: 0.14,          // chance per new wander goal to show off
   TRICK_COOLDOWN: [25, 55],    // seconds between two performances
   TRICK_PARTNER_RANGE: 3.2,    // a 伙伴 this close joins in
@@ -172,7 +186,7 @@ export const LIFE = {
   POKE_RANGE: 6,
 };
 
-// 小把戏：亲近的鱼学会其中随机一个，表演时完全不动存档里的位置状态，只是几个动作。
+// 小把戏：成鱼混到亲近后学会其中随机一个，表演时完全不动存档里的位置状态，只是几个动作。
 export const TRICKS = [
   { id: 'spin', name: '转圈', tip: '原地转一个圈，尾巴甩得飞快', secs: 1.6 },
   { id: 'roll', name: '翻滚', tip: '一边游一边侧着翻两个滚', secs: 1.8 },
@@ -181,16 +195,19 @@ export const TRICKS = [
 ];
 
 // 缸里随缘出现的小游戏：不用管也会自己发生，点一下就收下小奖励，错过了不会少任何东西。
+// 亮泡泡和缸底闪光点都要先在缸里摆上对应的装饰才会解锁（见 DECOR 的 unlock 字段）：
+// 气泡柱 / 全息珊瑚 / 量子传送门 → 亮泡泡；沉没宝箱 / 遗迹石柱 / 电路石板 → 缸底闪光点。
+// 没解锁时计时器停在 0，一摆上对应的装饰，过一会儿就会在它附近冒出来。
 export const PLAY = {
-  BUBBLE_EVERY: [22, 46],      // seconds between two clusters of pop-able bubbles
-  BUBBLE_COUNT: [3, 5],
+  BUBBLE_EVERY: [45, 95],      // seconds between two clusters of pop-able bubbles
+  BUBBLE_COUNT: [3, 4],
   BUBBLE_R: [0.13, 0.19],
   BUBBLE_SPEED: [0.2, 0.38],   // they rise slowly, so there is plenty of time to poke them
   BUBBLE_COIN: 1,              // coins per popped bubble
   BUBBLE_BONUS: 4,             // extra coins when a whole cluster is popped
   BUBBLE_CHEER_R: 3.2,         // fish this close to a pop get happy
   BUBBLE_ALL_AFF: 1,           // affection for fish nearby when a whole cluster is popped (was 2)
-  DIG_EVERY: [36, 72],         // seconds between two sparkles on the floor
+  DIG_EVERY: [75, 140],        // seconds between two sparkles on the floor
   DIG_MAX: 2,
   DIG_LIFE: 26,                // seconds before a sparkle fades away on its own
   DIG_COIN: [4, 9],

@@ -47,7 +47,7 @@ const swipe = async (x0, y0, x1, y1, steps = 8) => {
 };
 const fits = (p) => p.evaluate(() => {
   const W = innerWidth, H = innerHeight, bad = [];
-  for (const id of ['bar', 'modes', 'hint', 'palette', 'info', 'settings', 'goals', 'roster', 'shop', 'codex', 'dlg', 'toast', 'help', 'back']) {
+  for (const id of ['bar', 'modes', 'hint', 'palette', 'info', 'settings', 'goals', 'roster', 'shop', 'codex', 'dlg', 'toast', 'help', 'back', 'coach', 'photoBar', 'shot', 'cxBig']) {
     const el = document.getElementById(id);
     if (!el || getComputedStyle(el).display === 'none') continue;
     const r = el.getBoundingClientRect();
@@ -104,8 +104,17 @@ let bad = await fits(page);
 check('every panel stays inside the phone screen', bad.length === 0, bad.join(' | '));
 let badBar = await barButtons(page);
 check('every title-bar button is reachable on the phone screen', badBar.length === 0, badBar.join(' | '));
+const cGuide = (await info()).coins;
 await page.tap('#helpGo');
 check('开始养鱼 closes the help', !(await page.evaluate(() => document.getElementById('help').classList.contains('show'))));
+// a brand new tank starts the four-step rookie guide; it fits the phone and can be skipped
+await sleep(250);
+bad = await fits(page);
+const coach0 = await page.evaluate(() => { const c = document.getElementById('coach'); return { open: c.classList.contains('show'), text: c.textContent }; });
+check('the four-step rookie guide appears on a new phone tank and fits the screen', bad.length === 0 && coach0.open && /1\/4/.test(coach0.text) && /放鱼/.test(coach0.text), `${JSON.stringify(coach0)} ${bad.join(' | ')}`);
+await page.tap('#coachSkip');
+await sleep(200);
+check('跳过 closes the guide without paying coins', await page.evaluate((c) => !document.getElementById('coach').classList.contains('show') && window.__tank.state.guideDone === true && window.__tank.state.coins === c, cGuide));
 
 // ── feed by tapping
 await page.tap('#modes [data-mode="feed"]');
@@ -282,6 +291,25 @@ const codex = await page.evaluate(() => {
 check('the 图鉴 shows card thumbnails, rarities and descriptions and fits the phone screen',
   bad.length === 0 && codex.secs === 3 && codex.got === codex.want && codex.cards === 54 && codex.imgs === 42 && codex.rars === 54 && codex.over === 0,
   `${JSON.stringify(codex)} ${bad.join(' | ')}`);
+// 图鉴的筛选和大图 on the phone
+await page.tap('#cxFilter [data-cxf="got"]');
+await sleep(200);
+const cxGotPhone = await page.evaluate(() => ({ cards: document.querySelectorAll('#codex .cx-card').length, allGot: [...document.querySelectorAll('#codex .cx-card')].every((c) => c.classList.contains('got')) }));
+check('the codex filter narrows the cards to 已发现 on the phone', cxGotPhone.cards === codex.got && cxGotPhone.cards > 0 && cxGotPhone.allGot, JSON.stringify(cxGotPhone));
+await page.tap('#codex .cx-card.got');
+await sleep(250);
+bad = await fits(page);
+const cxBigPhone = await page.evaluate(() => {
+  const el = document.getElementById('cxBig');
+  return { open: el.classList.contains('show'), img: !!el.querySelector('.bigart img'), how: (el.querySelector('.cxbhow') || {}).textContent || '', close: !!document.getElementById('cxBigX') };
+});
+check('the big codex plate fits the phone screen with its picture and hint', bad.length === 0 && cxBigPhone.open && cxBigPhone.img && /怎么遇到/.test(cxBigPhone.how) && cxBigPhone.close, `${JSON.stringify(cxBigPhone)} ${bad.join(' | ')}`);
+await page.tap('#cxBigX');
+await sleep(200);
+const cxBigPhone2 = await page.evaluate(() => ({ big: document.getElementById('cxBig').classList.contains('show'), codex: document.getElementById('codex').classList.contains('show') }));
+check('closing the big plate leaves the codex open on the phone', !cxBigPhone2.big && cxBigPhone2.codex, JSON.stringify(cxBigPhone2));
+await page.tap('#cxFilter [data-cxf="all"]');
+await sleep(150);
 await page.tap('#btnRoster');
 await sleep(200);
 bad = await fits(page);
@@ -299,11 +327,36 @@ const cardRows = await page.evaluate(() => ({
   pet: document.getElementById('iPet')?.textContent || '',
 }));
 check('the fish card with its new rows fits the phone screen', bad.length === 0 && cardRows.rows >= 3 && /基础 \d+/.test(cardRows.price), `${JSON.stringify(cardRows)} ${bad.join(' | ')}`);
+// 锁定 / 解锁 on the phone
+await page.tap('#info [data-act="lock"]');
+await sleep(200);
+const lockPhone = await page.evaluate(() => ({ locked: !!window.__tank.state.sel.locked, btn: document.getElementById('iLock').textContent, disabled: document.getElementById('iSell').disabled }));
+await page.tap('#info [data-act="lock"]');
+await sleep(200);
+const lockOff = await page.evaluate(() => ({ locked: !!window.__tank.state.sel.locked, disabled: document.getElementById('iSell').disabled }));
+check('锁定 on the fish card locks and unlocks the fish on the phone', lockPhone.locked && lockPhone.btn === '已锁定' && lockPhone.disabled && !lockOff.locked && !lockOff.disabled, JSON.stringify({ lockPhone, lockOff }));
 await page.tap('#info [data-act="sell"]');
 await sleep(150);
 await page.tap('#info [data-act="sell"]');
 await sleep(250);
 check('卖出 on the fish card asks for a second tap and sells it', (await info()).fish === rcount - 1, `fish ${rcount} -> ${(await info()).fish}`);
+// 买回：the fish just sold waits in the shop at the same price, with a refresh countdown
+// 先把会在每秒 tick 里结算的今日目标 / 里程碑结掉，免得那笔奖励混进买回的金币差额里
+await page.evaluate(() => { const t = window.__tank; t.goals.setState('full', true); t.goals.checkAch({ fish: t.fish.length, decor: t.decor.length }); });
+await sleep(150);
+const bbPhone0 = await page.evaluate(() => { const t = window.__tank; return { fish: t.fish.length, coins: t.state.coins, price: t.state.buyback && t.state.buyback.price, name: t.state.buyback && t.state.buyback.name }; });
+await page.tap('#btnShop');
+await sleep(250);
+bad = await fits(page);
+const bbPhoneUi = await page.evaluate(() => { const b = document.querySelector('#shop [data-buyback]'), r = document.getElementById('shopReset'); return { has: !!b, text: b ? b.textContent : '', reset: r ? r.textContent : '', offers: document.querySelectorAll('#shop .offer').length }; });
+check('the fish shop shows the refresh countdown and the fish just sold on the phone', bad.length === 0 && bbPhoneUi.has && /买回/.test(bbPhoneUi.text) && /刷新/.test(bbPhoneUi.reset) && bbPhoneUi.offers === 2, `${JSON.stringify(bbPhoneUi)} ${bad.join(' | ')}`);
+await page.tap('#shop [data-buyback]');
+await sleep(300);
+const bbPhone1 = await page.evaluate(() => { const t = window.__tank; return { fish: t.fish.length, coins: t.state.coins, bb: t.state.buyback }; });
+check('买回 brings the same fish back for the same price on the phone', bbPhone1.fish === bbPhone0.fish + 1 && bbPhone1.coins === bbPhone0.coins - bbPhone0.price && bbPhone1.bb === null, JSON.stringify({ bbPhone0, bbPhone1 }));
+await page.evaluate(() => { const t = window.__tank; t.select(null); });
+await page.tap('#shop .x').catch(() => {});
+await sleep(150);
 
 // ── the hook the Android back button calls
 await page.tap('#btnSet');
@@ -319,6 +372,29 @@ check('the save dialog fits the phone screen', bad.length === 0 && dlgOpen, bad.
 await page.tap('#dlg [data-act="dlgCancel"]');
 await page.tap('#settings .x');
 await page.tap('#info .x').catch(() => {});
+
+// ── 留影 on the phone: hide the HUD, snap the tank, keep or leave
+await page.tap('#btnPhoto');
+await sleep(300);
+bad = await fits(page);
+const ph0 = await page.evaluate(() => ({ photo: window.__tank.info().photo, body: document.body.classList.contains('photo'), bar: document.getElementById('photoBar').getBoundingClientRect().width > 0, barFits: document.getElementById('photoBar').getBoundingClientRect().bottom <= innerHeight + 0.5 }));
+check('留影 hides the interface and shows the photo bar on the phone', ph0.photo && ph0.body && ph0.bar && ph0.barFits && bad.length === 0, `${JSON.stringify(ph0)} ${bad.join(' | ')}`);
+await page.tap('#photoSnap');
+await sleep(500);
+bad = await fits(page);
+const ph1 = await page.evaluate(() => {
+  const s = document.getElementById('shot'), img = document.getElementById('shotImg'), r = img.getBoundingClientRect();
+  return { open: s.classList.contains('show'), src: (img.getAttribute('src') || '').slice(0, 22), w: img.naturalWidth, imgFits: r.top >= -0.5 && r.bottom <= innerHeight + 0.5 && r.left >= -0.5 && r.right <= innerWidth + 0.5, save: !!document.getElementById('shotSave') };
+});
+check('拍照 on the phone captures the tank and shows the picture', ph1.open && ph1.src.startsWith('data:image/png') && ph1.w > 100 && ph1.imgFits && ph1.save && bad.length === 0, `${JSON.stringify(ph1)} ${bad.join(' | ')}`);
+await page.tap('#shotAgain');
+await sleep(200);
+const ph2 = await page.evaluate(() => ({ shot: document.getElementById('shot').classList.contains('show'), photo: window.__tank.info().photo, bar: document.getElementById('photoBar').getBoundingClientRect().width > 0 }));
+check('继续拍 closes the picture and stays in 留影', !ph2.shot && ph2.photo && ph2.bar, JSON.stringify(ph2));
+await page.tap('#photoExit');
+await sleep(200);
+const ph3 = await page.evaluate(() => ({ photo: window.__tank.info().photo, body: document.body.classList.contains('photo'), bar: getComputedStyle(document.getElementById('bar')).display !== 'none' }));
+check('退出留影 brings the interface back on the phone', !ph3.photo && !ph3.body && ph3.bar, JSON.stringify(ph3));
 
 // ── the 回来啦 card and the save-safety buttons on a phone
 const backCard = await page.evaluate(() => { window.__tank.applyOffline(3600, true); return window.__tank.ui.backOpen(); });
@@ -336,6 +412,24 @@ await page.tap('#btnSet');
 const setBtns = await page.evaluate(() => [...document.querySelectorAll('#settings .btns button')].map((b) => ({ act: b.dataset.act, disabled: b.disabled, w: Math.round(b.getBoundingClientRect().width) })));
 bad = await fits(page);
 check('the settings panel with its save buttons fits the phone screen', bad.length === 0 && setBtns.some((b) => b.act === 'restore') && setBtns.every((b) => b.w > 40), `${JSON.stringify(setBtns)} ${bad.join(' | ')}`);
+// 音量滑杆、环境音开关和「关于」 on the phone
+const set15 = await page.evaluate(() => {
+  const v = document.getElementById('setVol'), about = document.getElementById('setAbout');
+  const vr = v ? v.getBoundingClientRect() : null, ar = about ? about.getBoundingClientRect() : null;
+  return { vol: !!v, volW: vr ? vr.width : 0, about: about ? about.textContent : '', aboutW: ar ? ar.right <= innerWidth + 0.5 && ar.left >= -0.5 : false, W: innerWidth };
+});
+check('settings shows the volume slider and the 关于 block on the phone', set15.vol && set15.volW > 40 && /v1\.5/.test(set15.about) && /图鉴/.test(set15.about) && /存档/.test(set15.about) && set15.aboutW, JSON.stringify(set15));
+await page.evaluate(() => { const v = document.getElementById('setVol'); v.value = '30'; v.dispatchEvent(new Event('input', { bubbles: true })); });
+await sleep(150);
+const volPhone = await page.evaluate(() => ({ vol: window.__tank.audio().vol, label: document.getElementById('setVolV').textContent }));
+check('dragging the volume slider changes the volume live on the phone', Math.abs(volPhone.vol - 0.3) < 1e-6 && volPhone.label === '30%', JSON.stringify(volPhone));
+await page.tap('#settings [data-k="ambient"][data-v="false"]');
+await sleep(150);
+const ambPhone = await page.evaluate(() => ({ amb: window.__tank.audio().ambient, segOn: document.querySelector('#settings [data-k="ambient"][data-v="false"]').classList.contains('on') }));
+check('the 环境音 switch turns the ambience off on the phone', ambPhone.amb === false && ambPhone.segOn, JSON.stringify(ambPhone));
+await page.tap('#settings [data-k="ambient"][data-v="true"]');
+await sleep(120);
+check('the 环境音 switch turns it back on', await page.evaluate(() => window.__tank.audio().ambient === true));
 await page.tap('#settings .x');
 await page.screenshot({ path: path.join(out, 'mobile-portrait.png') });
 
@@ -352,6 +446,12 @@ check('the shell is recognised and the browser fullscreen button hidden', await 
   document.body.classList.contains('app') && getComputedStyle(document.getElementById('btnFull')).display === 'none'));
 check('help opens in landscape too', await land.evaluate(() => document.getElementById('help').classList.contains('show')));
 await land.tap('#helpGo');
+await sleep(250);
+bad = await fits(land);
+const landCoach = await land.evaluate(() => { const c = document.getElementById('coach'); const r = c.getBoundingClientRect(); return { open: c.classList.contains('show'), top: r.top, bottom: r.bottom, H: innerHeight }; });
+check('the rookie guide fits the landscape screen too', bad.length === 0 && landCoach.open && landCoach.top >= 0 && landCoach.bottom <= landCoach.H, `${JSON.stringify(landCoach)} ${bad.join(' | ')}`);
+await land.tap('#coachSkip');
+await sleep(150);
 bad = await fits(land);
 check('every panel stays inside the landscape screen', bad.length === 0, bad.join(' | '));
 badBar = await barButtons(land);
@@ -375,6 +475,13 @@ const landCodex = await land.evaluate(() => ({
   over: [...document.querySelectorAll('#codex .cx-card')].filter((c) => c.getBoundingClientRect().right > innerWidth + 0.5).length,
 }));
 check('the 图鉴 cards fit the landscape screen', bad.length === 0 && landCodex.secs === 3 && landCodex.cards === 54 && landCodex.imgs === 42 && landCodex.over === 0, `${JSON.stringify(landCodex)} ${bad.join(' | ')}`);
+await land.tap('#codex .cx-card.got');
+await sleep(250);
+bad = await fits(land);
+const landBig = await land.evaluate(() => { const el = document.getElementById('cxBig'); const r = el.querySelector('.box').getBoundingClientRect(); return { open: el.classList.contains('show'), boxTop: r.top, boxBottom: r.bottom, H: innerHeight }; });
+check('the big codex plate fits the landscape screen', bad.length === 0 && landBig.open && landBig.boxTop >= -0.5 && landBig.boxBottom <= landBig.H + 0.5, `${JSON.stringify(landBig)} ${bad.join(' | ')}`);
+await land.tap('#cxBigX');
+await sleep(150);
 await land.screenshot({ path: path.join(out, 'mobile-landscape.png') });
 
 check('no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));

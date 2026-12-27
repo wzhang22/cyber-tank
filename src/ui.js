@@ -2,7 +2,7 @@
 // renders DOM and forwards user intent through callbacks; state lives in main.js.
 import { MODES, THEMES, LIMITS, ECON } from './world.js';
 import { SPECIES } from './fish.js';
-import { DECOR, effectText } from './decor.js';
+import { DECOR, effectText, unlockText } from './decor.js';
 import { host } from './host.js';
 
 // Touch devices have no wheel and no keyboard, so the page grows its own buttons for the
@@ -46,7 +46,7 @@ export function createUI(cb) {
     if (mode === 'fish') {
       el.innerHTML = '<h4>选择鱼种</h4>' + SPECIES.filter((s) => s.rarity === 0).map((s) => `<button class="pick${s.id === pickFish ? ' on' : ''}${coins < s.price ? ' poor' : ''}" data-fish="${s.id}"><i class="sw" style="background:linear-gradient(135deg,${s.cols[0]},${s.cols[1]})"></i><span class="tx"><b>${s.name}</b><small>${s.tip}</small></span><span class="ct" data-ct="${s.id}"></span><span class="coin">${s.price}</span></button>`).join('') + '<div class="sub">稀有和史诗鱼种只出现在「鱼店」的今日特供里</div>';
     } else if (mode === 'decor') {
-      el.innerHTML = '<h4>选择装饰</h4>' + DECOR.map((d) => `<button class="pick${d.id === pickDecor ? ' on' : ''}${coins < d.price ? ' poor' : ''}" data-decor="${d.id}"><i class="sw" style="background:${d.palette[0]}">${GLYPH[d.id] || '◇'}</i><span class="tx"><b>${d.name}</b><small>${d.tip}</small><small class="fx">${effectText(d.effect)}</small></span><span class="coin">${d.price}</span></button>`).join('');
+      el.innerHTML = '<h4>选择装饰</h4>' + DECOR.map((d) => `<button class="pick${d.id === pickDecor ? ' on' : ''}${coins < d.price ? ' poor' : ''}" data-decor="${d.id}"><i class="sw" style="background:${d.palette[0]}">${GLYPH[d.id] || '◇'}</i><span class="tx"><b>${d.name}</b><small>${d.tip}</small><small class="fx">${effectText(d.effect)}${d.unlock ? ` · ${unlockText(d.unlock)}` : ''}</small></span><span class="coin">${d.price}</span></button>`).join('');
     }
   }
   $('palette').addEventListener('click', (e) => {
@@ -65,7 +65,7 @@ export function createUI(cb) {
     <div class="row"><label>饱食</label><div class="bar"><i id="bSat"></i></div><span id="vSat"></span></div>
     <div class="row"><label>亲密</label><div class="bar aff"><i id="bAff"></i></div><span id="vAff"></span></div>
     <div class="row"><label>成长</label><div class="bar gr"><i id="bGr"></i></div><span id="vGr"></span></div>
-    <div class="btns"><button data-act="pet" id="iPet">抚摸</button><button data-act="feedOne">喂它</button><button data-act="follow" id="iFollow">跟随</button><button data-act="lead" id="iLead">领航</button><button data-act="sell" class="warn" data-confirm="1" data-label="卖出" id="iSell">卖出</button></div>
+    <div class="btns"><button data-act="pet" id="iPet">抚摸</button><button data-act="feedOne">喂它</button><button data-act="follow" id="iFollow">跟随</button><button data-act="lead" id="iLead">领航</button><button data-act="lock" id="iLock">锁定</button><button data-act="sell" class="warn" data-confirm="1" data-label="卖出" id="iSell">卖出</button></div>
     <div class="sellinfo" id="iPrice"></div>`;
   const decorCard = (s) => `
     <div class="hd"><i class="dot" style="color:${s.def.palette[s.color % s.def.palette.length]}"></i><b>${s.def.name}</b><button class="x" data-act="deselect" title="关闭">✕</button></div>
@@ -131,6 +131,11 @@ export function createUI(cb) {
       if (fb) { fb.classList.toggle('on', !!d.follow); fb.textContent = d.follow ? '取消跟随' : '跟随'; }
       const lb = $('iLead');
       if (lb) { lb.classList.toggle('on', !!d.lead); lb.disabled = !d.canLead; lb.textContent = d.lead ? '取消领航' : '领航'; lb.title = d.canLead ? '让小鱼跟着它长大' : '长大成鱼后才能当领航鱼'; }
+      const kbb = $('iLock');
+      if (kbb) { kbb.classList.toggle('on', !!d.locked); kbb.textContent = d.locked ? '已锁定' : '锁定'; kbb.title = d.locked ? '已锁定：不会被误卖，点一下解锁' : '锁定这条鱼，避免误卖'; }
+      const sl = $('iSell');
+      if (sl && !d.locked) { sl.disabled = false; sl.title = ''; }
+      else if (sl) { sl.disabled = true; sl.title = '已锁定，先在左边解锁才能卖出'; }
       sell('iSell');
     } else sell('iSellD');
   }
@@ -140,19 +145,32 @@ export function createUI(cb) {
     const seg = (k, opts) => `<div class="seg">${opts.map(([v, label]) => `<button data-k="${k}" data-v="${v}" class="${String(settings[k]) === String(v) ? 'on' : ''}">${label}</button>`).join('')}</div>`;
     const sv = cb.saveState ? cb.saveState() : { backupAt: 0, broken: false };
     const when = sv.backupAt ? new Date(sv.backupAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    const vol = Math.round((Number.isFinite(+settings.soundVol) ? +settings.soundVol : 0.7) * 100);
     const tk = cb.tankState ? cb.tankState() : null;
     const tankGrp = tk ? `<div class="grp"><label>鱼缸</label><div class="tankinfo">现在是 <b>${tk.name}</b> · ${tk.size.join(' × ')}<br>最多 ${tk.fish} 条鱼 · ${tk.decor} 件装饰${tk.next ? `<br>下一缸 <b>${tk.next.name}</b> · ${tk.next.size.join(' × ')} · 最多 ${tk.next.fish} 条鱼 / ${tk.next.decor} 件装饰` : '<br>已经是最大的缸了'}</div></div>` : '';
     const upBtn = tk && tk.next ? `<button data-act="upgradeTank" data-confirm="1" data-label="升级鱼缸 · ${tk.next.price}">升级鱼缸 · ${tk.next.price}</button>` : '';
+    const kb = sv.size ? (sv.size / 1024).toFixed(1) : '0.0';
+    const about = `<div class="grp"><label>关于</label><div class="tankinfo" id="setAbout">赛博鱼缸 <b>v${esc(sv.version || '1.5')}</b> · 图鉴 鱼 ${sv.spGot ?? 0}/${sv.spTotal ?? 0} · 装饰 ${sv.decorGot ?? 0}/${sv.decorTotal ?? 0} · 变异 ${sv.mutGot ?? 0}/${sv.mutTotal ?? 0}<br>存档 ${kb} KB${sv.backupAt ? ` · 上次备份 ${when}` : ''}<br>1.5 新增：图鉴集齐奖励与筛选大图、留影模式、新手引导、环境音与音量、锁鱼与买回、鱼店倒计时</div></div>`;
     $('settings').innerHTML = `
       <div class="hd"><b>设置</b><button class="x" data-act="closeSet" title="关闭">✕</button></div>
       <div class="grp"><label>主题</label>${seg('theme', Object.entries(THEMES).map(([k, t]) => [k, t.name]))}</div>
       <div class="grp"><label>辉光</label>${seg('bloom', [[true, '开'], [false, '关']])}</div>
       <div class="grp"><label>声音</label>${seg('sound', [[true, '开'], [false, '关']])}</div>
+      <div class="grp"><label>音量</label><input id="setVol" class="vol" type="range" min="0" max="100" step="5" value="${vol}" aria-label="音量"><span id="setVolV" class="volv">${vol}%</span></div>
+      <div class="grp"><label>环境音</label>${seg('ambient', [[true, '开'], [false, '关']])}</div>
       <div class="grp"><label>自动喂食</label>${seg('autoFeed', [[true, '开'], [false, '关']])}</div>
       <div class="grp"><label>画质</label>${seg('quality', [['high', '高'], ['low', '省电']])}</div>
       ${tankGrp}
-      <div class="btns"><button data-act="help">操作说明</button>${upBtn}<button data-act="export">导出存档</button><button data-act="import">导入存档</button><button data-act="restore"${sv.backupAt ? '' : ' disabled'} title="${sv.backupAt ? `回到 ${when} 的鱼缸` : '还没有备份：导入存档或重置鱼缸时会自动留一份'}">恢复上一版</button>${sv.broken ? '<button data-act="broken">损坏的存档</button>' : ''}<button data-act="reset" class="warn" data-confirm="1" data-label="重置鱼缸">重置鱼缸</button></div>`;
+      <div class="btns"><button data-act="help">操作说明</button>${upBtn}<button data-act="export">导出存档</button><button data-act="import">导入存档</button><button data-act="restore"${sv.backupAt ? '' : ' disabled'} title="${sv.backupAt ? `回到 ${when} 的鱼缸` : '还没有备份：导入存档或重置鱼缸时会自动留一份'}">恢复上一版</button>${sv.broken ? '<button data-act="broken">损坏的存档</button>' : ''}<button data-act="reset" class="warn" data-confirm="1" data-label="重置鱼缸">重置鱼缸</button></div>
+      ${about}`;
   }
+  $('settings').addEventListener('input', (e) => {
+    if (e.target.id !== 'setVol') return;
+    const v = Math.max(0, Math.min(100, Math.round(+e.target.value || 0)));
+    const lab = $('setVolV'); if (lab) lab.textContent = v + '%';
+    settings.soundVol = v / 100;                       // 只更新数值；主进程只调音量，不重画面板
+    cb.setting('soundVol', settings.soundVol);
+  });
   $('settings').addEventListener('click', (e) => {
     const k = e.target.closest('[data-k]'), a = e.target.closest('[data-act]');
     if (k) { const v = k.dataset.v; settings[k.dataset.k] = v === 'true' ? true : v === 'false' ? false : v; sfxTick(); cb.setting(k.dataset.k, settings[k.dataset.k]); renderSettings(); }
@@ -177,7 +195,7 @@ export function createUI(cb) {
 
   const SORTS = [['sat', '饱食'], ['aff', '亲密'], ['gr', '成长'], ['name', '名字']];
   const sortRows = (rows) => [...rows].sort((a, b) => (rosterSort === 'name' ? a.name.localeCompare(b.name, 'zh') : a[rosterSort] - b[rosterSort]));
-  const rosterRow = (r) => `<button class="rrow${r.sel ? ' on' : ''}" data-id="${r.id}" title="${esc(r.name)} · ${r.spName} · ${r.level} · 卖出 ${r.price} 金币"><i class="dot" style="color:${r.color}"></i><b>${esc(r.name)}</b><small>${esc(r.trait)}${r.gen > 1 ? ` · ${r.gen}代` : ''}${r.mut ? ` · ${esc(r.mut)}` : ''}</small><span class="mini"><i style="width:${Math.round(r.sat)}%"></i></span><span class="mini aff"><i style="width:${Math.round(r.aff)}%"></i></span><span class="mini gr"><i style="width:${Math.round(r.gr)}%"></i></span></button>`;
+  const rosterRow = (r) => `<button class="rrow${r.sel ? ' on' : ''}" data-id="${r.id}" title="${esc(r.name)} · ${r.spName} · ${r.level} · 卖出 ${r.price} 金币${r.locked ? ' · 已锁定' : ''}"><i class="dot" style="color:${r.color}"></i><b>${esc(r.name)}</b><small>${esc(r.trait)}${r.gen > 1 ? ` · ${r.gen}代` : ''}${r.mut ? ` · ${esc(r.mut)}` : ''}${r.locked ? ' · 已锁' : ''}</small><span class="mini"><i style="width:${Math.round(r.sat)}%"></i></span><span class="mini aff"><i style="width:${Math.round(r.aff)}%"></i></span><span class="mini gr"><i style="width:${Math.round(r.gr)}%"></i></span></button>`;
   let rosterOrder = [];
 
   // The rows are rebuilt only when the set of fish or the sort order changes. Bars move every
@@ -206,21 +224,40 @@ export function createUI(cb) {
     }
   }
 
-  // The fish shop: three daily specials, the only source of rare and epic fish.
+  // The fish shop: three daily specials, the only source of rare and epic fish. It also keeps
+  // the fish you sold last, so a sale is never a mistake you cannot undo.
+  let shopResetAt = 0, shopTick = 0;
+  function resetText(ms) {
+    if (!(ms > 0)) return '马上刷新';
+    const m = Math.ceil(ms / 60000);
+    return m >= 60 ? `还有 ${Math.floor(m / 60)} 小时 ${m % 60} 分刷新` : `还有 ${m} 分钟刷新`;
+  }
   function renderShop() {
     if (!shopData) return;
     const d = shopData, full = d.room <= 0;
+    shopResetAt = Date.now() + (Number.isFinite(d.untilReset) ? d.untilReset : 0);
+    const bb = d.buyback;
+    const bbHtml = bb ? `<div class="sec">刚刚卖掉的</div><button class="bbrow${d.coins < bb.price || full ? ' poor' : ''}" data-buyback="1" title="按卖出价把这条鱼原样买回来"><i class="dot" style="color:#ffd76a"></i><span class="tx"><b>买回 ${esc(bb.name)}</b><small>${esc(bb.spName)}${bb.mut ? ' · ' + esc(bb.mut) : ''}${bb.locked ? ' · 已锁' : ''} · 按原价买回，亲密和伙伴都还在</small></span><span class="coin">${bb.price}</span></button>` : '';
     $('shop').innerHTML = `
       <div class="hd"><b>鱼店</b><button class="x" title="关闭">✕</button></div>
-      <div class="sub">金币 <b>${d.coins}</b> · 鱼缸还能放 ${Math.max(0, d.room)} 条 · 每天刷新一次</div>
+      <div class="sub">金币 <b>${d.coins}</b> · 鱼缸还能放 ${Math.max(0, d.room)} 条 · <span id="shopReset">${resetText(d.untilReset)}</span></div>
       <div class="sec">今日特供</div>
       ${d.offers.length ? d.offers.map((o) => `<button class="offer${d.coins < o.price || full ? ' poor' : ''}" data-buy="${o.id}"><i class="dot" style="color:${o.color}"></i><span class="tx"><b>${esc(o.name)}</b><small>${RAR(o.rarity)}${o.mut ? ' · ' + esc(o.mut) : ''} · ${esc(o.tip)}</small></span><span class="coin">${o.price}</span></button>`).join('') : '<div class="sub">今天的特供卖完了，明天再来</div>'}
+      ${bbHtml}
       <div class="sub">把鱼养大、喂熟再卖出，能赚回比买它更多的金币；孵出来的小鱼是白赚的。</div>`;
   }
+  // the countdown only rewrites its own text node, so the panel is not rebuilt every second
+  clearInterval(shopTick);
+  shopTick = setInterval(() => {
+    const n = $('shopReset');
+    if (n && shopData) n.textContent = resetText(shopResetAt - Date.now());
+  }, 1000);
 
   // The codex: each entry is a card with a preview, its rarity and a one-line description.
-  // Unseen entries keep their silhouette, rarity and a ？？？ name.
+  // Unseen entries keep their silhouette, rarity and a ？？？ name. A toolbar filters the cards,
+  // a card opens a larger plate with where to find it, and each completed set pays once.
   const rar = (r) => `<span class="rar r${r || 0}">${RAR(r)}</span>`;
+  let codexFilter = 'all', codexQuery = '', cxBig = null;
   function codexCard(x, kind) {
     const got = x.got;
     const thumb = kind === 'decor'
@@ -234,22 +271,73 @@ export function createUI(cb) {
       </div>
     </div>`;
   }
+  const cxSetsHtml = (d) => (d.sets || []).map((s) => `<div class="cxset${s.done ? ' done' : ''}" data-set="${esc(s.id)}" title="收集进度 ${s.got}/${s.total} · 集齐奖励 ${s.reward} 金币"><i>${s.done ? '★' : '☆'}</i><b>${esc(s.name)}</b><span class="coin">${s.done ? '已领' : '+' + s.reward}</span></div>`).join('');
+  function cxGroupsHtml(d) {
+    if (!d) return '';
+    const q = codexQuery.trim().toLowerCase();
+    const keep = (x) => (codexFilter === 'all' || (codexFilter === 'got') === !!x.got)
+      && (!q || (x.got ? x.name : '？？？').toLowerCase().includes(q));
+    const sec = (title, list, kind) => {
+      const shown = list.filter(keep);
+      if (!shown.length) return '';
+      const got = list.filter((x) => x.got).length;
+      return `<div class="sec"><span>${title}</span><em>${got}/${list.length}</em><i class="pbar"><b style="width:${Math.round(100 * got / Math.max(1, list.length))}%"></b></i></div><div class="cgrid">${shown.map((x) => codexCard(x, kind)).join('')}</div>`;
+    };
+    return (sec('鱼种', d.sp, 'sp') + sec('装饰', d.decor, 'decor') + sec('变异', d.mut, 'mut')) || '<div class="sub">没有符合条件的图鉴</div>';
+  }
   function renderCodex() {
     if (!codexData) return;
     const d = codexData;
-    const sec = (title, list, kind) => `<div class="sec">${title} ${list.filter((x) => x.got).length}/${list.length}</div><div class="cgrid">${list.map((x) => codexCard(x, kind)).join('')}</div>`;
-    $('codex').innerHTML = `<div class="hd"><b>图鉴</b><button class="x" title="关闭">✕</button></div>${sec('鱼种', d.sp, 'sp')}${sec('装饰', d.decor, 'decor')}${sec('变异', d.mut, 'mut')}`;
+    const on = (k) => (codexFilter === k ? ' on' : '');
+    $('codex').innerHTML = `<div class="hd"><b>图鉴</b><button class="x" title="关闭">✕</button></div>
+      <div class="cxtool">
+        <div class="seg" id="cxFilter"><button data-cxf="all" class="${on('all').trim()}">全部</button><button data-cxf="got" class="${on('got').trim()}">已发现</button><button data-cxf="unk" class="${on('unk').trim()}">未发现</button></div>
+        <input id="cxSearch" type="search" placeholder="搜索名字" value="${esc(codexQuery)}" maxlength="12" autocomplete="off" spellcheck="false">
+      </div>
+      <div id="cxsets" class="cxsets">${cxSetsHtml(d)}</div>
+      <div id="codexList">${cxGroupsHtml(d)}</div>`;
   }
+  function cxFind(kind, id) {
+    if (!codexData) return null;
+    const list = kind === 'sp' ? codexData.sp : kind === 'decor' ? codexData.decor : codexData.mut;
+    const x = (list || []).find((it) => it.id === id);
+    return x ? { x, kind } : null;
+  }
+  function closeCxBig() {
+    if (!cxBig) return;
+    cxBig = null;
+    const el = $('cxBig'); if (el) el.classList.remove('show');
+  }
+  function renderCxBig() {
+    const el = $('cxBig'); if (!el) return;
+    if (!cxBig) { el.classList.remove('show'); return; }
+    const hit = cxFind(cxBig.kind, cxBig.id);
+    if (!hit) { cxBig = null; el.classList.remove('show'); return; }
+    const { x, kind } = hit, got = !!x.got;
+    const art = kind === 'decor'
+      ? `<div class="bigart deco${got ? '' : ' unk'}" style="--c:${got ? esc(x.color || '#19e6ff') : '#5d6c92'}"><i>${got ? (GLYPH[x.id] || '◇') : '?'}</i></div>`
+      : `<div class="bigart${got ? '' : ' unk'}">${x.img ? `<img src="${x.img}" alt="" draggable="false">` : '<i class="ph"></i>'}${got ? '' : '<i class="q">?</i>'}</div>`;
+    const kindName = kind === 'sp' ? '鱼种' : kind === 'decor' ? '装饰' : '变异';
+    $('cxBigName').textContent = got ? x.name : '？？？';
+    $('cxBigBody').innerHTML = `${art}
+      <div class="cxbmeta">${rar(x.rarity)}<span>${kindName}</span>${got ? '<span>已发现</span>' : '<span class="unk">未发现</span>'}</div>
+      <p class="cxbtext">${got ? esc(x.tip) : '还没发现这一条，遇到它之后这里会记下来。'}</p>
+      <p class="cxbhow">怎么遇到：${esc(x.hint || '')}</p>`;
+    el.classList.add('show');
+  }
+  function openCxBig(kind, id) { cxBig = { kind, id }; renderCxBig(); }
 
   // only one of the panels is open at a time; they sit on the left, so the palette
   // (also on the left) steps aside while one is open
   function showPanel(name, on) {
     for (const p of PANELS) $(p).classList.toggle('show', !!on && p === name);
     document.body.classList.toggle('has-panel', !!on);   // not "panel": that class carries the panel look
+    if (!(on && name === 'codex')) closeCxBig();
     if (on && name === 'goals') renderGoals();
     if (on && name === 'roster') { if (cb.roster) rosterRows = cb.roster(); renderRoster(true); }   // fresh list the moment it opens
     if (on && name === 'shop') renderShop();
     if (on && name === 'codex') renderCodex();
+    if (on && name && cb.panelOpen) cb.panelOpen(name);
   }
   const showSettings = (on) => { if (on) renderSettings(); showPanel('settings', on); };
   const closePanels = () => showPanel('', false);
@@ -262,11 +350,33 @@ export function createUI(cb) {
     else if (e.target.closest('.x')) { sfxTick(); showPanel('roster', false); }
   });
   $('shop').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-buy]');
+    const b = e.target.closest('[data-buy]'), bb = e.target.closest('[data-buyback]');
     if (b) { sfxTick(); cb.buy(b.dataset.buy); }
+    else if (bb) { sfxTick(); cb.buyBack && cb.buyBack(); }
     else if (e.target.closest('.x')) { sfxTick(); showPanel('shop', false); }
   });
-  $('codex').addEventListener('click', (e) => { if (e.target.closest('.x')) { sfxTick(); showPanel('codex', false); } });
+  $('codex').addEventListener('click', (e) => {
+    if (e.target.closest('.x')) { sfxTick(); showPanel('codex', false); return; }
+    const f = e.target.closest('[data-cxf]');
+    if (f) {
+      codexFilter = f.dataset.cxf; sfxTick();
+      const box = $('cxFilter');
+      if (box) for (const b of box.children) b.classList.toggle('on', b.dataset.cxf === codexFilter);
+      const list = $('codexList'); if (list) list.innerHTML = cxGroupsHtml(codexData);
+      return;
+    }
+    const c = e.target.closest('.cx-card');
+    if (c) { sfxTick(); openCxBig(c.dataset.kind, c.dataset.id); }
+  });
+  $('codex').addEventListener('input', (e) => {
+    if (e.target.id !== 'cxSearch') return;
+    codexQuery = e.target.value;                       // 只重画列表，输入框保留焦点和输入法状态
+    const list = $('codexList'); if (list) list.innerHTML = cxGroupsHtml(codexData);
+  });
+  // 大图弹层：点背景、✕ 或按钮都关掉
+  $('cxBig').addEventListener('click', (e) => {
+    if (e.target.id === 'cxBig' || e.target.closest('#cxBigX')) { sfxTick(); closeCxBig(); }
+  });
 
   // The save text used to go through window.prompt, which Android's WebView does not implement:
   // it returned null there, so importing silently did nothing. A textarea works everywhere.
@@ -316,6 +426,7 @@ export function createUI(cb) {
   $('btnRoster').addEventListener('click', () => { sfxTick(); showPanel('roster', !$('roster').classList.contains('show')); });
   $('btnShop').addEventListener('click', () => { sfxTick(); showPanel('shop', !$('shop').classList.contains('show')); });
   $('btnCodex').addEventListener('click', () => { sfxTick(); showPanel('codex', !$('codex').classList.contains('show')); });
+  $('btnPhoto').addEventListener('click', () => { sfxTick(); cb.photo && cb.photo(); });
   $('btnPin').addEventListener('click', () => cb.pin());
   $('btnMin').addEventListener('click', () => host.send({ type: 'min' }));
   $('btnClose').addEventListener('click', () => host.send({ type: 'close' }));
@@ -326,7 +437,7 @@ export function createUI(cb) {
   $('btnHide').addEventListener('click', () => { sfxTick(); cb.clean(true); });
   $('stHungry').addEventListener('click', () => cb.feedRandom());
   $('peek').addEventListener('click', () => cb.clean(false));
-  $('helpGo').addEventListener('click', () => { sfxTick(); showHelp(false); });
+  $('helpGo').addEventListener('click', () => { sfxTick(); showHelp(false); if (cb.helpClosed) cb.helpClosed(); });
   $('help').addEventListener('click', (e) => { if (e.target.id === 'help') showHelp(false); });
   $('bar').addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || e.target.closest('button')) return;
@@ -338,6 +449,32 @@ export function createUI(cb) {
   });
 
   function showHelp(on) { $('help').classList.toggle('show', !!on); }
+
+  // ── 新手引导条：一条小提示 + 「去放鱼」和「跳过」
+  function setCoach(d) {
+    const el = $('coach'); if (!el) return;
+    if (!d) { el.classList.remove('show'); el.innerHTML = ''; return; }
+    el.innerHTML = `<div class="tx"><i>新手引导 ${d.step}/${d.total}</i><span>${esc(d.text)}</span></div><button id="coachSkip" title="跳过引导（不拿奖励）">跳过</button><button id="coachDo">${esc(d.btn)}</button>`;
+    el.classList.add('show');
+  }
+  $('coach').addEventListener('click', (e) => {
+    if (e.target.closest('#coachSkip')) { sfxTick(); if (cb.coach) cb.coach('skip'); }
+    else if (e.target.closest('#coachDo')) { sfxTick(); if (cb.coach) cb.coach('do'); }
+  });
+
+  // ── 留影：照片弹层与留影工具栏
+  function setPhoto(on) { document.body.classList.toggle('photo', !!on); }
+  function showShot(url) { $('shotImg').src = url; $('shot').classList.add('show'); }
+  function hideShot() { $('shot').classList.remove('show'); }
+  $('photoBar').addEventListener('click', (e) => {
+    if (e.target.closest('#photoSnap')) { if (cb.photoSnap) cb.photoSnap(); }
+    else if (e.target.closest('#photoExit')) { sfxTick(); if (cb.photoExit) cb.photoExit(); }
+  });
+  $('shot').addEventListener('click', (e) => {
+    if (e.target.id === 'shot' || e.target.closest('#shotClose') || e.target.closest('#shotAgain')) { sfxTick(); hideShot(); }
+    else if (e.target.closest('#shotSave')) { sfxTick(); if (cb.shotSave) cb.shotSave(); }
+    else if (e.target.closest('#shotExit')) { sfxTick(); if (cb.photoExit) cb.photoExit(); }
+  });
 
   return {
     setMode(m) {
@@ -352,11 +489,20 @@ export function createUI(cb) {
     setPicks(fish, decor) { pickFish = fish; pickDecor = decor; renderPalette(); },
     setCounts(counts) { for (const s of SPECIES) { const n = document.querySelector(`[data-ct="${s.id}"]`); if (n) n.textContent = counts[s.id] ? '×' + counts[s.id] : ''; } },
     setInfo, updateInfo, showSettings, showHelp, closePanels,
+    setCoach, openCodex: () => showPanel('codex', true),
+    setPhoto, showShot, hideShot,
     setGoals(d) { goalsData = d; if ($('goals').classList.contains('show')) renderGoals(); },
     setHint(t) { if (t === hintText) return; hintText = t; if ($('goals').classList.contains('show')) renderGoals(); },
     setRoster(rows) { rosterRows = rows; if ($('roster').classList.contains('show')) renderRoster(false); },
     setShop(d) { shopData = d; if ($('shop').classList.contains('show')) renderShop(); },
-    setCodex(d) { codexData = d; if ($('codex').classList.contains('show')) renderCodex(); },
+    setCodex(d) {
+      codexData = d;
+      if (!$('codex').classList.contains('show')) return;
+      // 面板已经搭好时只换内容，搜索框和它的焦点留在原地
+      const list = $('codexList');
+      if (list && $('cxsets')) { $('cxsets').innerHTML = cxSetsHtml(d); list.innerHTML = cxGroupsHtml(d); renderCxBig(); }
+      else renderCodex();
+    },
     setCoins(n) {
       coins = n;
       const el = $('stCoins'); if (el) el.textContent = n;
@@ -397,5 +543,8 @@ export function createUI(cb) {
     codexOpen: () => $('codex').classList.contains('show'),
     dlgOpen: () => $('dlg').classList.contains('show'),
     backOpen: () => $('back').classList.contains('show'),
+    cxBigOpen: () => !!cxBig,
+    closeCxBig,
+    shotOpen: () => $('shot').classList.contains('show'),
   };
 }
