@@ -192,7 +192,7 @@ export const CODEX_SETS = [
   { id: 'all', kind: 'all', name: '全图鉴', reward: 300 },
 ];
 
-export const APP = { version: '2.2' };
+export const APP = { version: '2.3' };
 
 // Rare individuals. A mutation changes the look (and the price), never the behaviour.
 // rarity: 0 普通, 1 稀有, 2 史诗 (shown on the codex card and used to weight the roll).
@@ -401,18 +401,6 @@ export const MODES = [
   { id: 'fish', name: '放鱼', hint: '先选一种鱼，再点击鱼缸把它放进去（要花金币）', hintTouch: '先选一种鱼，再点按鱼缸把它放进去（要花金币）' },
   { id: 'decor', name: '装饰', hint: '选一件装饰，点击缸底放置（要花金币）· 拖动移动 · 滚轮旋转', hintTouch: '选一件装饰，点按缸底放置（要花金币）· 拖动移动 · 用 ⟲ ⟳ 旋转' },
   { id: 'play', name: '逗鱼', hint: '移动鼠标吸引鱼群 · 点击鱼可以抚摸它 · 点空白处敲敲玻璃、戳破亮泡泡', hintTouch: '手指在缸里滑动吸引鱼群 · 点按鱼可以抚摸它 · 点空白处敲敲玻璃、戳破亮泡泡' },
-];
-
-// ── 2.0 鱼的饰品：纯外观，随时能戴能摘，不影响任何数值。dx / dy / size 都是相对鱼身长 L 的比例。
-export const ACCESSORIES = [
-  { id: 'hat', name: '小礼帽', glyph: '🎩', dx: 0.32, dy: 0.31, size: 0.62 },
-  { id: 'bow', name: '蝴蝶结', glyph: '🎀', dx: 0.36, dy: 0.22, size: 0.42 },
-  { id: 'crown', name: '小皇冠', glyph: '👑', dx: 0.33, dy: 0.32, size: 0.6 },
-  { id: 'phones', name: '耳机', glyph: '🎧', dx: 0.26, dy: 0.27, size: 0.56 },
-  { id: 'glasses', name: '墨镜', glyph: '🕶️', dx: 0.36, dy: 0.05, size: 0.44 },
-  { id: 'scarf', name: '围巾', glyph: '🧣', dx: 0.2, dy: -0.1, size: 0.56 },
-  { id: 'flower', name: '小花', glyph: '🌸', dx: 0.31, dy: 0.3, size: 0.42 },
-  { id: 'star', name: '星星', glyph: '⭐', dx: 0.3, dy: 0.34, size: 0.44 },
 ];
 
 // ── 2.0 鱼缸寻宝：在缸里找出指定的小鱼；点错了只是没反应，不扣任何东西。

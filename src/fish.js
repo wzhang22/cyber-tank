@@ -3,7 +3,7 @@
 // "care" stats: satiety, affection and growth. Fish never die.
 import * as THREE from 'three';
 import { TAU, clamp, lerp, smoothstep, angleDiff, damp, easeOutBack, uid, rnd, pick } from './util.js';
-import { IN, T, HUNGER_PER_SEC, CARE, TRAITS, HABITS, BOND, BREED, LIMITS, MUTATIONS, rollMutation, ECON, LIFE, TRICKS, TOYS, LURE, MUSIC, FAV, ACCESSORIES, GENES, APPEAR } from './world.js';
+import { IN, T, HUNGER_PER_SEC, CARE, TRAITS, HABITS, BOND, BREED, LIMITS, MUTATIONS, rollMutation, ECON, LIFE, TRICKS, TOYS, LURE, MUSIC, FAV, GENES, APPEAR } from './world.js';
 import { COMMON_GLSL } from './glsl.js';
 
 // kind: 0 = fish, 1 = ray, 2 = jellyfish, 3 = puffer, 4 = seahorse, 5 = anglerfish.
@@ -1354,24 +1354,6 @@ function textTexture(text, color, bubble) {
   return t;
 }
 
-// 2.0 accessories: an emoji drawn once onto a canvas texture and shared by every fish wearing it.
-const ACC = Object.fromEntries(ACCESSORIES.map((a) => [a.id, a]));
-const accTex = new Map();
-function accessTexture(glyph) {
-  let t = accTex.get(glyph);
-  if (t) return t;
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d');
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.font = '92px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Microsoft YaHei UI", sans-serif';
-  g.fillText(glyph, 64, 68);
-  t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  accTex.set(glyph, t);
-  return t;
-}
-
 // ───────────────────────────── system ─────────────────────────────
 export function createFishSystem(scene, U, hooks) {
   const fishes = [];
@@ -1489,8 +1471,7 @@ export function createFishSystem(scene, U, hooks) {
       locked: !!o.lk,                                 // 锁定后不会被误卖
       // 1.8 心头好：第一次陪哪件能玩的装饰 / 玩具玩就记住它（可选字段 fav）；追光点加亲密的冷却
       fav: typeof o.fav === 'string' && Object.prototype.hasOwnProperty.call(USE, o.fav) ? o.fav : null, lureAt: -999,
-      // 2.0 饰品（纯外观，可选字段 ac）与父母的鱼 id（可选字段 pi，用来做跟屁虫）
-      acc: ACC[o.ac] ? o.ac : null,
+      // 父母的鱼 id（可选字段 pi，用来做跟屁虫）；旧存档里的饰品字段 ac 不再读取
       parentIds: Array.isArray(o.pi) && o.pi.length === 2 && o.pi[0] && o.pi[1] ? [String(o.pi[0]), String(o.pi[1])] : null,
     };
     f.bondSecs = f.bondLv * CARE.BOND_LEVEL_SECS;
@@ -1519,12 +1500,6 @@ export function createFishSystem(scene, U, hooks) {
     sprite.renderOrder = 10; sprite.visible = false; sprite.scale.setScalar(0.42);
     scene.add(sprite);
     f.mesh = mesh; f.mat = mat; f.sprite = sprite;
-    // 2.0 accessory sprite: a tiny emoji billboard riding on the fish's head
-    const ad = f.acc ? ACC[f.acc] : null;
-    const accSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ad ? accessTexture(ad.glyph) : null, transparent: true, depthTest: false, depthWrite: false, opacity: ad && f.spawn >= 1 ? 1 : 0 }));
-    accSp.renderOrder = 11; accSp.visible = false;
-    scene.add(accSp);
-    f.accSp = accSp;
     fishes.push(f);
     place(f, 0);
     return f;
@@ -1535,17 +1510,8 @@ export function createFishSystem(scene, U, hooks) {
     if (i < 0) return;
     fishes.splice(i, 1);
     if (f.bond) { const p = fishes.find((o) => o.id === f.bond); if (p) { p.bond = null; p.partner = null; p.bondLv = 0; p.bondSecs = 0; } }
-    scene.remove(f.mesh); scene.remove(f.sprite); scene.remove(f.accSp);
-    f.mat.dispose(); f.sprite.material.dispose(); f.accSp.material.dispose();
-  }
-
-  // 2.0 wear or take off an accessory (null = none); the sprite follows the fish in place()
-  function setAccessory(f, id) {
-    const acc = ACC[id] ? id : null;
-    f.acc = acc;
-    f.accSp.material.map = acc ? accessTexture(ACC[acc].glyph) : null;
-    f.accSp.material.needsUpdate = true;
-    if (!acc) { f.accSp.material.opacity = 0; f.accSp.visible = false; }
+    scene.remove(f.mesh); scene.remove(f.sprite);
+    f.mat.dispose(); f.sprite.material.dispose();
   }
 
   function clear() { for (const f of [...fishes]) remove(f); for (const e of [...eggs]) removeEgg(e); }
@@ -1598,15 +1564,6 @@ export function createFishSystem(scene, U, hooks) {
     const want = f.spriteT > 0 ? 0.95 * Math.min(1, f.spriteT * 2) : (f.satiety < 25 ? 0.75 + 0.2 * Math.sin(U.uTime.value * 4 + f.seed * 9) : 0);
     sm.opacity = damp(sm.opacity, want, 8, dt || 0.016);
     f.sprite.visible = sm.opacity > 0.02;
-    // 2.0 accessory billboard: sits on the fish's head and always faces the camera
-    const asp = f.accSp, am = asp.material, ad = f.acc ? ACC[f.acc] : null;
-    if (ad) {
-      if (floats(k)) asp.position.set(f.x, f.y + L * 0.42, f.z);
-      else asp.position.set(f.x + Math.cos(f.heading) * L * ad.dx, f.y + L * ad.dy, f.z + Math.sin(f.heading) * L * ad.dx);
-      asp.scale.setScalar(Math.max(0.12, L * ad.size));
-      am.opacity = damp(am.opacity, f.spawn >= 1 ? 1 : 0, 8, dt || 0.016);
-      asp.visible = am.opacity > 0.02;
-    } else if (asp.visible) { am.opacity = 0; asp.visible = false; }
   }
 
   function showSprite(f, kind, secs) {
@@ -2437,7 +2394,7 @@ export function createFishSystem(scene, U, hooks) {
     sat: r(f.satiety, 1, 72), aff: r(f.affection, 1), gr: r(f.growth, 3), born: f.born, len: r(f.len, 3, 0.6),
     tr: f.trait.id, gen: f.gen, mut: f.mut || undefined, bond: f.bond || undefined, bl: f.bondLv || undefined, pn: f.parents || undefined, ba: f.breedAt || undefined, tk: f.trick || undefined, lk: f.locked || undefined,
     fav: f.fav || undefined,
-    ac: f.acc || undefined, pi: f.parentIds || undefined,
+    pi: f.parentIds || undefined,
     g: genotypeStr(f.g), sd: r(f.mseed, 4),
     cols: sameCols(f.baseCols, f.sp.cols) ? undefined : f.baseCols,
   }));
@@ -2470,5 +2427,5 @@ export function createFishSystem(scene, U, hooks) {
     appearText, genesText, breedPreview, sexFromId, prngFromSeed,
   };
 
-  return { fishes, eggs, add, remove, clear, update, pet, serialize, load, serializeEggs, loadEggs, layEgg, breedNow, canBreed, canLead, showSprite, offline, anyHungry, greet, trySocial, startCuddle, startNap, startDecorUse, startLure, startTrick, cheer, previewMesh, speedOf, pickTrait, setAccessory, rescues: () => rescued, mended: () => mended, setTankHeight, appearance, geneText, breedPreview, genetics };
+  return { fishes, eggs, add, remove, clear, update, pet, serialize, load, serializeEggs, loadEggs, layEgg, breedNow, canBreed, canLead, showSprite, offline, anyHungry, greet, trySocial, startCuddle, startNap, startDecorUse, startLure, startTrick, cheer, previewMesh, speedOf, pickTrait, rescues: () => rescued, mended: () => mended, setTankHeight, appearance, geneText, breedPreview, genetics };
 }

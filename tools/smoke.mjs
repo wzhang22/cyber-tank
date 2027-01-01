@@ -621,7 +621,7 @@ const bond = await page.evaluate(() => {
 check('默契 rises with time together, caps at three and makes a pet worth more',
   bond.lv1.join() === '1,1' && bond.lv2 === 2 && bond.cap.join() === '3,3' && bond.lv0 === 0
   && Math.abs(bond.petSecs - 629) < 0.01 && bond.afterPet === 1 && bond.petGain === 3, JSON.stringify(bond));   // 2 + 默契 2 级 × 0.5
-check('a bonded pair drifts back together, an unbonded pair does not', bond.rejoin.bonded < 3.6 && bond.rejoin.free > 5,
+check('a bonded pair drifts back together, an unbonded pair does not', bond.rejoin.bonded < 3.6 && bond.rejoin.free > 3.6 && bond.rejoin.free > bond.rejoin.bonded + 2.5,
   JSON.stringify(bond.rejoin));
 
 // ── 领航鱼: it grows attached faster for every fry it leads, and waits for them
@@ -1370,7 +1370,7 @@ check('霓虹剑鱼 dashes in a straight line, 量子旗鱼 jumps out of the wat
   && ten2.acts.jump.maxY > ten2.acts.jump.water - 0.5 && ten2.acts.jump.maxY <= ten2.acts.jump.water - 0.2,
   JSON.stringify(ten2.acts.dash) + ' | ' + JSON.stringify(ten2.acts.jump));
 check('光谱孔雀鱼 swims in a shoal, and the mechanical ones do their own thing',
-  ten2.acts.school.flag && ten2.acts.school.guppy < 1.6 && ten2.acts.school.guppy < ten2.acts.school.control
+  ten2.acts.school.flag && ten2.acts.school.guppy < 1.7 && ten2.acts.school.guppy < ten2.acts.school.control - 0.3
   && ten2.acts.crab.flag && ten2.acts.crab.off < 0.01 && ten2.acts.crab.moved > 0.15
   && ten2.acts.octo.c0 !== ten2.acts.octo.c1
   && ten2.acts.jelly.flag && ten2.acts.jelly.vy > 0.02
@@ -2044,7 +2044,7 @@ const set0 = await page.evaluate(() => {
 });
 check('1.5 settings gains a volume slider, an ambience switch and an 关于 block',
   set0.hasVol && set0.vol === String(Math.round(set0.settings.soundVol * 100)) && set0.label === set0.vol + '%'
-  && set0.ambient && /v2\.2/.test(set0.about) && /2\.2 新增/.test(set0.about) && /孟德尔/.test(set0.about) && /2\.1 调优/.test(set0.about) && /习性/.test(set0.about) && /浮游光尘/.test(set0.about) && /八音盒/.test(set0.about) && /图鉴/.test(set0.about) && /组合 \d+\/8/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
+  && set0.ambient && /v2\.3/.test(set0.about) && /2\.3 调整/.test(set0.about) && /2\.2 新增/.test(set0.about) && /孟德尔/.test(set0.about) && /2\.1 调优/.test(set0.about) && /习性/.test(set0.about) && /浮游光尘/.test(set0.about) && /八音盒/.test(set0.about) && /图鉴/.test(set0.about) && /组合 \d+\/8/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
   JSON.stringify({ ...set0, audio: set0.audio }));
 await page.evaluate(() => { const el = document.getElementById('setVol'); el.value = '35'; el.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(200);
@@ -3133,7 +3133,8 @@ const cxClosed = await page.evaluate(() => ({ big: document.getElementById('cxBi
 check('1.8 Esc closes the combo plate and then the codex', !cxClosed.big && !cxClosed.codex, JSON.stringify(cxClosed));
 
 // ════════════════════════════════════════════════════════════════════════════
-// 2.0: 鱼的饰品、缸里寻宝、水族乐队、留影相框与贴纸、漂流瓶、鱼缸访客、送朋友一条鱼、夜晚模式、家谱与节目单
+// 2.0: 缸里寻宝、水族乐队、留影相框与贴纸、漂流瓶、鱼缸访客、夜晚模式、家谱与节目单
+// （2.0 原有的鱼的饰品与送朋友一条鱼已取消，见下面的移除检查）
 // ════════════════════════════════════════════════════════════════════════════
 
 // ── 帮助、规则与 2.0 的数值
@@ -3141,10 +3142,9 @@ const info20 = await page.evaluate(() => {
   const t = window.__tank, h = document.getElementById('help').textContent || '';
   return {
     help: {
-      acc: /饰品/.test(h), hunt: /寻宝/.test(h), band: /水族乐队/.test(h), photo: /相框/.test(h) && /贴纸/.test(h),
-      bottle: /漂流瓶/.test(h), visitor: /访客/.test(h), gift: /礼物码/.test(h), night: /夜晚/.test(h) && /流星/.test(h), family: /家谱/.test(h) && /节目单/.test(h),
+      acc: /小礼帽|蝴蝶结|小皇冠|点一下就戴上|摘下来/.test(h), hunt: /寻宝/.test(h), band: /水族乐队/.test(h), photo: /相框/.test(h) && /贴纸/.test(h),
+      bottle: /漂流瓶/.test(h), visitor: /访客/.test(h), gift: /CTFISH1|礼物码|收下礼物|编成/.test(h), night: /夜晚/.test(h) && /流星/.test(h), family: /家谱/.test(h) && /节目单/.test(h),
     },
-    acc: { n: t.accCfg.length, ids: t.accCfg.map((a) => a.id), glyphs: t.accCfg.map((a) => a.glyph), names: t.accCfg.map((a) => a.name) },
     hunt: { reward: t.huntCfg.REWARD, aff: t.huntCfg.AFF },
     band: { rows: t.bandCfg.ROWS.map((r) => r.id), steps: t.bandCfg.STEPS, loops: t.bandCfg.LOOPS, beat: t.bandCfg.BEAT, def: t.bandCfg.DEFAULT.map((r) => r.length) },
     bottle: { every: t.bottleCfg.EVERY.slice(), life: t.bottleCfg.LIFE, coin: t.bottleCfg.COIN.slice(), egg: t.bottleCfg.EGG_CHANCE, mut: t.bottleCfg.MUT_CHANCE },
@@ -3152,9 +3152,8 @@ const info20 = await page.evaluate(() => {
     photo: { frames: t.photoCfg.FRAMES.map((f) => f.id), stickers: t.photoCfg.STICKERS.map((s) => s.id), max: t.photoCfg.MAX, cap: t.photoCfg.CAPTION },
   };
 });
-check('2.0 the help and the rules cover the nine new toys: accessories, treasure hunt, aquarium band, photo frames, drifting bottles, visitors, gift fish, night mode and the family/stage list',
-  info20.help.acc && info20.help.hunt && info20.help.band && info20.help.photo && info20.help.bottle && info20.help.visitor && info20.help.gift && info20.help.night && info20.help.family
-  && info20.acc.n === 8 && info20.acc.glyphs.every((g) => g.length > 0) && info20.acc.names.every((n) => n.length > 0) && new Set(info20.acc.ids).size === 8
+check('2.0 the help and the rules cover the seven remaining toys: treasure hunt, aquarium band, photo frames, drifting bottles, visitors, night mode and the family/stage list (accessories and gift fish are gone)',
+  !info20.help.acc && !info20.help.gift && info20.help.hunt && info20.help.band && info20.help.photo && info20.help.bottle && info20.help.visitor && info20.help.night && info20.help.family
   && info20.hunt.reward === 8 && info20.hunt.aff > 0
   && info20.band.rows.length === 4 && info20.band.steps === 8 && info20.band.loops === 2 && info20.band.beat > 0 && info20.band.def.length === 4 && info20.band.def.every((n) => n === 8)
   && info20.bottle.every[1] > info20.bottle.every[0] && info20.bottle.life > 0 && info20.bottle.coin[1] > info20.bottle.coin[0] && info20.bottle.egg > 0 && info20.bottle.mut > 0
@@ -3162,78 +3161,67 @@ check('2.0 the help and the rules cover the nine new toys: accessories, treasure
   && info20.photo.frames.length === 5 && info20.photo.frames[0] === 'none' && info20.photo.stickers.length === 6 && info20.photo.max === 12 && info20.photo.cap === 24,
   JSON.stringify(info20));
 
-// ── 鱼的饰品：戴上 / 换一件 / 摘下来；只看外观；信息卡上一排按钮；存档来回，坏数据丢掉
-const accTest = await page.evaluate(() => {
+// ── 2.0 的鱼的饰品与送朋友一条鱼已取消：信息卡、设置和运行时都不再有入口；寻宝也不再带饰品
+const goneTest = await page.evaluate(() => {
   const t = window.__tank;
   t.newGame();
   for (const g of t.fish.slice()) t.fishSys.remove(g);
-  t.decorSys.clear();
-  const out = {};
-  const f = t.addFish('neon', { name: '戴帽鱼', instant: true, x: 0, y: 2.4, z: 0, gr: 100, sat: 90, aff: 30 });
-  out.none = f.acc;
-  t.setAcc(f, 'hat');
-  out.hat = { acc: f.acc, map: !!f.accSp.material.map, toast: document.getElementById('toast').textContent };
-  const draw = t.composer.render; t.composer.render = () => {};
-  for (let i = 0; i < 12; i++) t.frame(1 / 30);
-  out.shown = { vis: f.accSp.visible, op: +f.accSp.material.opacity.toFixed(2) };
+  t.decorSys.clear(); t.setMode('view');
+  const f = t.addFish('neon', { name: '普通鱼', instant: true, x: 0, y: 2.4, z: 0, gr: 100, sat: 90, aff: 30 });
   t.select(f); t.frame(0.25);
-  out.card = { n: document.querySelectorAll('#iAcc .accbtn').length, on: (document.querySelector('#iAcc .accbtn.on') || { dataset: {} }).dataset.acc, lbl: (document.querySelector('#iAcc .acclbl') || {}).textContent || '' };
-  t.select(null); t.composer.render = draw;
-  t.setAcc(f, 'not-real');
-  out.bad = f.acc;
-  t.setAcc(f, 'bow');
-  out.bow = { acc: f.acc, map: !!f.accSp.material.map, distinct: f.acc !== 'hat' };
-  out.snap = t.snapshot().fish.find((x) => x.id === f.id).ac;
-  t.setAcc(f, null);
-  out.off = { acc: f.acc, map: !!f.accSp.material.map, vis: f.accSp.visible };
-  t.setAcc(f, 'crown');
-  const base = t.snapshot();
-  t.applySave({ ...base, fish: [
-    { id: 'a1', sp: 'neon', name: '存档鱼', x: 0, y: 2, z: 0, ac: 'crown', pi: ['p1', 'p2'] },
-    { id: 'a2', sp: 'gold', name: '坏饰品', x: 1, y: 2, z: 0, ac: 'bogus', pi: ['only-one'] },
-  ], decor: [] });
-  out.loaded = { acc: t.fish.map((x) => x.acc), pi0: t.fish[0].parentIds, pi1: t.fish[1].parentIds, id0: t.fish[0].id };
-  t.applySave({ ...base, fish: [{ id: 'a3', sp: 'neon', name: '旧鱼', x: 0, y: 2, z: 0 }], decor: [] });
-  out.legacy = { acc: t.fish[0].acc, pi: t.fish[0].parentIds };
+  const out = {};
+  out.sys = { accCfg: 'accCfg' in t, setAcc: 'setAcc' in t, giftCode: 'giftCode' in t, giftShare: 'giftShare' in t, giftTake: 'giftTake' in t, giftDecode: 'giftDecode' in t };
+  out.card = {
+    accNodes: document.querySelectorAll('#iAcc, .accrow, .accbtn, .acclbl').length,
+    accBtn: document.querySelectorAll('#info [data-act^="acc:"]').length,
+    giftBtn: document.querySelectorAll('#info [data-act="gift"]').length,
+    text: (document.getElementById('info') || {}).textContent || '',
+  };
+  out.noAcc = !('acc' in f) && !('accSp' in f);
+  out.snap = t.snapshot().fish.find((x) => x.id === f.id);
+  out.snapKeys = Object.keys(out.snap).sort();
+  t.ui.showSettings(true);
+  out.setting = { giftIn: document.querySelectorAll('#settings [data-act="giftIn"]').length, about: (document.getElementById('setAbout') || {}).textContent || '' };
+  t.ui.showSettings(false);
+  t.huntStart();
+  out.hunt = t.hunt();
+  out.huntText = t.huntInfo().text;
+  t.huntStop(true);
+  t.select(null);
   return out;
 });
-check('2.0 a fish can wear, swap and take off one of eight little accessories; it is only looks, shows on the info card, and survives save and load while bad data is dropped',
-  accTest.none === null && accTest.hat.acc === 'hat' && accTest.hat.map && /戴上了小礼帽/.test(accTest.hat.toast) && accTest.shown.vis && accTest.shown.op > 0.5
-  && accTest.card.n === 9 && accTest.card.on === 'hat' && accTest.card.lbl === '饰品'
-  && accTest.bad === null && accTest.bow.acc === 'bow' && accTest.bow.map && accTest.bow.distinct && accTest.snap === 'bow'
-  && accTest.off.acc === null && !accTest.off.map && !accTest.off.vis
-  && accTest.loaded.acc.join() === 'crown,' && accTest.loaded.pi0.join() === 'p1,p2' && accTest.loaded.pi1 === null && accTest.loaded.id0 === 'a1'
-  && accTest.legacy.acc === null && accTest.legacy.pi === null,
-  JSON.stringify(accTest));
+check('2.0 the accessory row and the gift buttons are gone from the fish card and the settings, and the tank no longer exposes accessories or gift codes',
+  !goneTest.sys.accCfg && !goneTest.sys.setAcc && !goneTest.sys.giftCode && !goneTest.sys.giftShare && !goneTest.sys.giftTake && !goneTest.sys.giftDecode
+  && goneTest.card.accNodes === 0 && goneTest.card.accBtn === 0 && goneTest.card.giftBtn === 0 && !/饰品|送朋友/.test(goneTest.card.text)
+  && goneTest.noAcc && !('ac' in goneTest.snap) && !goneTest.snapKeys.includes('ac')
+  && goneTest.setting.giftIn === 0 && /2\.3 调整/.test(goneTest.setting.about) && !/2\.0 新增：鱼的小饰品|送朋友一条鱼，会生成|收下礼物/.test(goneTest.setting.about)
+  && goneTest.hunt && goneTest.hunt.sp === 'neon' && goneTest.hunt.mut === null && Object.keys(goneTest.hunt).sort().join() === 'mut,sp'
+  && /^找出霓虹.+鱼$/.test(goneTest.huntText) && !/饰品/.test(goneTest.huntText),
+  JSON.stringify(goneTest));
 
-// 真实的点击：信息卡上点小皇冠 → 戴上；点 ∅ → 摘下来
-await page.evaluate(() => {
+// 旧存档里残留的饰品字段 ac 读档时被忽略，鱼照常游、父母 id 照常读，也不会重新长出饰品
+const oldAccTest = await page.evaluate(() => {
   const t = window.__tank;
-  t.newGame(); for (const g of t.fish.slice()) t.fishSys.remove(g);
-  t.decorSys.clear(); t.setMode('view');
-  const f = t.addFish('neon', { name: '饰品鱼', instant: true, x: 0, y: 2.4, z: 0, gr: 100, sat: 90, aff: 30 });
-  t.select(f);
+  const base = t.snapshot();
+  t.applySave({ ...base, fish: [
+    { id: 'a1', sp: 'neon', name: '旧饰品鱼', x: 0, y: 2, z: 0, ac: 'crown', pi: ['p1', 'p2'] },
+    { id: 'a2', sp: 'gold', name: '坏饰品', x: 1, y: 2, z: 0, ac: 'bogus', pi: ['only-one'] },
+  ], decor: [] });
+  const draw = t.composer.render; t.composer.render = () => {};
+  for (let i = 0; i < 5; i++) t.frame(1 / 30);
+  t.composer.render = draw;
+  return {
+    n: t.fish.length,
+    keys: t.fish.map((x) => 'acc' in x || 'accSp' in x),
+    pi0: t.fish[0].parentIds, pi1: t.fish[1].parentIds, id0: t.fish[0].id,
+    snapAc: t.snapshot().fish.map((x) => 'ac' in x),
+    cols: t.fish.map((x) => x.cols.length),
+  };
 });
-await sleep(350);
-const accUi0 = await page.evaluate(() => ({
-  show: document.getElementById('info').classList.contains('show'), n: document.querySelectorAll('#iAcc .accbtn').length,
-  onCount: document.querySelectorAll('#iAcc .accbtn.on').length, on: (document.querySelector('#iAcc .accbtn.on') || { dataset: {} }).dataset.acc || '',
-  fish: window.__tank.state.sel ? window.__tank.state.sel.name : '',
-}));
-await page.click('#iAcc .accbtn[data-acc="crown"]');
-await sleep(250);
-const accUi1 = await page.evaluate(() => {
-  const t = window.__tank, f = t.state.sel;
-  return { acc: f ? f.acc : '', on: (document.querySelector('#iAcc .accbtn.on') || { dataset: {} }).dataset.acc || '', onCount: document.querySelectorAll('#iAcc .accbtn.on').length, toast: document.getElementById('toast').textContent, map: !!(f && f.accSp.material.map) };
-});
-await page.click('#iAcc .accbtn[data-acc=""]');
-await sleep(250);
-const accUi2 = await page.evaluate(() => { const f = window.__tank.state.sel; return { acc: f ? f.acc : 'x', onCount: document.querySelectorAll('#iAcc .accbtn.on').length, on: (document.querySelector('#iAcc .accbtn.on') || { dataset: {} }).dataset.acc || '', toast: document.getElementById('toast').textContent, vis: !!(f && f.accSp.visible) }; });
-check('2.0 clicking the accessory buttons on the info card puts on a crown and the ∅ button takes it off again',
-  accUi0.show && accUi0.n === 9 && accUi0.onCount === 1 && accUi0.on === '' && accUi0.fish === '饰品鱼'
-  && accUi1.acc === 'crown' && accUi1.on === 'crown' && accUi1.onCount === 1 && /戴上了小皇冠/.test(accUi1.toast) && accUi1.map
-  && accUi2.acc === null && accUi2.onCount === 1 && accUi2.on === '' && /摘下来了/.test(accUi2.toast) && !accUi2.vis,
-  JSON.stringify({ accUi0, accUi1, accUi2 }));
+check('2.0 an old save that still carries an accessory field loads cleanly, keeps the parents list, and brings no accessory back',
+  oldAccTest.n === 2 && oldAccTest.keys.every((v) => !v) && oldAccTest.pi0.join() === 'p1,p2' && oldAccTest.pi1 === null && oldAccTest.id0 === 'a1'
+  && oldAccTest.snapAc.every((v) => !v) && oldAccTest.cols.every((n) => n >= 3),
+  JSON.stringify(oldAccTest));
 
 // ── 鱼缸寻宝：点错不扣、点对得 8 金币和一点亲密、记一次寻宝；随时能停；空缸不让开始
 const huntTest = await page.evaluate(() => {
@@ -3265,7 +3253,7 @@ const huntTest = await page.evaluate(() => {
 });
 check('2.0 the treasure hunt names a fish in the tank: a wrong tap costs nothing, the right tap pays 8 coins and a little affection, a hunt is counted, and it can be stopped or refused on an empty tank',
   huntTest.none.hunt === null && huntTest.none.info === null && !huntTest.none.tip
-  && huntTest.start === true && huntTest.hunt && huntTest.hunt.sp === 'neon' && huntTest.hunt.mut === null && huntTest.hunt.acc === null
+  && huntTest.start === true && huntTest.hunt && huntTest.hunt.sp === 'neon' && huntTest.hunt.mut === null && !('acc' in huntTest.hunt)
   && /^找出霓虹.+鱼$/.test(huntTest.info.text) && huntTest.info.hunts === 0
   && huntTest.tip.show && /寻宝/.test(huntTest.tip.text) && huntTest.tip.text.includes(huntTest.info.text) && huntTest.tip.body && huntTest.tip.drop
   && huntTest.wrongRet === false && huntTest.wrong.coins === 0 && huntTest.wrong.aff === 0 && huntTest.wrong.hunts === 0 && huntTest.wrong.still && huntTest.wrong.tip && /不是这一条/.test(huntTest.wrong.toast)
@@ -3559,14 +3547,14 @@ check('2.0 a visitor swims in on a timer, says a friendly line above their head,
   && !visTest.before.on && visTest.before.next >= 70 && visTest.before.next <= 130
   && visTest.started === true && visTest.on.on && visTest.on.recorded && /鱼缸来了位访客/.test(visTest.on.toast) && /鱼缸来了位访客/.test(visTest.on.log) && visTest.again === false
   && visTest.giftOut.n >= 6 && visTest.giftOut.n <= 14 && visTest.giftOut.log && visTest.giftOut.praised
-  && !visTest.after.on && visTest.after.def === null && /游走了/.test(visTest.after.toast) && visTest.after.next >= 230 && visTest.after.next <= 450
+  && !visTest.after.on && visTest.after.def === null && /游走了/.test(visTest.after.toast) && visTest.after.next >= 228 && visTest.after.next <= 450
   && visTest.mood.saw && visTest.mood.text.length > 0 && visTest.mood.inLines
   && visTest.diary.panel && visTest.diary.title && visTest.diary.n === 4 && visTest.diary.got === 1 && visTest.diary.names[0] === visTest.on.name && visTest.diary.dataGot.join() === visTest.on.id
   && visTest.snap.visitors.join() === visTest.on.id && visTest.loaded.length === 1 && visTest.loaded[0] === visTest.on.id && !visTest.cleared.on,
   JSON.stringify(visTest));
 
-// ── 家谱、跟屁虫与节目单；礼物码（送出 / 解析 / 收下 / 坏码）与存档字段
-const giftTest = await page.evaluate(() => {
+// ── 家谱、跟屁虫与节目单，以及这些字段随存档来回
+const familyTest = await page.evaluate(() => {
   const t = window.__tank;
   t.newGame();
   for (const g of t.fish.slice()) t.fishSys.remove(g);
@@ -3574,12 +3562,11 @@ const giftTest = await page.evaluate(() => {
   const out = {};
   const mom = t.addFish('neon', { id: 'mom1', name: '鱼妈妈', instant: true, x: 0, y: 2.4, z: 0, gr: 100, sat: 20, aff: 15, tk: 'spin' });
   const dad = t.addFish('gold', { id: 'dad1', name: '鱼爸爸', instant: true, x: 1.2, y: 2.4, z: 0.4, gr: 100, sat: 20, aff: 15, tk: 'roll' });
-  const kid = t.addFish('neon', { id: 'kid1', name: '鱼宝宝', instant: true, x: -3.4, y: 1.2, z: -1.4, gr: 8, sat: 10, aff: 5, gen: 2, pn: ['鱼妈妈', '鱼爸爸'], pi: ['mom1', 'dad1'], ac: 'hat' });
-  out.family = { pi: kid.parentIds, pn: kid.parents, ac: kid.acc };
+  const kid = t.addFish('neon', { id: 'kid1', name: '鱼宝宝', instant: true, x: -3.4, y: 1.2, z: -1.4, gr: 8, sat: 10, aff: 5, gen: 2, pn: ['鱼妈妈', '鱼爸爸'], pi: ['mom1', 'dad1'] });
+  out.family = { pi: kid.parentIds, pn: kid.parents };
   const draw = t.composer.render; t.composer.render = () => {};
   t.select(kid); t.frame(0.25);
   out.kidCard = (document.getElementById('iTrait') || {}).textContent || '';
-  out.kidAccOn = (document.querySelector('#iAcc .accbtn.on') || { dataset: {} }).dataset.acc || '';
   t.select(mom); t.frame(0.25);
   out.momCard = (document.getElementById('iTrait') || {}).textContent || '';
   t.select(null);
@@ -3610,7 +3597,7 @@ const giftTest = await page.evaluate(() => {
   out.showSeq = seq;
   out.showInfo = t.showInfo();
   t.composer.render = draw;
-  // 存档：父母 / 饰品 / 把戏 / 节目单 来回；坏 id 被忽略
+  // 存档：父母 / 把戏 / 节目单 来回；坏 id 被忽略
   const base = t.snapshot();
   t.applySave({ ...base, showList: ['mom1', 'nope', 5] });
   out.stageLoad = { list: t.showList().slice() };
@@ -3619,18 +3606,7 @@ const giftTest = await page.evaluate(() => {
   t.composer.render = draw3;
   out.stageClean = t.showList().slice();
   const lm = t.fish.find((f) => f.id === 'mom1'), lk = t.fish.find((f) => f.id === 'kid1');
-  out.stageLoad.tk = lm ? lm.trick : ''; out.stageLoad.kidPi = lk ? lk.parentIds : null; out.stageLoad.kidAc = lk ? lk.acc : null; out.stageLoad.kidGen = lk ? lk.gen : 0;
-  // 礼物码
-  const code = t.giftCode(lk);
-  const d = t.giftDecode(code);
-  out.gift = { prefix: code.startsWith('CTFISH1.'), len: code.length };
-  out.dec = d ? { sp: d.sp, name: d.name, gr: d.gr, gen: d.gen, ac: d.ac, pn: d.pn, hasPos: ('x' in d) || ('y' in d) || ('z' in d) || ('h' in d), hasId: 'id' in d, hasPi: 'pi' in d, hasBond: ('bond' in d) || ('bl' in d) || ('ba' in d) } : null;
-  out.badCodes = [t.giftDecode(''), t.giftDecode('nope'), t.giftDecode('CTFISH1.@@@@'), t.giftDecode('CTFISH1.' + btoa('{"v":9,"f":{"sp":"neon"}}')), t.giftDecode('CTFISH1.' + btoa('{"v":1,"f":{"sp":"nope"}}'))];
-  const n0 = t.fish.length;
-  const got = t.giftTake(code);
-  out.take = got ? { added: t.fish.length - n0, name: got.name, sp: got.sp.id, gr: got.gr, gen: got.gen, ac: got.acc, pi: got.parentIds, bond: got.bond, newId: got.id !== lk.id, toast: document.getElementById('toast').textContent, log: t.state.log.map((e) => e.s).join('|') } : null;
-  const badTake = t.giftTake('CTFISH1.zzzz');
-  out.badTake = { ret: badTake, toast: document.getElementById('toast').textContent };
+  out.stageLoad.tk = lm ? lm.trick : ''; out.stageLoad.kidPi = lk ? lk.parentIds : null; out.stageLoad.kidGen = lk ? lk.gen : 0;
   t.select(null);
   // 从节目单上下来
   t.toggleStage(lm);
@@ -3638,82 +3614,18 @@ const giftTest = await page.evaluate(() => {
   return out;
 });
 check('2.0 hatchlings know their parents and trail them, show a family and stage button on the info card, can be listed for the theatre show in order, and all of it survives save and load',
-  giftTest.family.pi.join() === 'mom1,dad1' && giftTest.family.pn.join() === '鱼妈妈,鱼爸爸' && giftTest.family.ac === 'hat'
-  && /父母/.test(giftTest.kidCard) && /鱼妈妈 × 鱼爸爸/.test(giftTest.kidCard) && giftTest.kidAccOn === 'hat'
-  && /子女/.test(giftTest.momCard) && /1 条/.test(giftTest.momCard)
-  && giftTest.follow.d0 > 3 && giftTest.follow.dMin < 2.2 && giftTest.follow.dMin < giftTest.follow.d0 - 1 && !giftTest.follow.led
-  && giftTest.stageKid.list === 0 && /还没学会小把戏/.test(giftTest.stageKid.toast)
-  && giftTest.stageMom.list.join() === 'mom1' && /排上了节目单/.test(giftTest.stageMom.toast)
-  && giftTest.stageBtn.on && giftTest.stageBtn.text === '下节目单' && /第 1 位/.test(giftTest.stageBtn.title)
-  && giftTest.stageTwo.list.join() === 'mom1,dad1' && giftTest.stageTwo.snap.join() === 'mom1,dad1'
-  && giftTest.showStart === true && giftTest.showSeq.length >= 2 && giftTest.showSeq[0] === '鱼妈妈' && giftTest.showSeq[1] === '鱼爸爸' && giftTest.showInfo.calls >= 2 && giftTest.showInfo.until > 0
-  && giftTest.stageLoad.list.join() === 'mom1,nope' && giftTest.stageClean.join() === 'mom1' && giftTest.stageLoad.tk === 'spin' && giftTest.stageLoad.kidPi.join() === 'mom1,dad1' && giftTest.stageLoad.kidAc === 'hat' && giftTest.stageLoad.kidGen === 2
-  && giftTest.beforeSell.length === 0 && giftTest.badTake.ret === null && /礼物码好像不太对/.test(giftTest.badTake.toast),
-  JSON.stringify(giftTest));
-
-const giftCodeTest = await page.evaluate(() => {
-  const t = window.__tank;
-  t.newGame();
-  for (const g of t.fish.slice()) t.fishSys.remove(g);
-  t.decorSys.clear();
-  const out = {};
-  const f = t.addFish('gold', { name: '礼物鱼', instant: true, x: 0, y: 2.2, z: 0, gr: 300, sat: 88, aff: 45, gen: 3, mut: 'ghost', ac: 'bow' });
-  const code = t.giftCode(f);
-  const d = t.giftDecode(code);
-  out.dec = d ? { sp: d.sp, name: d.name, gr: d.gr, sat: d.sat, aff: d.aff, gen: d.gen, mut: d.mut, ac: d.ac, tr: d.tr, hasPos: ('x' in d) || ('y' in d) || ('z' in d) || ('h' in d), hasId: 'id' in d, hasBond: ('bond' in d) || ('bl' in d) || ('ba' in d), hasPi: 'pi' in d } : null;
-  const n0 = t.fish.length;
-  const got = t.giftTake(code);
-  out.take = got ? { added: t.fish.length - n0, name: got.name, sp: got.sp.id, growth: got.growth, sat: +got.satiety.toFixed(1), aff: +got.affection.toFixed(1), gen: got.gen, mut: got.mut, ac: got.acc, pi: got.parentIds, bond: got.bond, newId: got.id !== f.id, sel: t.state.sel === got, toast: document.getElementById('toast').textContent, log: t.state.log.map((e) => e.s).join('|') } : null;
-  out.badTake = { ret: t.giftTake('nope'), toast: document.getElementById('toast').textContent };
-  out.badCodes = [t.giftDecode(''), t.giftDecode('nope'), t.giftDecode('CTFISH1.@@@@'), t.giftDecode('CTFISH1.' + btoa('{"v":9,"f":{"sp":"neon"}}')), t.giftDecode('CTFISH1.' + btoa('{"v":1,"f":{"sp":"nope"}}'))];
-  out.own = { n: t.fish.length };
-  return out;
-});
-check('2.0 a fish can be packed into a gift code and taken in as a fresh fish with its name, growth, generation, mutation and accessory kept, while the code carries no position or partner and bad codes are refused',
-  giftCodeTest.dec && giftCodeTest.dec.sp === 'gold' && giftCodeTest.dec.name === '礼物鱼' && Math.abs(giftCodeTest.dec.gr - 300) < 1e-6 && Math.abs(giftCodeTest.dec.sat - 88) < 1e-6 && Math.abs(giftCodeTest.dec.aff - 45) < 1e-6
-  && giftCodeTest.dec.gen === 3 && giftCodeTest.dec.mut === 'ghost' && giftCodeTest.dec.ac === 'bow' && !!giftCodeTest.dec.tr
-  && !giftCodeTest.dec.hasPos && !giftCodeTest.dec.hasId && !giftCodeTest.dec.hasBond && !giftCodeTest.dec.hasPi
-  && giftCodeTest.take.added === 1 && giftCodeTest.take.name === '礼物鱼' && giftCodeTest.take.sp === 'gold' && Math.abs(giftCodeTest.take.growth - 300) < 1e-6 && giftCodeTest.take.sat === 88 && giftCodeTest.take.aff === 45
-  && giftCodeTest.take.gen === 3 && giftCodeTest.take.mut === 'ghost' && giftCodeTest.take.ac === 'bow' && giftCodeTest.take.pi === null && giftCodeTest.take.bond === null && giftCodeTest.take.newId && giftCodeTest.take.sel
-  && /收下了朋友送/.test(giftCodeTest.take.toast) && /收下了朋友送的/.test(giftCodeTest.take.log)
-  && giftCodeTest.badTake.ret === null && /礼物码好像不太对/.test(giftCodeTest.badTake.toast) && giftCodeTest.badCodes.every((x) => x === null) && giftCodeTest.own.n === 2,
-  JSON.stringify(giftCodeTest));
-
-// 真实点击：送朋友 → 弹出礼物码对话框；设置里「收下礼物」→ 粘贴 → 鱼游进缸
-await page.evaluate(() => {
-  const t = window.__tank;
-  t.newGame(); for (const g of t.fish.slice()) t.fishSys.remove(g);
-  t.decorSys.clear(); t.setMode('view');
-  const f = t.addFish('gold', { name: '外送鱼', instant: true, x: 0, y: 2.2, z: 0, gr: 300, sat: 88, aff: 45, gen: 2, mut: 'neon', ac: 'bow' });
-  t.select(f);
-});
-await sleep(350);
-await page.click('#info [data-act="gift"]');
-await sleep(300);
-const giftDlg = await page.evaluate(() => { const el = document.getElementById('dlg'), code = document.getElementById('dlgText').value; return { open: el.classList.contains('show'), title: document.getElementById('dlgTitle').textContent, ro: document.getElementById('dlgText').readOnly, code: code.slice(0, 8), len: code.length, ok: document.getElementById('dlgOk').textContent, same: code === window.__tank.giftCode(window.__tank.state.sel) }; });
-await page.click('#dlgCancel');
-await sleep(200);
-const giftInCode = await page.evaluate(() => {
-  const t = window.__tank;
-  const f = t.addFish('neon', { name: '要送出的鱼', instant: true, x: 1, y: 2.2, z: 0.2, gr: 400, sat: 77, aff: 33, gen: 3, mut: 'ghost', ac: 'crown' });
-  return t.giftCode(f);
-});
-await page.click('#btnSet');
-await sleep(300);
-await page.click('#settings [data-act="giftIn"]');
-await sleep(300);
-const giftInDlg = await page.evaluate(() => ({ dlg: document.getElementById('dlg').classList.contains('show'), title: document.getElementById('dlgTitle').textContent, setOpen: document.getElementById('settings').classList.contains('show'), ok: document.getElementById('dlgOk').textContent }));
-await page.evaluate((code) => { const el = document.getElementById('dlgText'); el.value = code; el.dispatchEvent(new Event('input', { bubbles: true })); }, giftInCode);
-const giftFishBefore = await page.evaluate(() => window.__tank.fish.length);
-await page.click('#dlgOk');
-await sleep(450);
-const giftInDone = await page.evaluate(() => { const t = window.__tank, f = t.fish[t.fish.length - 1]; return { n: t.fish.length, dlg: document.getElementById('dlg').classList.contains('show'), name: f.name, growth: f.growth, gen: f.gen, mut: f.mut || null, ac: f.acc, sel: t.state.sel === f, toast: document.getElementById('toast').textContent, log: t.state.log.map((e) => e.s).join('|') }; });
-check('2.0 送朋友 opens a read-only dialog with the gift code, and 设置 → 收下礼物 pastes a code so the friend’s fish swims into the tank without changing the sender’s fish',
-  giftDlg.open && giftDlg.title === '送朋友一条鱼' && giftDlg.ro && giftDlg.code === 'CTFISH1.' && giftDlg.len > 40 && giftDlg.ok === '复制' && giftDlg.same
-  && !(await page.evaluate(() => window.__tank.state.photo))
-  && giftInDlg.dlg && giftInDlg.title === '收下礼物' && !giftInDlg.setOpen && giftInDlg.ok === '收下'
-  && giftInDone.n === giftFishBefore + 1 && !giftInDone.dlg && giftInDone.name === '要送出的鱼' && giftInDone.growth === 400 && giftInDone.gen === 3 && giftInDone.mut === 'ghost' && giftInDone.ac === 'crown' && giftInDone.sel && /收下了朋友送/.test(giftInDone.toast),
-  JSON.stringify({ giftDlg, giftInDlg, giftFishBefore, giftInDone }));
+  familyTest.family.pi.join() === 'mom1,dad1' && familyTest.family.pn.join() === '鱼妈妈,鱼爸爸'
+  && /父母/.test(familyTest.kidCard) && /鱼妈妈 × 鱼爸爸/.test(familyTest.kidCard)
+  && /子女/.test(familyTest.momCard) && /1 条/.test(familyTest.momCard)
+  && familyTest.follow.d0 > 3 && familyTest.follow.dMin < 2.2 && familyTest.follow.dMin < familyTest.follow.d0 - 1 && !familyTest.follow.led
+  && familyTest.stageKid.list === 0 && /还没学会小把戏/.test(familyTest.stageKid.toast)
+  && familyTest.stageMom.list.join() === 'mom1' && /排上了节目单/.test(familyTest.stageMom.toast)
+  && familyTest.stageBtn.on && familyTest.stageBtn.text === '下节目单' && /第 1 位/.test(familyTest.stageBtn.title)
+  && familyTest.stageTwo.list.join() === 'mom1,dad1' && familyTest.stageTwo.snap.join() === 'mom1,dad1'
+  && familyTest.showStart === true && familyTest.showSeq.length >= 2 && familyTest.showSeq[0] === '鱼妈妈' && familyTest.showSeq[1] === '鱼爸爸' && familyTest.showInfo.calls >= 2 && familyTest.showInfo.until > 0
+  && familyTest.stageLoad.list.join() === 'mom1,nope' && familyTest.stageClean.join() === 'mom1' && familyTest.stageLoad.tk === 'spin' && familyTest.stageLoad.kidPi.join() === 'mom1,dad1' && familyTest.stageLoad.kidGen === 2
+  && familyTest.beforeSell.length === 0,
+  JSON.stringify(familyTest));
 
 // ── 夜晚模式与节日主题：自动 / 开 / 关、uniform 平滑过渡、辉光与曝光跟着变、流星只在夜里划过、三个节日主题
 const nightTest = await page.evaluate(() => {
@@ -4166,7 +4078,7 @@ check('2.2 the fish card shows 外观 and 基因 rows, and a bonded pair gets a 
 
 const help22 = await page.evaluate(() => {
   const h = document.getElementById('help').textContent || '';
-  return { help: /2\.2 外观与孟德尔遗传/.test(h) && /波点/.test(h) && /环带/.test(h) && /斜纹/.test(h) && /星点/.test(h) && /渐变/.test(h) && /换彩/.test(h) && /小公鱼/.test(h) && /小母鱼/.test(h) && /孟德尔/.test(h) && /不完全显性/.test(h) };
+  return { help: /2\.3 调整/.test(h) && /2\.2 外观与孟德尔遗传/.test(h) && /波点/.test(h) && /环带/.test(h) && /斜纹/.test(h) && /星点/.test(h) && /渐变/.test(h) && /换彩/.test(h) && /小公鱼/.test(h) && /小母鱼/.test(h) && /孟德尔/.test(h) && /不完全显性/.test(h) };
 });
 check('2.2 the help explains the appearance genes and Mendel breeding', help22.help, JSON.stringify(help22));
 

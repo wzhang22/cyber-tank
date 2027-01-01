@@ -134,7 +134,7 @@ const steps = [
     });
     await warm(40);
   }],
-  // 2.0: 水族乐队 / 留影相框贴纸 / 夜晚月夜与流星 / 鱼的小饰品 / 缸里寻宝
+  // 2.0: 水族乐队 / 留影相框贴纸 / 夜晚月夜与流星 / 缸里寻宝
   ['19-band', async () => {
     await page.click('#btnSet');
     await page.click('#settings [data-k="theme"][data-v="neon"]');
@@ -165,7 +165,7 @@ const steps = [
       t.setPhoto(true);
       t.photoFrame('polaroid'); t.photoSticker('heart'); t.photoStampSticker(800, 150);
       t.photoSticker('star'); t.photoStampSticker(135, 125);
-      t.photoSticker(''); t.photoCaption('赛博鱼缸 2.2');
+      t.photoSticker(''); t.photoCaption('赛博鱼缸 2.3');
     });
     await warm(120);
     await quiet();
@@ -187,24 +187,6 @@ const steps = [
     await quiet();
     await page.evaluate(() => { const t = window.__tank; t.resetMeteor(); t.meteor.next = 0; });
     await warm(15);
-  }],
-  ['23-accessories', async () => {
-    await page.click('#btnSet');
-    await page.click('#settings [data-k="theme"][data-v="neon"]');
-    await page.click('#settings [data-k="night"][data-v="off"]');
-    await page.click('#settings [data-act="closeSet"]');
-    await page.evaluate(() => {
-      const t = window.__tank;
-      t.ui.closePanels(); t.fishSys.clear(); t.decorSys.clear();
-      const row = [['betta', 'crown', -2.4, 3.8], ['koi', 'hat', -0.8, 3.8], ['angel', 'glasses', 0.8, 3.8], ['clown', 'bow', 2.4, 3.8], ['dragon', 'phones', -1.9, 2.9], ['flying', 'scarf', -0.63, 2.9], ['gold', 'flower', 0.63, 2.9], ['betta', 'star', 1.9, 2.9]];
-      row.forEach(([sp, ac, x, y]) => {
-        const f = t.addFish(sp, { x, y, z: 1.2, h: 0.1, instant: true, gr: 999, ac });
-        f.speed = 0; f.retarget = 99; f.gx = f.x; f.gy = f.y; f.gz = f.z;
-      });
-      t.cam.lookAt = [0, 3.4, 0]; t.cam.tAz = 0; t.cam.tEl = 0.05; t.cam.tZoom = 0.6;
-    });
-    await warm(80);
-    await quiet();
   }],
   ['24-hunt', async () => {
     await page.evaluate(() => {

@@ -6,7 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { T, IN, THEMES, MODES, LIMITS, CARE, ECON, BREED, MUTATIONS, rollMutation, LIFE, TRAITS, HABITS, GENES, APPEAR, TRICKS, PLAY, TANKS, setTankTier, CODEX_SETS, APP, SHOW, GADGET, MOOD, SCENES, TREATS, TOYS, LURE, MUSIC, FAV, COMBOS, COMBO, ACCESSORIES, HUNT, BAND, BOTTLE, VISITORS, VISIT, PHOTO } from './world.js';
+import { T, IN, THEMES, MODES, LIMITS, CARE, ECON, BREED, MUTATIONS, rollMutation, LIFE, TRAITS, HABITS, GENES, APPEAR, TRICKS, PLAY, TANKS, setTankTier, CODEX_SETS, APP, SHOW, GADGET, MOOD, SCENES, TREATS, TOYS, LURE, MUSIC, FAV, COMBOS, COMBO, HUNT, BAND, BOTTLE, VISITORS, VISIT, PHOTO } from './world.js';
 import { clamp, damp, rnd, pick, uid, TAU, lerp } from './util.js';
 import { createTank } from './tank.js';
 import { createFishSystem, SPECIES, stageOf, levelOf, sizeOf } from './fish.js';
@@ -66,7 +66,7 @@ function start() {
     log: [],                                        // 鱼缸日报：最近发生的小事 { d, tm, s, fid? }
     combos: [],                                     // 1.8 已发现的装饰组合（COMBOS 的 id）
     lure: false,                                    // 1.8 逗鱼光点笔是否拿在手里
-    hunt: null, hunts: 0,                           // 2.0 寻宝：进行中的目标 { sp, mut, acc } 与累计完成次数
+    hunt: null, hunts: 0,                           // 2.0 寻宝：进行中的目标 { sp, mut } 与累计完成次数
     bottles: 0,                                     // 2.0 捡到的漂流瓶数量
     band: null,                                     // 2.0 水族乐队格子（4×8，null = 默认节奏）
     visitors: {},                                   // 2.0 见过的访客 id -> 1
@@ -337,7 +337,7 @@ function start() {
         trickTip: s.trick ? ((TRICKS.find((x) => x.id === s.trick) || {}).tip || '') : `长大成鱼并到「亲近」后学会一个小把戏`,
         ability: abilityText(s), breed: breedText(s), price: sellPrice(s), priceParts: priceParts(s),
         petCd: s.petCd, petCdMax: CARE.PET_COOLDOWN, locked: !!s.locked,
-        acc: s.acc || '', onStage: state.showList.includes(s.id), stageIdx: state.showList.indexOf(s.id) + 1,
+        onStage: state.showList.includes(s.id), stageIdx: state.showList.indexOf(s.id) + 1,
         kids: fishSys.fishes.filter((o) => o.parentIds && o.parentIds.includes(s.id)).length,
       };
     }
@@ -1176,7 +1176,6 @@ function start() {
       const s = state.sel;
       if (a === 'closeSet') { ui.showSettings(false); return; }
       if (a === 'hunt') { if (state.hunt) huntStop(); else huntStart(); return; }
-      if (a === 'giftIn') { ui.showSettings(false); giftIn(); return; }
       if (a === 'help') { ui.showSettings(false); ui.showHelp(true); return; }
       if (a === 'export') { exportSave(); return; }
       if (a === 'diary') { ui.showSettings(false); ui.showDiary(true); return; }
@@ -1206,9 +1205,7 @@ function start() {
         }
         else if (a === 'sell') { if (s.locked) { sfx.error(); toast(`${s.name} 已锁定，先在信息卡里解锁`); return; } sellFish(s); }
         else if (a === 'release') { fishSys.remove(s); select(null); sfx.remove(); toast(`${s.name} 游走了`); refreshCounts(); saveSoon(); }
-        else if (a.startsWith('acc:')) { setAcc(s, a.slice(4) || null); return; }          // 2.0 饰品
         else if (a === 'stage') { toggleStage(s); return; }                               // 2.0 剧场节目单
-        else if (a === 'gift') { giftShare(s); return; }                                  // 2.0 送朋友一条鱼
         else if (a === 'deselect') select(null);
       } else {
         if (a === 'deselect') { select(null); return; }
@@ -1947,33 +1944,19 @@ function start() {
 
   // ═══════════════════════════ 2.0 新玩法 ═══════════════════════════
 
-  // ── 鱼的饰品：纯外观，随时能戴能摘；同一时间只能戴一件
-  function setAcc(f, id) {
-    if (!f || f.kind !== 'fish') return;
-    const acc = ACCESSORIES.some((a) => a.id === id) ? id : null;
-    if ((f.acc || null) === acc) return;
-    fishSys.setAccessory(f, acc);
-    const ad = acc ? ACCESSORIES.find((a) => a.id === acc) : null;
-    sfx.click();
-    toast(ad ? `${f.name} 戴上了${ad.name}` : `${f.name} 把饰品摘下来了`, 1800);
-    ui.updateInfo(infoData(f));
-    saveSoon();
-  }
-
   // ── 寻宝：在缸里找出指定的小鱼；点错了只是没反应，不扣任何东西
   function huntText(t) {
     if (!t) return '';
     const sp = SPECIES.find((s) => s.id === t.sp);
     if (!sp) return '';
-    const acc = t.acc ? (ACCESSORIES.find((a) => a.id === t.acc) || {}).name : '';
-    return `找出${t.mut ? mutName(t.mut) + '的' : ''}${sp.name}${acc ? `（戴着${acc}）` : ''}`;
+    return `找出${t.mut ? mutName(t.mut) + '的' : ''}${sp.name}`;
   }
   function huntInfo() { return state.hunt ? { text: huntText(state.hunt), hunts: state.hunts } : null; }
   function huntStart() {
     const fs = fishSys.fishes;
     if (!fs.length) { sfx.error(); toast('缸里还没有鱼，先放一条吧', 2000); return false; }
     const f = pick(fs);
-    state.hunt = { sp: f.sp.id, mut: f.mut || null, acc: f.acc || null };
+    state.hunt = { sp: f.sp.id, mut: f.mut || null };
     const text = huntText(state.hunt);
     if (ui) { ui.setHunt({ text }); ui.setGoals(goals.describe()); }
     sfx.click();
@@ -1987,7 +1970,7 @@ function start() {
     if (!silent) toast('寻宝先不找了，想找的时候再开', 1800);
     return true;
   }
-  const huntMatch = (f) => { const t = state.hunt; return !!(t && f && f.sp.id === t.sp && (f.mut || null) === t.mut && (f.acc || null) === t.acc); };
+  const huntMatch = (f) => { const t = state.hunt; return !!(t && f && f.sp.id === t.sp && (f.mut || null) === t.mut); };
   function huntClick(f) {
     const t = state.hunt;
     if (!t || !f) return false;
@@ -2302,81 +2285,6 @@ function start() {
       toast(`${nm}挥挥手，游走了～`, 2000);
       saveSoon();
     }
-  }
-
-  // ── 送朋友一条鱼：把鱼编成一段礼物码（只含品种/名字/成长等，不含缸里的坐标与伙伴）
-  const GIFT_PREFIX = 'CTFISH1.';
-  function b64u(str) {
-    const bytes = new TextEncoder().encode(str);
-    let bin = ''; for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  }
-  function unb64u(s) {
-    const t = String(s).replace(/-/g, '+').replace(/_/g, '/');
-    const pad = t.length % 4 ? '='.repeat(4 - (t.length % 4)) : '';
-    const bin = atob(t + pad);
-    const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return new TextDecoder().decode(bytes);
-  }
-  function giftCode(f) {
-    if (!f || f.kind !== 'fish') return '';
-    const e = fishSys.serialize().find((x) => x.id === f.id);
-    if (!e) return '';
-    const entry = { ...e };
-    delete entry.id; delete entry.bond; delete entry.bl; delete entry.x; delete entry.y; delete entry.z; delete entry.h; delete entry.ba; delete entry.pi;
-    return GIFT_PREFIX + b64u(JSON.stringify({ v: 1, f: entry }));
-  }
-  function giftDecode(text) {
-    const s = String(text || '').trim();
-    if (!s.startsWith(GIFT_PREFIX)) return null;
-    try {
-      const o = JSON.parse(unb64u(s.slice(GIFT_PREFIX.length)));
-      if (!o || o.v !== 1 || !o.f || typeof o.f !== 'object' || !SPECIES.some((x) => x.id === o.f.sp)) return null;
-      return o.f;
-    } catch (e) { return null; }
-  }
-  function giftShare(f) {
-    if (!f || f.kind !== 'fish') return '';
-    const code = giftCode(f);
-    if (!code) { toast('这条鱼暂时编不成礼物码'); return ''; }
-    ui.showDlg({
-      title: '送朋友一条鱼', sub: `把下面这段礼物码发给朋友，对方在「设置 → 收下礼物」里粘贴，就能养上 ${f.name}。送出不会影响你自己的鱼缸。`,
-      value: code, readonly: true, ok: '复制',
-      onOk: () => copyText(code, `${f.name}的礼物码已复制`),
-    });
-    return code;
-  }
-  function giftTake(text) {
-    const entry = giftDecode(text);
-    if (!entry) { sfx.error(); toast('礼物码好像不太对，再检查一下', 2400); return null; }
-    if (fishRoom() <= 0) { sfx.error(); toast(`鱼缸满了（最多 ${LIMITS.FISH} 条），先空出一个位置`, 2400); return null; }
-    const e = { ...entry, id: uid(), bond: undefined, bl: undefined, ba: undefined, pi: undefined };
-    const before = fishSys.fishes.length;
-    fishSys.load([e]);
-    const f = fishSys.fishes.length > before ? fishSys.fishes[fishSys.fishes.length - 1] : null;
-    if (!f) { sfx.error(); toast('这份礼物没能收下'); return null; }
-    f.bond = null; f.partner = null; f.bondLv = 0; f.bondSecs = 0;
-    fx.ring(f.x, f.y, f.z, f.cols[0], 0.5 + f.len * 0.6);
-    fx.burst(f.x, f.y, f.z, f.cols[1], 14, 1.1, 0.12);
-    sfx.hatch();
-    select(f);
-    refreshCounts();
-    const news = [];
-    if (discover('sp', f.sp.id, true)) news.push(`图鉴解锁：${f.sp.name} +${ECON.CODEX_REWARD.sp[f.sp.rarity] || 10}`);
-    if (f.mut && discover('mut', f.mut, true)) news.push(`变异「${mutName(f.mut)}」 +${ECON.CODEX_REWARD.mut[0]}`);
-    refreshBuffs();
-    toast(`收下了朋友送的${f.mut ? mutName(f.mut) + '的' : ''}${f.sp.name}${f.gen > 1 ? `（第 ${f.gen} 代）` : ''}${news.length ? ' · ' + news.join(' · ') : ''}`, 3400);
-    logEvent(`收下了朋友送的 ${f.sp.name}`, f.id);
-    goals.bump('fish');
-    syncPanels();
-    saveSoon();
-    return f;
-  }
-  function giftIn() {
-    ui.showDlg({
-      title: '收下礼物', sub: '粘贴朋友发来的礼物码，小鱼就会游进你的鱼缸。', value: '', ok: '收下',
-      onOk: (text) => { if (text && text.trim()) giftTake(text); },
-    });
   }
 
   // ── 剧场节目单：排在上面的鱼按顺序轮流上台，没上榜的照旧随机补位
@@ -2776,14 +2684,13 @@ function start() {
     previewAll, warmCodexArt, artKeys: () => [...codexArt.keys()], artDone: () => artDone,
     screenOf: (o) => toScreen(o.x, o.kind === 'fish' ? o.y : (o.def && o.def.surface ? T.WATER : 0) + o.h * 0.5, o.z),
     // 2.0 新玩法钩子
-    accCfg: ACCESSORIES, huntCfg: HUNT, bandCfg: BAND, bottleCfg: BOTTLE, visCfg: VISIT, visitorsCfg: VISITORS, photoCfg: PHOTO,
-    huntStart, huntStop, huntClick, huntInfo, hunt: () => state.hunt, setAcc,
+    huntCfg: HUNT, bandCfg: BAND, bottleCfg: BOTTLE, visCfg: VISIT, visitorsCfg: VISITORS, photoCfg: PHOTO,
+    huntStart, huntStop, huntClick, huntInfo, hunt: () => state.hunt,
     bandData, bandAct, bandPlayNow, openBand: () => ui.openBand(), bandOpen: () => ui.bandOpen(),
     photoFx, photoStampSticker, photoToolState, photoOverlayData, composePhoto,
     photoFrame: (id) => photoFrameSet(id), photoSticker: (id) => photoStickerPick(id), photoCaption: (t) => photoCaptionSet(t), photoClear: () => photoClearAll(),
     bottle, bottleNow: () => { if (!bottle.on) bottleSpawn(); return bottle; }, bottleSpawn, openBottle, updateBottle, bottleClear,
     visitor, visitorStart, visitorClear, updateVisitor,
-    giftCode, giftShare, giftTake, giftDecode,
     night: () => U.uNight.value, nightTarget, updateNight, meteor, updateMeteor, resetMeteor,
     showList: () => state.showList, toggleStage,
     probe: (x, y) => { const r = rayAt(x, y); const entry = tankEntry(r).toArray(); const floor = floorHit(r).toArray(); return { entry, floor }; },

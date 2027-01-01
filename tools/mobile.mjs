@@ -494,7 +494,7 @@ check('the 回来啦 card fits the phone screen and leaves the mode bar alone',
 await page.tap('#btnSet');
 const setBtns = await page.evaluate(() => [...document.querySelectorAll('#settings .btns button')].map((b) => ({ act: b.dataset.act, disabled: b.disabled, w: Math.round(b.getBoundingClientRect().width) })));
 bad = await fits(page);
-check('the settings panel with its save buttons fits the phone screen', bad.length === 0 && setBtns.some((b) => b.act === 'restore') && setBtns.some((b) => b.act === 'giftIn') && setBtns.every((b) => b.w > 40), `${JSON.stringify(setBtns)} ${bad.join(' | ')}`);
+check('the settings panel with its save buttons fits the phone screen', bad.length === 0 && setBtns.some((b) => b.act === 'restore') && setBtns.some((b) => b.act === 'export') && setBtns.every((b) => b.w > 40), `${JSON.stringify(setBtns)} ${bad.join(' | ')}`);
 // 2.0 夜晚开关和节日主题 on the phone
 const set20 = await page.evaluate(() => ({
   night: [...document.querySelectorAll('#settings [data-k="night"]')].map((b) => b.dataset.v), nightOn: (document.querySelector('#settings [data-k="night"].on') || { dataset: {} }).dataset.v || '',
@@ -508,7 +508,7 @@ const set15 = await page.evaluate(() => {
   const vr = v ? v.getBoundingClientRect() : null, ar = about ? about.getBoundingClientRect() : null;
   return { vol: !!v, volW: vr ? vr.width : 0, about: about ? about.textContent : '', aboutW: ar ? ar.right <= innerWidth + 0.5 && ar.left >= -0.5 : false, W: innerWidth };
 });
-check('settings shows the volume slider and the 关于 block on the phone', set15.vol && set15.volW > 40 && /v2\.2/.test(set15.about) && /2\.2 新增/.test(set15.about) && /孟德尔/.test(set15.about) && /2\.1 调优/.test(set15.about) && /浮游光尘/.test(set15.about) && /八音盒/.test(set15.about) && /图鉴/.test(set15.about) && /存档/.test(set15.about) && set15.aboutW, JSON.stringify(set15));
+check('settings shows the volume slider and the 关于 block on the phone', set15.vol && set15.volW > 40 && /v2\.3/.test(set15.about) && /2\.3 调整/.test(set15.about) && /2\.2 新增/.test(set15.about) && /孟德尔/.test(set15.about) && /2\.1 调优/.test(set15.about) && /浮游光尘/.test(set15.about) && /八音盒/.test(set15.about) && /图鉴/.test(set15.about) && /存档/.test(set15.about) && set15.aboutW, JSON.stringify(set15));
 await page.evaluate(() => { const v = document.getElementById('setVol'); v.value = '30'; v.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(150);
 const volPhone = await page.evaluate(() => ({ vol: window.__tank.audio().vol, label: document.getElementById('setVolV').textContent }));
