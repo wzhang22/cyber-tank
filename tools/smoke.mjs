@@ -2043,7 +2043,7 @@ const set0 = await page.evaluate(() => {
 });
 check('1.5 settings gains a volume slider, an ambience switch and an 关于 block',
   set0.hasVol && set0.vol === String(Math.round(set0.settings.soundVol * 100)) && set0.label === set0.vol + '%'
-  && set0.ambient && /v1\.9/.test(set0.about) && /浮游光尘/.test(set0.about) && /八音盒/.test(set0.about) && /图鉴/.test(set0.about) && /组合 \d+\/8/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
+  && set0.ambient && /v2\.0/.test(set0.about) && /浮游光尘/.test(set0.about) && /八音盒/.test(set0.about) && /图鉴/.test(set0.about) && /组合 \d+\/8/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
   JSON.stringify({ ...set0, audio: set0.audio }));
 await page.evaluate(() => { const el = document.getElementById('setVol'); el.value = '35'; el.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(200);
@@ -2124,14 +2124,15 @@ const moodRes = await page.evaluate(() => {
   const out = { cfg: { gap: t.moodCfg.GAP.slice(), max: t.moodCfg.MAX, first: t.moodCfg.FIRST.slice(), recent: t.moodCfg.RECENT } };
   out.wait0 = +t.moodWait().toFixed(2);
   const draw = t.composer.render; t.composer.render = () => {};
+  const fishMoods = () => document.querySelectorAll('#moods .mood:not([data-mood="visitor"])').length;   // 2.0 访客的夸夸话也挂在 #moods 里，这里只数鱼的语气泡
   for (let i = 0; i < 20; i++) t.frame(0.5);                 // 开头 10 秒里不会冒泡
-  out.early = document.querySelectorAll('#moods .mood').length;
+  out.early = fishMoods();
   const waitLeft = t.moodWait();
   const untilFirst = Math.ceil(waitLeft / 0.5);              // 正好跑到第一条气泡冒出来的那一帧
   for (let i = 0; i < untilFirst; i++) t.frame(0.5);
   out.waitAfter = +t.moodWait().toFixed(2);
   t.frame(1 / 60);
-  out.one = document.querySelectorAll('#moods .mood').length;
+  out.one = fishMoods();
   for (let i = 0; i < 240; i++) t.frame(0.5);                // 接下来 120 秒也不会有第二句（整缸间隔至少 150 秒）
   out.after120wait = +t.moodWait().toFixed(2);
   t.composer.render = draw;
@@ -2139,16 +2140,16 @@ const moodRes = await page.evaluate(() => {
   out.seq = seq; out.distinct = new Set(seq).size;
   const line = t.moodLine(f), text = t.mood(f);
   t.frame(1 / 60);
-  const el = document.querySelector('#moods .mood');
+  const el = document.querySelector(`#moods .mood[data-mood="${f.id}"]`);
   out.line = line; out.text = text; out.dom = el ? el.textContent : ''; out.op = el ? el.style.opacity : ''; out.left = el ? el.style.left : '';
   const more = [];
   for (let i = 0; i < 3; i++) more.push(t.addFish('gold', { instant: true, x: -1 + i, y: 3, z: 0, sat: 60, aff: 30 }));
   for (const g of [f, ...more]) t.mood(g);
   t.frame(1 / 60);
-  out.count = document.querySelectorAll('#moods .mood').length;
+  out.count = fishMoods();
   t.setPhoto(true);
   t.frame(1 / 60);
-  out.photoDom = document.querySelectorAll('#moods .mood').length;
+  out.photoDom = fishMoods();
   out.photoText = t.mood(f);
   t.setPhoto(false);
   return out;
@@ -2961,6 +2962,7 @@ const lurePlay = await page.evaluate(() => {
   const f = t.addFish('neon', { instant: true, x: Math.max(-3.6, Math.min(3.6, t.lure.x + 1.2)), y: Math.max(0.9, Math.min(4.2, t.lure.y)), z: Math.max(-1.6, Math.min(1.6, t.lure.z)), gr: 100, sat: 95, aff: 20 });
   const eel = t.addFish('eel', { instant: true, x: 0, y: 0.5, z: 0, gr: 100, sat: 95, aff: 20 });
   out.noLure = { eel: t.fishSys.startLure(eel), ok: t.fishSys.startLure(f), type: f.act && f.act.type };
+  if (f.act && f.act.type === 'lure') f.act.t = 15;          // 一次追光本来随机 4～8 秒；这里拉长，保证整个 5 秒窗口里都在追（不受随机时长影响）
   const a0 = f.affection;
   let near = 9, exc = 0, hot = 0;
   const draw = t.composer.render; t.composer.render = () => {};
@@ -3124,6 +3126,671 @@ await page.keyboard.press('Escape');
 await sleep(150);
 const cxClosed = await page.evaluate(() => ({ big: document.getElementById('cxBig').classList.contains('show'), codex: document.getElementById('codex').classList.contains('show') }));
 check('1.8 Esc closes the combo plate and then the codex', !cxClosed.big && !cxClosed.codex, JSON.stringify(cxClosed));
+
+// ════════════════════════════════════════════════════════════════════════════
+// 2.0: 鱼的饰品、缸里寻宝、水族乐队、留影相框与贴纸、漂流瓶、鱼缸访客、送朋友一条鱼、夜晚模式、家谱与节目单
+// ════════════════════════════════════════════════════════════════════════════
+
+// ── 帮助、规则与 2.0 的数值
+const info20 = await page.evaluate(() => {
+  const t = window.__tank, h = document.getElementById('help').textContent || '';
+  return {
+    help: {
+      acc: /饰品/.test(h), hunt: /寻宝/.test(h), band: /水族乐队/.test(h), photo: /相框/.test(h) && /贴纸/.test(h),
+      bottle: /漂流瓶/.test(h), visitor: /访客/.test(h), gift: /礼物码/.test(h), night: /夜晚/.test(h) && /流星/.test(h), family: /家谱/.test(h) && /节目单/.test(h),
+    },
+    acc: { n: t.accCfg.length, ids: t.accCfg.map((a) => a.id), glyphs: t.accCfg.map((a) => a.glyph), names: t.accCfg.map((a) => a.name) },
+    hunt: { reward: t.huntCfg.REWARD, aff: t.huntCfg.AFF },
+    band: { rows: t.bandCfg.ROWS.map((r) => r.id), steps: t.bandCfg.STEPS, loops: t.bandCfg.LOOPS, beat: t.bandCfg.BEAT, def: t.bandCfg.DEFAULT.map((r) => r.length) },
+    bottle: { every: t.bottleCfg.EVERY.slice(), life: t.bottleCfg.LIFE, coin: t.bottleCfg.COIN.slice(), egg: t.bottleCfg.EGG_CHANCE, mut: t.bottleCfg.MUT_CHANCE },
+    vis: { n: t.visitorsCfg.length, lines: t.visitorsCfg.map((v) => v.lines.length), stay: t.visCfg.STAY, gift: t.visCfg.GIFT.slice() },
+    photo: { frames: t.photoCfg.FRAMES.map((f) => f.id), stickers: t.photoCfg.STICKERS.map((s) => s.id), max: t.photoCfg.MAX, cap: t.photoCfg.CAPTION },
+  };
+});
+check('2.0 the help and the rules cover the nine new toys: accessories, treasure hunt, aquarium band, photo frames, drifting bottles, visitors, gift fish, night mode and the family/stage list',
+  info20.help.acc && info20.help.hunt && info20.help.band && info20.help.photo && info20.help.bottle && info20.help.visitor && info20.help.gift && info20.help.night && info20.help.family
+  && info20.acc.n === 8 && info20.acc.glyphs.every((g) => g.length > 0) && info20.acc.names.every((n) => n.length > 0) && new Set(info20.acc.ids).size === 8
+  && info20.hunt.reward === 8 && info20.hunt.aff > 0
+  && info20.band.rows.length === 4 && info20.band.steps === 8 && info20.band.loops === 2 && info20.band.beat > 0 && info20.band.def.length === 4 && info20.band.def.every((n) => n === 8)
+  && info20.bottle.every[1] > info20.bottle.every[0] && info20.bottle.life > 0 && info20.bottle.coin[1] > info20.bottle.coin[0] && info20.bottle.egg > 0 && info20.bottle.mut > 0
+  && info20.vis.n === 4 && info20.vis.lines.every((n) => n >= 2) && info20.vis.stay > 0 && info20.vis.gift[1] > info20.vis.gift[0]
+  && info20.photo.frames.length === 5 && info20.photo.frames[0] === 'none' && info20.photo.stickers.length === 6 && info20.photo.max === 12 && info20.photo.cap === 24,
+  JSON.stringify(info20));
+
+// ── 鱼的饰品：戴上 / 换一件 / 摘下来；只看外观；信息卡上一排按钮；存档来回，坏数据丢掉
+const accTest = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  const out = {};
+  const f = t.addFish('neon', { name: '戴帽鱼', instant: true, x: 0, y: 2.4, z: 0, gr: 100, sat: 90, aff: 30 });
+  out.none = f.acc;
+  t.setAcc(f, 'hat');
+  out.hat = { acc: f.acc, map: !!f.accSp.material.map, toast: document.getElementById('toast').textContent };
+  const draw = t.composer.render; t.composer.render = () => {};
+  for (let i = 0; i < 12; i++) t.frame(1 / 30);
+  out.shown = { vis: f.accSp.visible, op: +f.accSp.material.opacity.toFixed(2) };
+  t.select(f); t.frame(0.25);
+  out.card = { n: document.querySelectorAll('#iAcc .accbtn').length, on: (document.querySelector('#iAcc .accbtn.on') || { dataset: {} }).dataset.acc, lbl: (document.querySelector('#iAcc .acclbl') || {}).textContent || '' };
+  t.select(null); t.composer.render = draw;
+  t.setAcc(f, 'not-real');
+  out.bad = f.acc;
+  t.setAcc(f, 'bow');
+  out.bow = { acc: f.acc, map: !!f.accSp.material.map, distinct: f.acc !== 'hat' };
+  out.snap = t.snapshot().fish.find((x) => x.id === f.id).ac;
+  t.setAcc(f, null);
+  out.off = { acc: f.acc, map: !!f.accSp.material.map, vis: f.accSp.visible };
+  t.setAcc(f, 'crown');
+  const base = t.snapshot();
+  t.applySave({ ...base, fish: [
+    { id: 'a1', sp: 'neon', name: '存档鱼', x: 0, y: 2, z: 0, ac: 'crown', pi: ['p1', 'p2'] },
+    { id: 'a2', sp: 'gold', name: '坏饰品', x: 1, y: 2, z: 0, ac: 'bogus', pi: ['only-one'] },
+  ], decor: [] });
+  out.loaded = { acc: t.fish.map((x) => x.acc), pi0: t.fish[0].parentIds, pi1: t.fish[1].parentIds, id0: t.fish[0].id };
+  t.applySave({ ...base, fish: [{ id: 'a3', sp: 'neon', name: '旧鱼', x: 0, y: 2, z: 0 }], decor: [] });
+  out.legacy = { acc: t.fish[0].acc, pi: t.fish[0].parentIds };
+  return out;
+});
+check('2.0 a fish can wear, swap and take off one of eight little accessories; it is only looks, shows on the info card, and survives save and load while bad data is dropped',
+  accTest.none === null && accTest.hat.acc === 'hat' && accTest.hat.map && /戴上了小礼帽/.test(accTest.hat.toast) && accTest.shown.vis && accTest.shown.op > 0.5
+  && accTest.card.n === 9 && accTest.card.on === 'hat' && accTest.card.lbl === '饰品'
+  && accTest.bad === null && accTest.bow.acc === 'bow' && accTest.bow.map && accTest.bow.distinct && accTest.snap === 'bow'
+  && accTest.off.acc === null && !accTest.off.map && !accTest.off.vis
+  && accTest.loaded.acc.join() === 'crown,' && accTest.loaded.pi0.join() === 'p1,p2' && accTest.loaded.pi1 === null && accTest.loaded.id0 === 'a1'
+  && accTest.legacy.acc === null && accTest.legacy.pi === null,
+  JSON.stringify(accTest));
+
+// 真实的点击：信息卡上点小皇冠 → 戴上；点 ∅ → 摘下来
+await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame(); for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear(); t.setMode('view');
+  const f = t.addFish('neon', { name: '饰品鱼', instant: true, x: 0, y: 2.4, z: 0, gr: 100, sat: 90, aff: 30 });
+  t.select(f);
+});
+await sleep(350);
+const accUi0 = await page.evaluate(() => ({
+  show: document.getElementById('info').classList.contains('show'), n: document.querySelectorAll('#iAcc .accbtn').length,
+  onCount: document.querySelectorAll('#iAcc .accbtn.on').length, on: (document.querySelector('#iAcc .accbtn.on') || { dataset: {} }).dataset.acc || '',
+  fish: window.__tank.state.sel ? window.__tank.state.sel.name : '',
+}));
+await page.click('#iAcc .accbtn[data-acc="crown"]');
+await sleep(250);
+const accUi1 = await page.evaluate(() => {
+  const t = window.__tank, f = t.state.sel;
+  return { acc: f ? f.acc : '', on: (document.querySelector('#iAcc .accbtn.on') || { dataset: {} }).dataset.acc || '', onCount: document.querySelectorAll('#iAcc .accbtn.on').length, toast: document.getElementById('toast').textContent, map: !!(f && f.accSp.material.map) };
+});
+await page.click('#iAcc .accbtn[data-acc=""]');
+await sleep(250);
+const accUi2 = await page.evaluate(() => { const f = window.__tank.state.sel; return { acc: f ? f.acc : 'x', onCount: document.querySelectorAll('#iAcc .accbtn.on').length, on: (document.querySelector('#iAcc .accbtn.on') || { dataset: {} }).dataset.acc || '', toast: document.getElementById('toast').textContent, vis: !!(f && f.accSp.visible) }; });
+check('2.0 clicking the accessory buttons on the info card puts on a crown and the ∅ button takes it off again',
+  accUi0.show && accUi0.n === 9 && accUi0.onCount === 1 && accUi0.on === '' && accUi0.fish === '饰品鱼'
+  && accUi1.acc === 'crown' && accUi1.on === 'crown' && accUi1.onCount === 1 && /戴上了小皇冠/.test(accUi1.toast) && accUi1.map
+  && accUi2.acc === null && accUi2.onCount === 1 && accUi2.on === '' && /摘下来了/.test(accUi2.toast) && !accUi2.vis,
+  JSON.stringify({ accUi0, accUi1, accUi2 }));
+
+// ── 鱼缸寻宝：点错不扣、点对得 8 金币和一点亲密、记一次寻宝；随时能停；空缸不让开始
+const huntTest = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  t.setMode('view');
+  const out = {};
+  const f = t.addFish('neon', { name: '宝藏鱼', instant: true, x: 0, y: 2.2, z: 0, gr: 60, sat: 90, aff: 10 });
+  out.none = { hunt: t.hunt(), info: t.huntInfo(), tip: document.getElementById('huntTip').classList.contains('show') };
+  out.start = t.huntStart();
+  const g2 = t.addFish('gold', { name: '路人鱼', instant: true, x: 0.8, y: 2.2, z: 0, gr: 60, sat: 90, aff: 10 });
+  out.hunt = t.hunt();
+  out.info = t.huntInfo();
+  out.tip = { show: document.getElementById('huntTip').classList.contains('show'), text: document.getElementById('huntTip').textContent, body: document.body.classList.contains('hunting'), drop: !!document.querySelector('#huntTip [data-act="huntDrop"]') };
+  const c0 = t.state.coins, a0 = f.affection, h0 = t.state.hunts;
+  out.wrongRet = t.huntClick(g2);
+  out.wrong = { coins: t.state.coins - c0, aff: +(f.affection - a0).toFixed(2), hunts: t.state.hunts - h0, still: !!t.hunt(), tip: document.getElementById('huntTip').classList.contains('show'), toast: document.getElementById('toast').textContent };
+  out.rightRet = t.huntClick(f);
+  out.right = { coins: t.state.coins - c0, aff: +(f.affection - a0).toFixed(2), hunts: t.state.hunts - h0, hunt: t.hunt(), info: t.huntInfo(), toast: document.getElementById('toast').textContent, log: t.state.log.map((e) => e.s).join('|'), tip: document.getElementById('huntTip').classList.contains('show'), body: document.body.classList.contains('hunting') };
+  out.after = { snapHunts: t.snapshot().hunts };
+  out.noHunt = t.huntClick(f);
+  t.huntStart();
+  out.stop = { ret: t.huntStop(), hunt: t.hunt(), tip: document.getElementById('huntTip').classList.contains('show'), body: document.body.classList.contains('hunting'), again: t.huntStop() };
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  out.empty = { ret: t.huntStart(), toast: document.getElementById('toast').textContent };
+  return out;
+});
+check('2.0 the treasure hunt names a fish in the tank: a wrong tap costs nothing, the right tap pays 8 coins and a little affection, a hunt is counted, and it can be stopped or refused on an empty tank',
+  huntTest.none.hunt === null && huntTest.none.info === null && !huntTest.none.tip
+  && huntTest.start === true && huntTest.hunt && huntTest.hunt.sp === 'neon' && huntTest.hunt.mut === null && huntTest.hunt.acc === null
+  && /^找出霓虹.+鱼$/.test(huntTest.info.text) && huntTest.info.hunts === 0
+  && huntTest.tip.show && /寻宝/.test(huntTest.tip.text) && huntTest.tip.text.includes(huntTest.info.text) && huntTest.tip.body && huntTest.tip.drop
+  && huntTest.wrongRet === false && huntTest.wrong.coins === 0 && huntTest.wrong.aff === 0 && huntTest.wrong.hunts === 0 && huntTest.wrong.still && huntTest.wrong.tip && /不是这一条/.test(huntTest.wrong.toast)
+  && huntTest.rightRet === true && huntTest.right.coins === 8 && huntTest.right.aff > 0.5 && huntTest.right.hunts === 1 && huntTest.right.hunt === null && huntTest.right.info === null
+  && /找到啦/.test(huntTest.right.toast) && /寻宝找到了 宝藏鱼/.test(huntTest.right.log) && !huntTest.right.tip && !huntTest.right.body
+  && huntTest.after.snapHunts === 1 && huntTest.noHunt === false
+  && huntTest.stop.ret === true && huntTest.stop.hunt === null && !huntTest.stop.tip && !huntTest.stop.body && huntTest.stop.again === false
+  && huntTest.empty.ret === false && /还没有鱼/.test(huntTest.empty.toast),
+  JSON.stringify(huntTest));
+
+// 真实的点击：今日目标面板 → 开始寻宝 → 顶部横幅 → 不找了
+await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame(); for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear(); t.setMode('view');
+  t.addFish('neon', { name: '寻宝鱼', instant: true, x: 0, y: 2.2, z: 0, gr: 60, sat: 90, aff: 10 });
+});
+await sleep(200);
+await page.click('#btnGoals');
+await sleep(300);
+const huntUi0 = await page.evaluate(() => ({ open: document.getElementById('goals').classList.contains('show'), btn: (document.getElementById('goalsHunt') || {}).textContent || '', card: (document.querySelector('#goals .hunt') || {}).textContent || '' }));
+await page.click('#goalsHunt');
+await sleep(300);
+const huntUi1 = await page.evaluate(() => ({ hunt: window.__tank.hunt(), tip: document.getElementById('huntTip').classList.contains('show'), tipText: document.getElementById('huntTip').textContent || '', hunting: document.body.classList.contains('hunting'), btn: (document.getElementById('goalsHunt') || {}).textContent || '' }));
+await page.click('#huntTip [data-act="huntDrop"]');
+await sleep(250);
+const huntUi2 = await page.evaluate(() => ({ hunt: window.__tank.hunt(), tip: document.getElementById('huntTip').classList.contains('show'), hunting: document.body.classList.contains('hunting'), btn: (document.getElementById('goalsHunt') || {}).textContent || '', toast: document.getElementById('toast').textContent }));
+await page.click('#goals .x');
+await sleep(150);
+check('2.0 the treasure hunt starts from the 今日目标 panel and stops from the banner at the top',
+  huntUi0.open && huntUi0.btn === '开始寻宝' && /鱼缸寻宝/.test(huntUi0.card) && /8 金币/.test(huntUi0.card)
+  && !!huntUi1.hunt && huntUi1.hunt.sp === 'neon' && huntUi1.tip && /寻宝/.test(huntUi1.tipText) && /找出/.test(huntUi1.tipText) && huntUi1.hunting && huntUi1.btn === '不找了'
+  && huntUi2.hunt === null && !huntUi2.tip && !huntUi2.hunting && huntUi2.btn === '开始寻宝' && /不找了/.test(huntUi2.toast),
+  JSON.stringify({ huntUi0, huntUi1, huntUi2 }));
+
+// ── 水族乐队：八音盒信息卡上的入口、4 行 × 8 拍、点格子开关、默认 / 清空 / 随机 / 合奏、Esc 关闭、存档来回
+const bandTest = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  const out = {};
+  const mus = t.addDecor('music', { x: 0, z: 0 });
+  t.select(mus);
+  const ib = document.getElementById('iBand');
+  out.entry = { exists: !!ib, text: ib ? ib.textContent : '', act: ib ? ib.dataset.act : '' };
+  t.select(null);
+  out.data0 = { rows: t.bandData().rows.map((r) => r.name), steps: t.bandData().steps, grid: t.bandData().grid };
+  t.openBand();
+  out.open = { panel: document.getElementById('band').classList.contains('show'), api: t.bandOpen(), cells: document.querySelectorAll('#band .bcell').length, rows: document.querySelectorAll('#band .brow').length, on: document.querySelectorAll('#band .bcell.on').length, title: (document.querySelector('#band .hd b') || {}).textContent || '', btns: [...document.querySelectorAll('#band [data-bact]')].map((b) => b.dataset.bact).sort() };
+  return out;
+});
+check('2.0 the music box info card opens the aquarium band: four rows by eight beats, default rhythm on, with play / random / default / clear buttons',
+  bandTest.entry.exists && bandTest.entry.act === 'band' && /水族乐队/.test(bandTest.entry.text)
+  && bandTest.data0.rows.join() === '八音盒,贝壳铃,气泡鼓,晶体钟琴' && bandTest.data0.steps === 8 && bandTest.data0.grid.length === 4 && bandTest.data0.grid.every((r) => r.length === 8)
+  && bandTest.open.panel && bandTest.open.api && bandTest.open.cells === 32 && bandTest.open.rows === 4 && bandTest.open.on === 17 && bandTest.open.title === '水族乐队'
+  && bandTest.open.btns.join() === 'clear,play,preset,random',
+  JSON.stringify(bandTest));
+await page.click('#band .bcell[data-br="0"][data-bc="0"]');
+await sleep(200);
+const bandUi1 = await page.evaluate(() => ({ g00: window.__tank.bandData().grid[0][0], on: document.querySelector('#band .bcell[data-br="0"][data-bc="0"]').classList.contains('on'), onN: document.querySelectorAll('#band .bcell.on').length, snap: JSON.stringify(window.__tank.snapshot().band[0]) }));
+await page.click('#band [data-bact="clear"]');
+await sleep(200);
+const bandUi2 = await page.evaluate(() => ({ any: window.__tank.bandData().grid.some((r) => r.some((v) => v)), onN: document.querySelectorAll('#band .bcell.on').length }));
+await page.click('#band [data-bact="preset"]');
+await sleep(200);
+const bandUi3 = await page.evaluate(() => ({ grid: window.__tank.bandData().grid, onN: document.querySelectorAll('#band .bcell.on').length }));
+await page.click('#bandPlay');
+await sleep(250);
+const bandUi4 = await page.evaluate(() => ({ toast: document.getElementById('toast').textContent, log: window.__tank.state.log.map((e) => e.s).join('|') }));
+await page.keyboard.press('Escape');
+await sleep(200);
+const bandUi5 = await page.evaluate(() => ({ open: document.getElementById('band').classList.contains('show'), api: window.__tank.bandOpen() }));
+check('2.0 clicking a beat toggles it, 清空 empties the grid, 默认 restores the rhythm, 合奏 plays with a toast and a diary note, and Esc closes the panel',
+  bandUi1.g00 === 0 && !bandUi1.on && bandUi1.onN === 16 && bandUi1.snap.startsWith('[0,')
+  && bandUi2.any === false && bandUi2.onN === 0
+  && JSON.stringify(bandUi3.grid) === JSON.stringify(await page.evaluate(() => window.__tank.bandCfg.DEFAULT)) && bandUi3.onN === 17
+  && /水族乐队开始合奏/.test(bandUi4.toast) && /水族乐队合奏了一段/.test(bandUi4.log)
+  && !bandUi5.open && !bandUi5.api,
+  JSON.stringify({ bandUi1, bandUi2, bandUi3: bandUi3.onN, bandUi4, bandUi5 }));
+
+const bandSave = await page.evaluate(() => {
+  const t = window.__tank;
+  const out = {};
+  t.openBand();
+  t.bandAct({ type: 'toggle', r: 1, c: 1 });
+  out.toggle = { v: t.bandData().grid[1][1], row: t.bandData().grid[1].join(''), domOn: document.querySelectorAll('#band .bcell.on').length };
+  t.bandAct({ type: 'random' });
+  const rg = t.bandData().grid;
+  out.rand = { rows: rg.length, steps: rg.every((r) => r.length === 8), each: rg.every((r) => r.some((v) => v)), bits: rg.every((r) => r.every((v) => v === 0 || v === 1)), domOn: document.querySelectorAll('#band .bcell.on').length };
+  out.snap = t.snapshot().band.length;
+  const base = t.snapshot();
+  t.applySave({ ...base, band: [[1, 0, 0, 0, 0, 0, 0, 1], [0, 1, 0, 0, 0, 0, 1, 0], [0, 0, 1, 0, 0, 1, 0, 0], [0, 0, 0, 1, 1, 0, 0, 0]] });
+  out.loaded = t.bandData().grid.map((r) => r.join(''));
+  t.applySave({ ...base, band: [[1, 2], [3]] });
+  const rawBand = t.state.band;
+  out.bad = rawBand === null && t.bandData().grid.length === 4 && t.bandData().grid.every((r) => r.length === 8) && t.bandData().grid[0].every((v) => v === 1);
+  t.applySave({ ...base, band: undefined });
+  out.legacy = t.state.band === null && t.bandData().grid[0].every((v) => v === 1);
+  t.ui.closePanels();
+  return out;
+});
+check('2.0 the band grid saves and loads with the tank, a random beat keeps one note per row, and bad or missing data falls back to the default rhythm',
+  bandSave.toggle.v === 1 && bandSave.toggle.row === '11101010' && bandSave.toggle.domOn === 18
+  && bandSave.rand.rows === 4 && bandSave.rand.steps && bandSave.rand.each && bandSave.rand.bits && bandSave.rand.domOn >= 4 && bandSave.rand.domOn <= 32
+  && bandSave.snap === 4 && bandSave.loaded.join() === '10000001,01000010,00100100,00011000'
+  && bandSave.bad && bandSave.legacy,
+  JSON.stringify(bandSave));
+
+// ── 留影相框 / 贴纸 / 标题：只在照片上生效、预览与合成同步、合成的 PNG 和弹出的照片一致、贴纸与字数上限
+const photoTest = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  t.addFish('neon', { name: '模特鱼', instant: true, x: 0, y: 2.4, z: 0, gr: 100, sat: 90, aff: 30 });
+  const out = {};
+  out.frames = document.querySelectorAll('#pfFrames [data-pf]').length;
+  out.stickers = document.querySelectorAll('#pfStickers [data-ps]').length;
+  out.outside = { stamp: t.photoStampSticker(400, 300), pick: t.photoToolState().pick, n: t.photoFx.stickers.length, compose: t.composePhoto() };
+  t.setPhoto(true);
+  out.enter = { photo: t.state.photo, tools: t.photoToolState(), bar: getComputedStyle(document.getElementById('photoBar')).display !== 'none', body: document.body.classList.contains('photo') };
+  t.photoFrame('polaroid');
+  t.photoSticker('heart');
+  out.pick = t.photoToolState();
+  out.stamp1 = t.photoStampSticker(240, 170);
+  t.photoCaption('你好，赛博鱼缸');
+  out.caption = t.photoToolState();
+  out.ui1 = {
+    frame: document.getElementById('photoFx').className, sticks: document.querySelectorAll('#pfStickLayer .pfstick').length,
+    cap: document.getElementById('pfCapText').textContent, capShow: document.getElementById('pfCapText').style.display,
+    count: document.getElementById('pfCount').textContent, capIn: document.getElementById('pfCapIn').value,
+    fOn: (document.querySelector('#pfFrames .on') || { dataset: {} }).dataset.pf || '', sOn: (document.querySelector('#pfStickers .on') || { dataset: {} }).dataset.ps || '',
+  };
+  const url = t.photoSnap();
+  out.composed = { png: url.startsWith('data:image/png;base64,'), len: url.length, last: url === t.lastShot(), img: document.getElementById('shotImg').src === url, shot: document.getElementById('shot').classList.contains('show'), lastPng: t.lastShot().startsWith('data:image/png'), compDiff: t.composePhoto() === url };
+  out.stickerAt = t.photoOverlayData().stickers[0];
+  for (let i = 0; i < 16; i++) t.photoStampSticker(60 + i * 20, 240);
+  out.maxN = t.photoFx.stickers.length;
+  out.maxToast = document.getElementById('toast').textContent;
+  t.photoCaption('一二三四五六七八九十一二三四五六七八九十一二三四五六七八');
+  out.capMax = t.photoFx.caption.length;
+  t.photoClear();
+  out.cleared = { st: t.photoToolState(), sticks: document.querySelectorAll('#pfStickLayer .pfstick').length, cap: document.getElementById('pfCapText').textContent, count: document.getElementById('pfCount').textContent, frameCls: document.getElementById('photoFx').className, capIn: document.getElementById('pfCapIn').value };
+  // 没有相框 / 贴纸 / 标题时不合成（直接拍原画布）
+  t.setPhoto(false); t.setPhoto(true);
+  out.reenter = { photo: t.state.photo, tools: t.photoToolState(), img: document.getElementById('shot').classList.contains('show'), compose: t.composePhoto() };
+  t.setPhoto(false);
+  return out;
+});
+check('2.0 photo mode adds frames, stickers and a caption that show in the live preview and are drawn into the saved picture: the snap equals the last shot, caps at 12 stickers and 24 characters, clears on re-entry and does not touch the tank when left alone',
+  photoTest.frames === 5 && photoTest.stickers === 6
+  && photoTest.outside.stamp === false && photoTest.outside.pick === '' && photoTest.outside.n === 0 && photoTest.outside.compose === ''
+  && photoTest.enter.photo && photoTest.enter.bar && photoTest.enter.body && photoTest.enter.tools.frame === 'none' && photoTest.enter.tools.caption === '' && photoTest.enter.tools.count === 0 && photoTest.enter.tools.pick === ''
+  && photoTest.pick.frame === 'polaroid' && photoTest.pick.pick === 'heart' && photoTest.pick.count === 0 && photoTest.stamp1 === true
+  && photoTest.caption.caption === '你好，赛博鱼缸' && photoTest.caption.count === 1
+  && /f-polaroid/.test(photoTest.ui1.frame) && photoTest.ui1.sticks === 1 && photoTest.ui1.cap === '你好，赛博鱼缸' && photoTest.ui1.capShow === 'block' && photoTest.ui1.count === '1/12' && photoTest.ui1.capIn === '你好，赛博鱼缸' && photoTest.ui1.fOn === 'polaroid' && photoTest.ui1.sOn === 'heart'
+  && photoTest.composed.png && photoTest.composed.len > 20000 && photoTest.composed.last && photoTest.composed.img && photoTest.composed.shot && photoTest.composed.lastPng && photoTest.composed.compDiff
+  && Math.abs(photoTest.stickerAt.x - 0.25) < 1e-6 && Math.abs(photoTest.stickerAt.y - 0.25) < 1e-6
+  && photoTest.maxN === 12 && /最多贴 12 张/.test(photoTest.maxToast) && photoTest.capMax === 24
+  && photoTest.cleared.st.frame === 'polaroid' && photoTest.cleared.st.caption === '' && photoTest.cleared.st.count === 0 && photoTest.cleared.st.pick === '' && photoTest.cleared.sticks === 0 && photoTest.cleared.cap === '' && photoTest.cleared.count === '' && photoTest.cleared.capIn === ''
+  && photoTest.reenter.photo && photoTest.reenter.tools.frame === 'none' && photoTest.reenter.tools.caption === '' && photoTest.reenter.tools.count === 0 && !photoTest.reenter.img && photoTest.reenter.compose === '',
+  JSON.stringify(photoTest));
+
+// 真实的点击：留影工具条选霓虹相框 + 🐟 贴纸 + 打字 → 点画面贴上去 → 拍照 → 继续拍 → 退出
+await page.evaluate(() => { window.__tank.setPhoto(true); });
+await sleep(300);
+await page.click('#pfFrames [data-pf="neon"]');
+await sleep(120);
+await page.click('#pfStickers [data-ps="fish"]');
+await page.evaluate(() => { const el = document.getElementById('pfCapIn'); el.value = '拍照啦'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+await sleep(200);
+const phUi0 = await page.evaluate(() => ({ st: window.__tank.photoToolState(), frameCls: document.getElementById('photoFx').className, pickOn: (document.querySelector('#pfStickers .on') || { dataset: {} }).dataset.ps || '', fOn: (document.querySelector('#pfFrames .on') || { dataset: {} }).dataset.pf || '', capText: document.getElementById('pfCapText').textContent }));
+const camBefore = await page.evaluate(() => [window.__tank.cam.tAz, window.__tank.cam.tEl]);
+await page.mouse.click(480, 300);
+await sleep(300);
+const phUi1 = await page.evaluate((cb) => {
+  const t = window.__tank, s = t.photoOverlayData().stickers, last = s[s.length - 1] || {};
+  return { n: s.length, id: last.id, x: +(last.x || 0).toFixed(3), y: +(last.y || 0).toFixed(3), sticks: document.querySelectorAll('#pfStickLayer .pfstick').length, count: document.getElementById('pfCount').textContent, photo: t.state.photo, sel: !!t.state.sel, cam: Math.abs(t.cam.tAz - cb[0]) < 1e-6 && Math.abs(t.cam.tEl - cb[1]) < 1e-6 };
+}, camBefore);
+await page.click('#photoSnap');
+await sleep(700);
+const phUi2 = await page.evaluate(() => { const t = window.__tank, url = t.lastShot(); return { shot: document.getElementById('shot').classList.contains('show'), png: url.startsWith('data:image/png;base64,'), img: document.getElementById('shotImg').src === url, len: url.length, photo: t.state.photo }; });
+await page.click('#shotAgain');
+await sleep(250);
+const phUi3 = await page.evaluate(() => ({ shot: document.getElementById('shot').classList.contains('show'), photo: window.__tank.state.photo, bar: getComputedStyle(document.getElementById('photoBar')).display !== 'none', picks: window.__tank.photoOverlayData().stickers.length, cap: window.__tank.photoToolState().caption }));
+await page.click('#photoExit');
+await sleep(300);
+const phUi4 = await page.evaluate(() => ({ photo: window.__tank.state.photo, body: document.body.classList.contains('photo'), bar: getComputedStyle(document.getElementById('photoBar')).display !== 'none', st: window.__tank.photoToolState() }));
+check('2.0 the photo bar picks a neon frame, a fish sticker and a caption, a tap on the picture stamps the sticker without turning the camera or selecting a fish, 拍照 keeps the composed image and 退出留影 leaves',
+  phUi0.st.frame === 'neon' && phUi0.st.pick === 'fish' && phUi0.st.caption === '拍照啦' && phUi0.st.count === 0 && /f-neon/.test(phUi0.frameCls) && /pick/.test(phUi0.frameCls) && phUi0.pickOn === 'fish' && phUi0.fOn === 'neon' && phUi0.capText === '拍照啦'
+  && phUi1.n === 1 && phUi1.id === 'fish' && Math.abs(phUi1.x - 0.5) < 0.01 && Math.abs(phUi1.y - 300 / 680) < 0.01 && phUi1.sticks === 1 && phUi1.count === '1/12' && phUi1.photo && !phUi1.sel && phUi1.cam
+  && phUi2.shot && phUi2.png && phUi2.img && phUi2.len > 20000 && phUi2.photo
+  && !phUi3.shot && phUi3.photo && phUi3.bar && phUi3.picks === 1 && phUi3.cap === '拍照啦'
+  && !phUi4.photo && !phUi4.body && !phUi4.bar && phUi4.st.frame === 'neon',
+  JSON.stringify({ phUi0, phUi1, phUi2: { ...phUi2, len: phUi2.len > 20000 }, phUi3, phUi4 }));
+
+// ── 神秘漂流瓶：定时漂来、不点自己漂走；点开是金币或一条彩蛋鱼；次数存档
+const bottleTest = await page.evaluate(() => {
+  const t = window.__tank, real = Math.random;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  const out = {};
+  out.b0 = { on: t.bottle.on, next: +t.bottle.next.toFixed(2) };
+  out.spawn = t.bottleNow().on;
+  out.b1 = { on: t.bottle.on, life: t.bottle.life, toast: document.getElementById('toast').textContent, log: t.state.log.map((e) => e.s).join('|') };
+  const cExp = t.state.coins;
+  t.updateBottle(t.bottleCfg.LIFE + 0.5);
+  out.expire = { on: t.bottle.on, coins: t.state.coins - cExp, toast: document.getElementById('toast').textContent };
+  try {
+    Math.random = () => 0.98;
+    t.bottleNow();
+    const before = t.state.coins, nb = t.state.bottles;
+    out.openCoin = t.openBottle();
+    out.coin = { gain: t.state.coins - before, bottles: t.state.bottles - nb, on: t.bottle.on, toast: document.getElementById('toast').textContent, log: t.state.log.map((e) => e.s).join('|'), again: t.openBottle() };
+  } finally { Math.random = real; }
+  try {
+    Math.random = () => 0.1;
+    const n0 = t.fish.length, nb = t.state.bottles;
+    t.bottleNow();
+    out.openEgg = t.openBottle();
+    const nf = t.fish[t.fish.length - 1];
+    out.egg = { added: t.fish.length - n0, sp: nf.sp.id, rarity: nf.sp.rarity, mut: nf.mut || null, sel: t.state.sel === nf, bottles: t.state.bottles - nb, toast: document.getElementById('toast').textContent, log: t.state.log.map((e) => e.s).join('|') };
+  } finally { Math.random = real; }
+  out.snap = { bottles: t.snapshot().bottles };
+  const base = t.snapshot();
+  t.applySave({ ...base, bottles: 7 });
+  out.loaded = t.state.bottles;
+  t.applySave({ ...base, bottles: 'oops' });
+  out.bad = t.state.bottles;
+  t.bottleClear();
+  out.cleared = { on: t.bottle.on, next: t.bottle.next };
+  t.newGame();
+  return out;
+});
+check('2.0 a drifting bottle floats in on a timer and leaves quietly if ignored; opening it gives coins or a surprise fish from the rarer pools with a mutation, and the count is saved',
+  bottleTest.b0.on === false && bottleTest.b0.next >= 150 && bottleTest.b0.next <= 300
+  && bottleTest.spawn === true && bottleTest.b1.on && bottleTest.b1.life === 55 && /小瓶子|漂流瓶/.test(bottleTest.b1.toast) && /漂来一个漂流瓶/.test(bottleTest.b1.log)
+  && bottleTest.expire.on === false && bottleTest.expire.coins === 0
+  && bottleTest.openCoin === true && bottleTest.coin.gain === 26 && bottleTest.coin.bottles === 1 && !bottleTest.coin.on && /漂流瓶里装着金币/.test(bottleTest.coin.toast) && /打开漂流瓶，得到 26 金币/.test(bottleTest.coin.log) && bottleTest.coin.again === false
+  && bottleTest.openEgg === true && bottleTest.egg.added === 1 && bottleTest.egg.rarity === 2 && !!bottleTest.egg.mut && bottleTest.egg.sel && bottleTest.egg.bottles === 1 && /漂流瓶里游出一条/.test(bottleTest.egg.toast) && /打开漂流瓶，游出一条/.test(bottleTest.egg.log)
+  && bottleTest.snap.bottles === 2 && bottleTest.loaded === 7 && bottleTest.bad === 0 && !bottleTest.cleared.on && bottleTest.cleared.next >= 150 && bottleTest.cleared.next <= 300,
+  JSON.stringify(bottleTest));
+
+// ── 鱼缸访客：隔一阵来一位，夸夸鱼、留份 6–14 金币的小礼物就走；日报里有访客手册；存档记住来过谁
+const visTest = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  t.addFish('neon', { name: '受访鱼', instant: true, x: 0, y: 2.2, z: 0, gr: 50, sat: 90, aff: 20 });
+  const out = {};
+  out.defs = t.visitorsCfg.map((v) => ({ id: v.id, name: v.name, glyph: v.glyph, lines: v.lines.length }));
+  out.stay = t.visCfg.STAY; out.gift = t.visCfg.GIFT.slice(); out.say = t.visCfg.SAY_EVERY;
+  out.before = { on: t.visitor.on, next: +t.visitor.next.toFixed(2) };
+  out.started = t.visitorStart();
+  const v = t.visitor, def = v.def, id = def.id, lines = def.lines.slice();
+  out.on = { on: v.on, id, name: def.name, recorded: t.state.visitors[id] === 1, toast: document.getElementById('toast').textContent, log: t.state.log.map((e) => e.s).join('|') };
+  out.again = t.visitorStart();
+  const draw = t.composer.render; t.composer.render = () => {};
+  let sawMood = false, moodText = '', maxSay = 0;
+  const steps = Math.ceil(t.visCfg.STAY / 0.2) + 8;
+  for (let i = 0; i < steps; i++) {
+    t.frame(0.2);
+    const el = document.querySelector('#moods [data-mood="visitor"]');
+    if (el) { sawMood = true; moodText = el.textContent; }
+    if (v.say > 0 && v.sayText) maxSay = Math.max(maxSay, v.sayText.length);
+  }
+  t.composer.render = draw;
+  const logStr = t.state.log.map((e) => e.s).join('|');
+  const gm = /留下了 (\d+) 金币/.exec(logStr);
+  out.giftOut = { n: gm ? +gm[1] : -1, log: /留下了 \d+ 金币/.test(logStr), praised: logStr.includes(def.name) };
+  out.after = { on: t.visitor.on, def: t.visitor.def, toast: document.getElementById('toast').textContent, next: +t.visitor.next.toFixed(2) };
+  out.mood = { saw: sawMood, text: moodText, inLines: lines.includes(moodText), maxSay };
+  t.ui.showDiary(true);
+  const visEls = [...document.querySelectorAll('#diary .vis')], gotEls = [...document.querySelectorAll('#diary .vis.got')];
+  out.diary = { panel: document.getElementById('diary').classList.contains('show'), n: visEls.length, got: gotEls.length, names: gotEls.map((e) => e.querySelector('b').textContent), dataGot: t.diaryData().visitors.filter((x) => x.got).map((x) => x.id), title: /访客手册/.test(document.getElementById('diary').textContent) };
+  t.ui.showDiary(false);
+  out.snap = { visitors: Object.keys(t.snapshot().visitors) };
+  const base = t.snapshot();
+  t.applySave({ ...base, visitors: { ...base.visitors, bogus: 1 } });
+  out.loaded = Object.keys(t.state.visitors);
+  t.visitorClear();
+  out.cleared = { on: t.visitor.on };
+  t.newGame();
+  return out;
+});
+check('2.0 a visitor swims in on a timer, says a friendly line above their head, leaves a 6–14 coin gift, waves goodbye, and is kept in the diary visitor book and the save',
+  visTest.defs.length === 4 && visTest.defs.every((d) => d.id && d.name && d.glyph && d.lines >= 2) && visTest.stay === 17 && visTest.gift[0] === 6 && visTest.gift[1] === 14 && visTest.say > 0
+  && !visTest.before.on && visTest.before.next >= 45 && visTest.before.next <= 80
+  && visTest.started === true && visTest.on.on && visTest.on.recorded && /鱼缸来了位访客/.test(visTest.on.toast) && /鱼缸来了位访客/.test(visTest.on.log) && visTest.again === false
+  && visTest.giftOut.n >= 6 && visTest.giftOut.n <= 14 && visTest.giftOut.log && visTest.giftOut.praised
+  && !visTest.after.on && visTest.after.def === null && /游走了/.test(visTest.after.toast) && visTest.after.next >= 130 && visTest.after.next <= 260
+  && visTest.mood.saw && visTest.mood.text.length > 0 && visTest.mood.inLines
+  && visTest.diary.panel && visTest.diary.title && visTest.diary.n === 4 && visTest.diary.got === 1 && visTest.diary.names[0] === visTest.on.name && visTest.diary.dataGot.join() === visTest.on.id
+  && visTest.snap.visitors.join() === visTest.on.id && visTest.loaded.length === 1 && visTest.loaded[0] === visTest.on.id && !visTest.cleared.on,
+  JSON.stringify(visTest));
+
+// ── 家谱、跟屁虫与节目单；礼物码（送出 / 解析 / 收下 / 坏码）与存档字段
+const giftTest = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  const out = {};
+  const mom = t.addFish('neon', { id: 'mom1', name: '鱼妈妈', instant: true, x: 0, y: 2.4, z: 0, gr: 100, sat: 20, aff: 15, tk: 'spin' });
+  const dad = t.addFish('gold', { id: 'dad1', name: '鱼爸爸', instant: true, x: 1.2, y: 2.4, z: 0.4, gr: 100, sat: 20, aff: 15, tk: 'roll' });
+  const kid = t.addFish('neon', { id: 'kid1', name: '鱼宝宝', instant: true, x: -3.4, y: 1.2, z: -1.4, gr: 8, sat: 10, aff: 5, gen: 2, pn: ['鱼妈妈', '鱼爸爸'], pi: ['mom1', 'dad1'], ac: 'hat' });
+  out.family = { pi: kid.parentIds, pn: kid.parents, ac: kid.acc };
+  const draw = t.composer.render; t.composer.render = () => {};
+  t.select(kid); t.frame(0.25);
+  out.kidCard = (document.getElementById('iTrait') || {}).textContent || '';
+  out.kidAccOn = (document.querySelector('#iAcc .accbtn.on') || { dataset: {} }).dataset.acc || '';
+  t.select(mom); t.frame(0.25);
+  out.momCard = (document.getElementById('iTrait') || {}).textContent || '';
+  t.select(null);
+  let d0 = Math.hypot(kid.x - mom.x, kid.y - mom.y, kid.z - mom.z), dMin = d0;
+  for (let i = 0; i < 150; i++) { t.frame(1 / 30); dMin = Math.min(dMin, Math.hypot(kid.x - mom.x, kid.y - mom.y, kid.z - mom.z)); }
+  out.follow = { d0: +d0.toFixed(2), dMin: +dMin.toFixed(2), led: !!kid.led };
+  // 节目单：幼鱼没学会把戏不能上；有把戏的成鱼能上、能下；拉进存档
+  t.toggleStage(kid);
+  out.stageKid = { list: t.showList().length, toast: document.getElementById('toast').textContent };
+  t.toggleStage(mom);
+  out.stageMom = { list: t.showList().slice(), toast: document.getElementById('toast').textContent };
+  t.select(mom); t.frame(0.25);
+  out.stageBtn = { on: document.getElementById('iStage').classList.contains('on'), text: document.getElementById('iStage').textContent, title: document.getElementById('iStage').title };
+  t.select(null);
+  t.toggleStage(dad);
+  out.stageTwo = { list: t.showList().slice(), snap: t.snapshot().showList.slice() };
+  // 剧场开演：节目单上的鱼按顺序轮流上台（鱼妈妈 → 鱼爸爸 → …）
+  for (const f of [mom, dad]) { f.target = null; f.act = null; f.napT = 0; f.cuddleT = 0; f.greetT = 0; f.trickT = 0; f.trickCd = 999; f.satiety = 90; }
+  out.showStart = t.startShow();
+  const seq = [];
+  let pm = 0, pd = 0;
+  for (let i = 0; i < 30; i++) {
+    t.frame(0.1);
+    if (mom.trickT > pm + 0.5 && mom.trickT > 1) seq.push(mom.name);
+    if (dad.trickT > pd + 0.5 && dad.trickT > 1) seq.push(dad.name);
+    pm = mom.trickT; pd = dad.trickT;
+  }
+  out.showSeq = seq;
+  out.showInfo = t.showInfo();
+  t.composer.render = draw;
+  // 存档：父母 / 饰品 / 把戏 / 节目单 来回；坏 id 被忽略
+  const base = t.snapshot();
+  t.applySave({ ...base, showList: ['mom1', 'nope', 5] });
+  out.stageLoad = { list: t.showList().slice() };
+  const draw3 = t.composer.render; t.composer.render = () => {};
+  t.frame(1.1);                                          // 慢速 tick：不在缸里的 id 从节目单上清掉
+  t.composer.render = draw3;
+  out.stageClean = t.showList().slice();
+  const lm = t.fish.find((f) => f.id === 'mom1'), lk = t.fish.find((f) => f.id === 'kid1');
+  out.stageLoad.tk = lm ? lm.trick : ''; out.stageLoad.kidPi = lk ? lk.parentIds : null; out.stageLoad.kidAc = lk ? lk.acc : null; out.stageLoad.kidGen = lk ? lk.gen : 0;
+  // 礼物码
+  const code = t.giftCode(lk);
+  const d = t.giftDecode(code);
+  out.gift = { prefix: code.startsWith('CTFISH1.'), len: code.length };
+  out.dec = d ? { sp: d.sp, name: d.name, gr: d.gr, gen: d.gen, ac: d.ac, pn: d.pn, hasPos: ('x' in d) || ('y' in d) || ('z' in d) || ('h' in d), hasId: 'id' in d, hasPi: 'pi' in d, hasBond: ('bond' in d) || ('bl' in d) || ('ba' in d) } : null;
+  out.badCodes = [t.giftDecode(''), t.giftDecode('nope'), t.giftDecode('CTFISH1.@@@@'), t.giftDecode('CTFISH1.' + btoa('{"v":9,"f":{"sp":"neon"}}')), t.giftDecode('CTFISH1.' + btoa('{"v":1,"f":{"sp":"nope"}}'))];
+  const n0 = t.fish.length;
+  const got = t.giftTake(code);
+  out.take = got ? { added: t.fish.length - n0, name: got.name, sp: got.sp.id, gr: got.gr, gen: got.gen, ac: got.acc, pi: got.parentIds, bond: got.bond, newId: got.id !== lk.id, toast: document.getElementById('toast').textContent, log: t.state.log.map((e) => e.s).join('|') } : null;
+  const badTake = t.giftTake('CTFISH1.zzzz');
+  out.badTake = { ret: badTake, toast: document.getElementById('toast').textContent };
+  t.select(null);
+  // 从节目单上下来
+  t.toggleStage(lm);
+  out.beforeSell = t.showList().slice();
+  return out;
+});
+check('2.0 hatchlings know their parents and trail them, show a family and stage button on the info card, can be listed for the theatre show in order, and all of it survives save and load',
+  giftTest.family.pi.join() === 'mom1,dad1' && giftTest.family.pn.join() === '鱼妈妈,鱼爸爸' && giftTest.family.ac === 'hat'
+  && /父母/.test(giftTest.kidCard) && /鱼妈妈 × 鱼爸爸/.test(giftTest.kidCard) && giftTest.kidAccOn === 'hat'
+  && /子女/.test(giftTest.momCard) && /1 条/.test(giftTest.momCard)
+  && giftTest.follow.d0 > 3 && giftTest.follow.dMin < 2.2 && giftTest.follow.dMin < giftTest.follow.d0 - 1 && !giftTest.follow.led
+  && giftTest.stageKid.list === 0 && /还没学会小把戏/.test(giftTest.stageKid.toast)
+  && giftTest.stageMom.list.join() === 'mom1' && /排上了节目单/.test(giftTest.stageMom.toast)
+  && giftTest.stageBtn.on && giftTest.stageBtn.text === '下节目单' && /第 1 位/.test(giftTest.stageBtn.title)
+  && giftTest.stageTwo.list.join() === 'mom1,dad1' && giftTest.stageTwo.snap.join() === 'mom1,dad1'
+  && giftTest.showStart === true && giftTest.showSeq.length >= 2 && giftTest.showSeq[0] === '鱼妈妈' && giftTest.showSeq[1] === '鱼爸爸' && giftTest.showInfo.calls >= 2 && giftTest.showInfo.until > 0
+  && giftTest.stageLoad.list.join() === 'mom1,nope' && giftTest.stageClean.join() === 'mom1' && giftTest.stageLoad.tk === 'spin' && giftTest.stageLoad.kidPi.join() === 'mom1,dad1' && giftTest.stageLoad.kidAc === 'hat' && giftTest.stageLoad.kidGen === 2
+  && giftTest.beforeSell.length === 0 && giftTest.badTake.ret === null && /礼物码好像不太对/.test(giftTest.badTake.toast),
+  JSON.stringify(giftTest));
+
+const giftCodeTest = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  const out = {};
+  const f = t.addFish('gold', { name: '礼物鱼', instant: true, x: 0, y: 2.2, z: 0, gr: 300, sat: 88, aff: 45, gen: 3, mut: 'ghost', ac: 'bow' });
+  const code = t.giftCode(f);
+  const d = t.giftDecode(code);
+  out.dec = d ? { sp: d.sp, name: d.name, gr: d.gr, sat: d.sat, aff: d.aff, gen: d.gen, mut: d.mut, ac: d.ac, tr: d.tr, hasPos: ('x' in d) || ('y' in d) || ('z' in d) || ('h' in d), hasId: 'id' in d, hasBond: ('bond' in d) || ('bl' in d) || ('ba' in d), hasPi: 'pi' in d } : null;
+  const n0 = t.fish.length;
+  const got = t.giftTake(code);
+  out.take = got ? { added: t.fish.length - n0, name: got.name, sp: got.sp.id, growth: got.growth, sat: +got.satiety.toFixed(1), aff: +got.affection.toFixed(1), gen: got.gen, mut: got.mut, ac: got.acc, pi: got.parentIds, bond: got.bond, newId: got.id !== f.id, sel: t.state.sel === got, toast: document.getElementById('toast').textContent, log: t.state.log.map((e) => e.s).join('|') } : null;
+  out.badTake = { ret: t.giftTake('nope'), toast: document.getElementById('toast').textContent };
+  out.badCodes = [t.giftDecode(''), t.giftDecode('nope'), t.giftDecode('CTFISH1.@@@@'), t.giftDecode('CTFISH1.' + btoa('{"v":9,"f":{"sp":"neon"}}')), t.giftDecode('CTFISH1.' + btoa('{"v":1,"f":{"sp":"nope"}}'))];
+  out.own = { n: t.fish.length };
+  return out;
+});
+check('2.0 a fish can be packed into a gift code and taken in as a fresh fish with its name, growth, generation, mutation and accessory kept, while the code carries no position or partner and bad codes are refused',
+  giftCodeTest.dec && giftCodeTest.dec.sp === 'gold' && giftCodeTest.dec.name === '礼物鱼' && Math.abs(giftCodeTest.dec.gr - 300) < 1e-6 && Math.abs(giftCodeTest.dec.sat - 88) < 1e-6 && Math.abs(giftCodeTest.dec.aff - 45) < 1e-6
+  && giftCodeTest.dec.gen === 3 && giftCodeTest.dec.mut === 'ghost' && giftCodeTest.dec.ac === 'bow' && !!giftCodeTest.dec.tr
+  && !giftCodeTest.dec.hasPos && !giftCodeTest.dec.hasId && !giftCodeTest.dec.hasBond && !giftCodeTest.dec.hasPi
+  && giftCodeTest.take.added === 1 && giftCodeTest.take.name === '礼物鱼' && giftCodeTest.take.sp === 'gold' && Math.abs(giftCodeTest.take.growth - 300) < 1e-6 && giftCodeTest.take.sat === 88 && giftCodeTest.take.aff === 45
+  && giftCodeTest.take.gen === 3 && giftCodeTest.take.mut === 'ghost' && giftCodeTest.take.ac === 'bow' && giftCodeTest.take.pi === null && giftCodeTest.take.bond === null && giftCodeTest.take.newId && giftCodeTest.take.sel
+  && /收下了朋友送/.test(giftCodeTest.take.toast) && /收下了朋友送的/.test(giftCodeTest.take.log)
+  && giftCodeTest.badTake.ret === null && /礼物码好像不太对/.test(giftCodeTest.badTake.toast) && giftCodeTest.badCodes.every((x) => x === null) && giftCodeTest.own.n === 2,
+  JSON.stringify(giftCodeTest));
+
+// 真实点击：送朋友 → 弹出礼物码对话框；设置里「收下礼物」→ 粘贴 → 鱼游进缸
+await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame(); for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear(); t.setMode('view');
+  const f = t.addFish('gold', { name: '外送鱼', instant: true, x: 0, y: 2.2, z: 0, gr: 300, sat: 88, aff: 45, gen: 2, mut: 'neon', ac: 'bow' });
+  t.select(f);
+});
+await sleep(350);
+await page.click('#info [data-act="gift"]');
+await sleep(300);
+const giftDlg = await page.evaluate(() => { const el = document.getElementById('dlg'), code = document.getElementById('dlgText').value; return { open: el.classList.contains('show'), title: document.getElementById('dlgTitle').textContent, ro: document.getElementById('dlgText').readOnly, code: code.slice(0, 8), len: code.length, ok: document.getElementById('dlgOk').textContent, same: code === window.__tank.giftCode(window.__tank.state.sel) }; });
+await page.click('#dlgCancel');
+await sleep(200);
+const giftInCode = await page.evaluate(() => {
+  const t = window.__tank;
+  const f = t.addFish('neon', { name: '要送出的鱼', instant: true, x: 1, y: 2.2, z: 0.2, gr: 400, sat: 77, aff: 33, gen: 3, mut: 'ghost', ac: 'crown' });
+  return t.giftCode(f);
+});
+await page.click('#btnSet');
+await sleep(300);
+await page.click('#settings [data-act="giftIn"]');
+await sleep(300);
+const giftInDlg = await page.evaluate(() => ({ dlg: document.getElementById('dlg').classList.contains('show'), title: document.getElementById('dlgTitle').textContent, setOpen: document.getElementById('settings').classList.contains('show'), ok: document.getElementById('dlgOk').textContent }));
+await page.evaluate((code) => { const el = document.getElementById('dlgText'); el.value = code; el.dispatchEvent(new Event('input', { bubbles: true })); }, giftInCode);
+const giftFishBefore = await page.evaluate(() => window.__tank.fish.length);
+await page.click('#dlgOk');
+await sleep(450);
+const giftInDone = await page.evaluate(() => { const t = window.__tank, f = t.fish[t.fish.length - 1]; return { n: t.fish.length, dlg: document.getElementById('dlg').classList.contains('show'), name: f.name, growth: f.growth, gen: f.gen, mut: f.mut || null, ac: f.acc, sel: t.state.sel === f, toast: document.getElementById('toast').textContent, log: t.state.log.map((e) => e.s).join('|') }; });
+check('2.0 送朋友 opens a read-only dialog with the gift code, and 设置 → 收下礼物 pastes a code so the friend’s fish swims into the tank without changing the sender’s fish',
+  giftDlg.open && giftDlg.title === '送朋友一条鱼' && giftDlg.ro && giftDlg.code === 'CTFISH1.' && giftDlg.len > 40 && giftDlg.ok === '复制' && giftDlg.same
+  && !(await page.evaluate(() => window.__tank.state.photo))
+  && giftInDlg.dlg && giftInDlg.title === '收下礼物' && !giftInDlg.setOpen && giftInDlg.ok === '收下'
+  && giftInDone.n === giftFishBefore + 1 && !giftInDone.dlg && giftInDone.name === '要送出的鱼' && giftInDone.growth === 400 && giftInDone.gen === 3 && giftInDone.mut === 'ghost' && giftInDone.ac === 'crown' && giftInDone.sel && /收下了朋友送/.test(giftInDone.toast),
+  JSON.stringify({ giftDlg, giftInDlg, giftFishBefore, giftInDone }));
+
+// ── 夜晚模式与节日主题：自动 / 开 / 关、uniform 平滑过渡、辉光与曝光跟着变、流星只在夜里划过、三个节日主题
+const nightTest = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  const out = {};
+  out.def = t.state.settings.night;
+  t.state.settings.night = 'off'; out.offTarget = t.nightTarget();
+  t.updateNight(30);
+  out.atOff = { night: t.night(), target: t.nightTarget() };
+  out.bloomOff = +t.bloom.strength.toFixed(3); out.expOff = +t.renderer.toneMappingExposure.toFixed(3);
+  t.state.settings.night = 'on'; out.onTarget = t.nightTarget();
+  t.updateNight(0.2);
+  out.mid = t.night();
+  for (let i = 0; i < 40; i++) t.updateNight(0.5);
+  out.atOn = { night: t.night(), U: t.U.uNight.value };
+  out.bloomOn = +t.bloom.strength.toFixed(3); out.expOn = +t.renderer.toneMappingExposure.toFixed(3);
+  t.resetMeteor(); t.meteor.next = 0;
+  t.updateMeteor(0.05);
+  out.metOn = { active: t.meteor.active };
+  t.updateMeteor(0.3);
+  out.metMid = { active: t.meteor.active, t: +t.meteor.t.toFixed(2) };
+  t.updateMeteor(2);
+  out.metEnd = { active: t.meteor.active };
+  t.state.settings.night = 'off'; t.updateNight(30);
+  t.resetMeteor(); t.meteor.next = 0;
+  t.updateMeteor(1);
+  out.metOff = { active: t.meteor.active, night: t.night() };
+  const base = t.snapshot();
+  t.applySave({ ...base, settings: { ...base.settings, night: 'bogus' } });
+  out.badNight = t.state.settings.night;
+  t.state.settings.night = 'auto'; t.updateNight(60);
+  out.back = { night: t.state.settings.night, val: +t.night().toFixed(3), target: t.nightTarget() };
+  return out;
+});
+check('2.0 night mode dims the tank smoothly between off and on (bloom up, exposure down), is saved with auto/on/off and falls back to auto on bad data, and shooting stars only streak across at night',
+  nightTest.def === 'auto' && nightTest.offTarget === 0 && nightTest.atOff.night === 0 && nightTest.atOff.target === 0 && nightTest.bloomOff === 0.5 && nightTest.expOff === 1
+  && nightTest.onTarget === 1 && nightTest.mid > 0.05 && nightTest.mid < 0.5
+  && nightTest.atOn.night === 1 && nightTest.atOn.U === 1 && nightTest.bloomOn > nightTest.bloomOff + 0.1 && nightTest.expOn < nightTest.expOff - 0.1
+  && nightTest.metOn.active && nightTest.metMid.active && nightTest.metMid.t > 0.2 && !nightTest.metEnd.active
+  && nightTest.metOff.night === 0 && !nightTest.metOff.active
+  && nightTest.badNight === 'auto' && nightTest.back.night === 'auto' && Math.abs(nightTest.back.val - nightTest.back.target) < 0.01,
+  JSON.stringify(nightTest));
+
+// 设置界面：夜晚开关与节日主题按钮
+await page.click('#btnSet');
+await sleep(350);
+const themeUi = await page.evaluate(() => {
+  const btns = [...document.querySelectorAll('#settings [data-k="theme"]')], nb = [...document.querySelectorAll('#settings [data-k="night"]')];
+  return {
+    themes: btns.map((b) => ({ v: b.dataset.v, t: b.textContent, on: b.classList.contains('on') })),
+    nights: nb.map((b) => ({ v: b.dataset.v, t: b.textContent })),
+    nightOn: (nb.find((b) => b.classList.contains('on')) || { dataset: {} }).dataset.v,
+    stateTheme: window.__tank.state.settings.theme,
+  };
+});
+await page.click('#settings [data-k="theme"][data-v="spring"]');
+await sleep(300);
+const themeUi1 = await page.evaluate(() => ({ theme: window.__tank.state.settings.theme, on: (document.querySelector('#settings [data-k="theme"].on') || { dataset: {} }).dataset.v || '', uAmt: +window.__tank.cyber.uniforms.uAmt.value.toFixed(2) }));
+await page.click('#settings [data-k="night"][data-v="on"]');
+await sleep(250);
+const themeUi2 = await page.evaluate(() => ({ night: window.__tank.state.settings.night, target: window.__tank.nightTarget(), on: (document.querySelector('#settings [data-k="night"].on') || { dataset: {} }).dataset.v || '' }));
+await page.evaluate(() => { const t = window.__tank; for (let i = 0; i < 40; i++) t.updateNight(1); });
+await sleep(150);
+const themeUi3 = await page.evaluate(() => ({ night: +window.__tank.night().toFixed(2) }));
+await page.click('#settings [data-k="night"][data-v="auto"]');
+await page.click('#settings [data-k="theme"][data-v="neon"]');
+await sleep(250);
+const themeUi4 = await page.evaluate(() => { const t = window.__tank; t.updateNight(60); return { night: t.state.settings.night, theme: t.state.settings.theme, val: +t.night().toFixed(2), target: t.nightTarget(), uAmt: +t.cyber.uniforms.uAmt.value.toFixed(2) }; });
+await page.keyboard.press('Escape');
+await sleep(150);
+check('2.0 the settings panel gains a 夜晚 switch (自动 / 开 / 关) and three festival themes (新春 / 月夜 / 雪夜); changing them applies at once and auto follows the clock',
+  themeUi.nightOn === 'auto' && themeUi.nights.map((b) => b.v).join() === 'auto,on,off' && themeUi.nights.map((b) => b.t).join() === '自动,开,关'
+  && themeUi.themes.some((b) => b.v === 'spring' && /新春/.test(b.t)) && themeUi.themes.some((b) => b.v === 'moon' && /月夜/.test(b.t)) && themeUi.themes.some((b) => b.v === 'snow' && /雪夜/.test(b.t))
+  && themeUi.themes.filter((b) => b.on).length === 1 && themeUi.themes.some((b) => b.on && b.v === themeUi.stateTheme)
+  && themeUi1.theme === 'spring' && themeUi1.on === 'spring' && themeUi1.uAmt < 0.6
+  && themeUi2.night === 'on' && themeUi2.target === 1 && themeUi2.on === 'on'
+  && themeUi3.night === 1
+  && themeUi4.night === 'auto' && themeUi4.theme === 'neon' && Math.abs(themeUi4.val - themeUi4.target) < 0.01 && themeUi4.uAmt === 1,
+  JSON.stringify({ themeUi, themeUi1, themeUi2, themeUi3, themeUi4 }));
+
+await page.evaluate(() => { window.__tank.newGame(); window.__tank.ui.closePanels(); });
 
 check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 console.log(results.every(Boolean) ? 'ALL PASS' : 'SOME FAILED');

@@ -33,6 +33,13 @@ try {
 }
 
 const warm = (n, dt = 1 / 30) => page.evaluate((n, dt) => { for (let i = 0; i < n; i++) window.__tank.frame(dt); }, n, dt);
+const quiet = async () => {                          // hide leftover toasts and the rookie guide bar for clean 2.0 shots
+  await page.evaluate(() => {
+    const ts = document.getElementById('toast'); if (ts) ts.classList.remove('show');
+    window.__tank.ui.setCoach(null);
+  });
+  await new Promise((r) => setTimeout(r, 350));     // let the toast finish fading out
+};
 const snap = async (name) => {
   if (only.length && !only.includes(name)) return;
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -126,6 +133,90 @@ const steps = [
       t.cam.lookAt = [0, 1.1, 0]; t.cam.tAz = 0; t.cam.tEl = 0.3; t.cam.tZoom = 0.82;
     });
     await warm(40);
+  }],
+  // 2.0: 水族乐队 / 留影相框贴纸 / 夜晚月夜与流星 / 鱼的小饰品 / 缸里寻宝
+  ['19-band', async () => {
+    await page.click('#btnSet');
+    await page.click('#settings [data-k="theme"][data-v="neon"]');
+    await page.click('#settings [data-k="night"][data-v="off"]');
+    await page.click('#settings [data-act="closeSet"]');
+    await page.evaluate(() => {
+      const t = window.__tank;
+      t.setMode('view'); t.select(null); t.ui.closePanels();
+      t.applyTank(1); t.fishSys.clear(); t.decorSys.clear();
+      t.addDecor('music', { x: 0.9, z: 0.2, c: 0 });
+      t.addDecor('crystal', { x: 3.0, z: -0.5, c: 1 });
+      t.addDecor('coral', { x: -2.8, z: -0.2, c: 0 });
+      [['betta', -0.6, 4.2, 1.4], ['clown', 0.6, 3.8, 1.5], ['angel', 1.8, 4.1, 1.3], ['dragon', 2.8, 3.4, 1.2], ['koi', 0.0, 3.1, 1.6], ['gold', 1.2, 3.0, 1.5], ['flying', 2.2, 2.6, 1.3], ['betta', -0.8, 2.6, 1.2]].forEach(([sp, x, y, z]) => t.addFish(sp, { x, y, z, instant: true, gr: 999 }));
+      t.cam.lookAt = [0.8, 2.8, 0]; t.cam.tAz = 0.2; t.cam.tEl = 0.1; t.cam.tZoom = 0.76;
+      t.openBand();
+    });
+    await warm(70);
+    await quiet();
+  }],
+  ['20-photo-polaroid', async () => {
+    await page.evaluate(() => {
+      const t = window.__tank;
+      t.ui.closePanels(); t.fishSys.clear(); t.decorSys.clear();
+      t.applyTank(1);
+      [['betta', -2.2, 3.9, 1.2], ['betta', 2.2, 4.1, 1.0], ['clown', -1.0, 3.4, 1.5], ['clown', 1.2, 3.5, 1.4], ['angel', 0.2, 4.2, 1.2], ['dragon', 2.9, 3.2, 1.1], ['koi', -2.9, 3.1, 1.0], ['flying', 0.6, 3.0, 1.6]].forEach(([sp, x, y, z]) => t.addFish(sp, { x, y, z, instant: true, gr: 999 }));
+      t.addDecor('music', { x: -0.4, z: 0.2, c: 0 }); t.addDecor('crystal', { x: 2.6, z: -0.5, c: 1 }); t.addDecor('coral', { x: -3.0, z: -0.4, c: 0 });
+      t.cam.lookAt = [0, 2.7, 0]; t.cam.tAz = 0.18; t.cam.tEl = 0.08; t.cam.tZoom = 0.8;
+      t.setPhoto(true);
+      t.photoFrame('polaroid'); t.photoSticker('heart'); t.photoStampSticker(800, 150);
+      t.photoSticker('star'); t.photoStampSticker(135, 125);
+      t.photoSticker(''); t.photoCaption('赛博鱼缸 2.0');
+    });
+    await warm(120);
+    await quiet();
+  }],
+  ['21-night-settings', async () => {
+    await page.evaluate(() => window.__tank.setPhoto(false));
+    await page.click('#btnSet');
+    await page.click('#settings [data-k="theme"][data-v="moon"]');
+    await page.click('#settings [data-k="night"][data-v="on"]');
+    await warm(140);
+    await quiet();
+  }],
+  ['22-night-moon', async () => {
+    await page.click('#settings [data-act="closeSet"]');
+    await page.evaluate(() => {
+      const t = window.__tank;
+      t.cam.lookAt = [0, 2.6, 0]; t.cam.tAz = 0.2; t.cam.tEl = 0.1; t.cam.tZoom = 0.86;
+    });
+    await quiet();
+    await page.evaluate(() => { const t = window.__tank; t.resetMeteor(); t.meteor.next = 0; });
+    await warm(15);
+  }],
+  ['23-accessories', async () => {
+    await page.click('#btnSet');
+    await page.click('#settings [data-k="theme"][data-v="neon"]');
+    await page.click('#settings [data-k="night"][data-v="off"]');
+    await page.click('#settings [data-act="closeSet"]');
+    await page.evaluate(() => {
+      const t = window.__tank;
+      t.ui.closePanels(); t.fishSys.clear(); t.decorSys.clear();
+      const row = [['betta', 'crown', -2.4, 3.8], ['koi', 'hat', -0.8, 3.8], ['angel', 'glasses', 0.8, 3.8], ['clown', 'bow', 2.4, 3.8], ['dragon', 'phones', -1.9, 2.9], ['flying', 'scarf', -0.63, 2.9], ['gold', 'flower', 0.63, 2.9], ['betta', 'star', 1.9, 2.9]];
+      row.forEach(([sp, ac, x, y]) => {
+        const f = t.addFish(sp, { x, y, z: 1.2, h: 0.1, instant: true, gr: 999, ac });
+        f.speed = 0; f.retarget = 99; f.gx = f.x; f.gy = f.y; f.gz = f.z;
+      });
+      t.cam.lookAt = [0, 3.4, 0]; t.cam.tAz = 0; t.cam.tEl = 0.05; t.cam.tZoom = 0.6;
+    });
+    await warm(80);
+    await quiet();
+  }],
+  ['24-hunt', async () => {
+    await page.evaluate(() => {
+      const t = window.__tank;
+      t.ui.closePanels();
+      t.cam.lookAt = [0, 2.6, 0]; t.cam.tAz = 0.25; t.cam.tEl = 0.12; t.cam.tZoom = 0.9;
+      t.ui.setCoach(null);
+    });
+    await page.click('#btnGoals');
+    const started = await page.evaluate(() => { const b = document.getElementById('goalsHunt'); if (b) b.click(); const t = window.__tank; return !!t.hunt(); });
+    if (!started) await page.evaluate(() => window.__tank.huntStart());
+    await warm(45);
   }],
 ];
 for (const [name, run] of steps) { await run(); await snap(name); }

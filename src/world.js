@@ -121,7 +121,7 @@ export const CODEX_SETS = [
   { id: 'all', kind: 'all', name: '全图鉴', reward: 300 },
 ];
 
-export const APP = { version: '1.9' };
+export const APP = { version: '2.0' };
 
 // Rare individuals. A mutation changes the look (and the price), never the behaviour.
 // rarity: 0 普通, 1 稀有, 2 史诗 (shown on the codex card and used to weight the roll).
@@ -153,6 +153,10 @@ export const THEMES = {
   matrix: { name: '矩阵绿', a: '#3dff7a', b: '#ffb020', c: '#9dffea', bg0: '#07200f', bg1: '#020604', soft: 0 },
   violet: { name: '紫金', a: '#a56bff', b: '#ffc24a', c: '#ff7ad9', bg0: '#170c30', bg1: '#05030b', soft: 0 },
   warm: { name: '落日橙', a: '#ffb163', b: '#ff6f8e', c: '#ffe7a3', bg0: '#2e1820', bg1: '#0e070a', soft: 1, panel: 'rgba(30,16,18,.78)', txt: '#fff0df', dim: '#c9a79c' },
+  // 2.0 节日主题：新春红 / 月夜金 / 雪夜绿，随时可以在设置里换，配夜晚模式更应景
+  spring: { name: '新春红', a: '#ff5a5a', b: '#ffc24a', c: '#ffe1a8', bg0: '#2a0a10', bg1: '#0c0305', soft: 1, panel: 'rgba(30,12,12,.78)', txt: '#fff0e6', dim: '#d0a89c' },
+  moon: { name: '月夜金', a: '#ffd98a', b: '#7b9cff', c: '#fff3c4', bg0: '#0c1430', bg1: '#03050e', soft: 1, panel: 'rgba(14,18,34,.78)', txt: '#fff6e0', dim: '#b6ad94' },
+  snow: { name: '雪夜绿', a: '#7bffb2', b: '#ff6b6b', c: '#eaffe9', bg0: '#06201a', bg1: '#020806', soft: 0 },
 };
 
 // The small behaviours that make the fish feel like they live in the tank: rubbing the front
@@ -319,3 +323,58 @@ export const MODES = [
   { id: 'decor', name: '装饰', hint: '选一件装饰，点击缸底放置（要花金币）· 拖动移动 · 滚轮旋转', hintTouch: '选一件装饰，点按缸底放置（要花金币）· 拖动移动 · 用 ⟲ ⟳ 旋转' },
   { id: 'play', name: '逗鱼', hint: '移动鼠标吸引鱼群 · 点击鱼可以抚摸它 · 点空白处敲敲玻璃、戳破亮泡泡', hintTouch: '手指在缸里滑动吸引鱼群 · 点按鱼可以抚摸它 · 点空白处敲敲玻璃、戳破亮泡泡' },
 ];
+
+// ── 2.0 鱼的饰品：纯外观，随时能戴能摘，不影响任何数值。dx / dy / size 都是相对鱼身长 L 的比例。
+export const ACCESSORIES = [
+  { id: 'hat', name: '小礼帽', glyph: '🎩', dx: 0.32, dy: 0.31, size: 0.62 },
+  { id: 'bow', name: '蝴蝶结', glyph: '🎀', dx: 0.36, dy: 0.22, size: 0.42 },
+  { id: 'crown', name: '小皇冠', glyph: '👑', dx: 0.33, dy: 0.32, size: 0.6 },
+  { id: 'phones', name: '耳机', glyph: '🎧', dx: 0.26, dy: 0.27, size: 0.56 },
+  { id: 'glasses', name: '墨镜', glyph: '🕶️', dx: 0.36, dy: 0.05, size: 0.44 },
+  { id: 'scarf', name: '围巾', glyph: '🧣', dx: 0.2, dy: -0.1, size: 0.56 },
+  { id: 'flower', name: '小花', glyph: '🌸', dx: 0.31, dy: 0.3, size: 0.42 },
+  { id: 'star', name: '星星', glyph: '⭐', dx: 0.3, dy: 0.34, size: 0.44 },
+];
+
+// ── 2.0 鱼缸寻宝：在缸里找出指定的小鱼；点错了只是没反应，不扣任何东西。
+export const HUNT = { REWARD: 8, AFF: 1, LOG_GAP: 90 };
+
+// ── 2.0 水族乐队：4 行 × 8 拍的开关格子，点「合奏」把点亮的拍子响两遍；只影响画面与声音。
+export const BAND = {
+  STEPS: 8, BEAT: 0.28, LOOPS: 2,
+  ROWS: [
+    { id: 'box', name: '八音盒', glyph: '♪', tip: '主旋律', notes: [523, 587, 659, 784, 880, 784, 659, 587], type: 'triangle', gain: 0.2, dur: 0.22, sub: true },
+    { id: 'shell', name: '贝壳铃', glyph: '◐', tip: '清脆的铃声', notes: [1568, 1760, 1568, 1976, 1568, 1760, 1568, 1976], type: 'sine', gain: 0.12, dur: 0.16 },
+    { id: 'vent', name: '气泡鼓', glyph: '◎', tip: '咕噜咕噜的鼓点', notes: [130, 110, 146, 130, 110, 130, 146, 98], type: 'square', gain: 0.12, dur: 0.15, to: 62 },
+    { id: 'crystal', name: '晶体钟琴', glyph: '◆', tip: '亮晶晶的高音', notes: [2093, 2349, 2637, 2349, 2093, 2637, 2349, 2093], type: 'sine', gain: 0.09, dur: 0.3 },
+  ],
+  DEFAULT: [
+    [1, 1, 1, 1, 1, 1, 1, 1],
+    [1, 0, 1, 0, 1, 0, 1, 0],
+    [1, 0, 0, 1, 0, 0, 1, 0],
+    [0, 0, 1, 0, 0, 0, 1, 0],
+  ],
+};
+
+// ── 2.0 神秘漂流瓶：水面偶尔漂来一个瓶子，点开是金币，或者孵出一条彩蛋鱼；不点也会自己漂走。
+export const BOTTLE = { EVERY: [150, 300], LIFE: 55, COIN: [10, 26], EGG_CHANCE: 0.4, MUT_CHANCE: 0.5, RARITY: [0.12, 0.38] };
+
+// ── 2.0 鱼缸访客：隔一阵会有一位访客进来逛一圈，夸夸鱼、留份小礼物再离开；只增不减。
+export const VISITORS = [
+  { id: 'diver', name: '小潜水员', glyph: '🤿', tip: '穿着蓝色潜水服，喜欢看鱼打转', lines: ['哇，这条鱼真神气！', '这里的水好清亮呀', '你们游得真好看'] },
+  { id: 'bot', name: '巡逻小机器人', glyph: '🤖', tip: '说话总带着一点电音', lines: ['扫描完成：鱼群状态良好', '发现一条可爱的小鱼', '鱼缸温度：刚刚好'] },
+  { id: 'turtle', name: '海龟邮差', glyph: '🐢', tip: '慢悠悠地来，慢悠悠地走', lines: ['慢慢游，不着急～', '给你带来一片小海草', '这里的风景真不错'] },
+  { id: 'octo', name: '小章鱼', glyph: '🐙', tip: '八只手都想和鱼击掌', lines: ['嗨！嗨！嗨！', '好多新朋友呀', '可以摸摸你们吗'] },
+];
+export const VISIT = { EVERY: [130, 260], FIRST: [45, 80], STAY: 17, GIFT: [6, 14], SAY_EVERY: 3.6, SPEED: 0.9 };
+
+// ── 2.0 留影：相框、贴纸和一行字（只在保存的照片上生效，不改鱼缸画面）。
+export const PHOTO = {
+  FRAMES: [{ id: 'none', name: '无' }, { id: 'polaroid', name: '拍立得' }, { id: 'neon', name: '霓虹' }, { id: 'warm', name: '暖阳' }, { id: 'stamp', name: '邮票' }],
+  STICKERS: [
+    { id: 'heart', glyph: '❤️', name: '爱心' }, { id: 'star', glyph: '⭐', name: '星星' }, { id: 'fish', glyph: '🐟', name: '小鱼' },
+    { id: 'crown', glyph: '👑', name: '皇冠' }, { id: 'flower', glyph: '🌸', name: '小花' }, { id: 'balloon', glyph: '🎈', name: '气球' },
+  ],
+  MAX: 12, CAPTION: 24,
+};
+

@@ -1,6 +1,6 @@
 // HUD: title bar, mode bar, palette, info card, settings, toasts. The module only
 // renders DOM and forwards user intent through callbacks; state lives in main.js.
-import { MODES, THEMES, LIMITS, ECON } from './world.js';
+import { MODES, THEMES, LIMITS, ECON, ACCESSORIES, PHOTO } from './world.js';
 import { SPECIES } from './fish.js';
 import { DECOR, effectText, unlockText } from './decor.js';
 import { host } from './host.js';
@@ -65,16 +65,17 @@ export function createUI(cb) {
     <div class="sub" id="iSub"></div>
     <div id="iBuff"></div>
     <div id="iTrait"></div>
+    <div id="iAcc"></div>
     <div class="row"><label>饱食</label><div class="bar"><i id="bSat"></i></div><span id="vSat"></span></div>
     <div class="row"><label>亲密</label><div class="bar aff"><i id="bAff"></i></div><span id="vAff"></span></div>
     <div class="row"><label>成长</label><div class="bar gr"><i id="bGr"></i></div><span id="vGr"></span></div>
-    <div class="btns"><button data-act="pet" id="iPet">抚摸</button><button data-act="feedOne">喂它</button><button data-act="follow" id="iFollow">跟随</button><button data-act="lead" id="iLead">领航</button><button data-act="lock" id="iLock">锁定</button><button data-act="sell" class="warn" data-confirm="1" data-label="卖出" id="iSell">卖出</button></div>
+    <div class="btns"><button data-act="pet" id="iPet">抚摸</button><button data-act="feedOne">喂它</button><button data-act="follow" id="iFollow">跟随</button><button data-act="lead" id="iLead">领航</button><button data-act="lock" id="iLock">锁定</button><button data-act="stage" id="iStage" title="排进鱼缸剧场的节目单">上节目单</button><button data-act="gift" title="编成礼物码送给朋友">送朋友</button><button data-act="sell" class="warn" data-confirm="1" data-label="卖出" id="iSell">卖出</button></div>
     <div class="sellinfo" id="iPrice"></div>`;
   const decorCard = (s) => `
     <div class="hd"><i class="dot" style="color:${s.def.palette[s.color % s.def.palette.length]}"></i><b>${s.def.name}</b><button class="x" data-act="deselect" title="关闭">✕</button></div>
     <div class="sub" id="iSub">${s.def.tip}</div>
     <div id="iBuff"></div>
-    <div class="btns"><button data-act="rotL" title="逆时针（Q）">⟲</button><button data-act="rotR" title="顺时针（E）">⟳</button><button data-act="smaller" title="缩小">－</button><button data-act="bigger" title="放大">＋</button><button data-act="recolor">换色</button><button data-act="sellDecor" class="warn" data-confirm="1" data-label="卖出" id="iSellD">卖出</button></div>`;
+    <div class="btns">${s.def.id === 'music' ? '<button data-act="band" id="iBand" title="编一段 4 行 × 8 拍的小合奏">水族乐队</button>' : ''}<button data-act="rotL" title="逆时针（Q）">⟲</button><button data-act="rotR" title="顺时针（E）">⟳</button><button data-act="smaller" title="缩小">－</button><button data-act="bigger" title="放大">＋</button><button data-act="recolor">换色</button><button data-act="sellDecor" class="warn" data-confirm="1" data-label="卖出" id="iSellD">卖出</button></div>`;
 
   // destructive buttons need a second click within three seconds
   function armed(btn) {
@@ -120,9 +121,22 @@ export function createUI(cb) {
       if (d.fav) rows.push(tl('心头好', d.fav, d.favHere ? '就在缸里，会更常去找它玩' : '缸里还没有，摆上它会多去找它玩'));
       if (d.bond) rows.push(tl('伙伴', d.bond, `默契 ${'★'.repeat(d.bondLv)}${'☆'.repeat(3 - d.bondLv)}`));
       if (d.parents) rows.push(tl('父母', d.parents.join(' × ')));
+      if (d.kids) rows.push(tl('子女', `${d.kids} 条`));
       rows.push(tl('把戏', d.trick || '还没学会', d.trickTip));
       rows.push(tl('阶段', stage, stageTip), tl('繁殖', d.breed));
       html('iTrait', rows.join(''));
+      // 2.0 鱼的饰品：一排小按钮，戴哪件就亮哪件
+      const accHtml = `<div class="acclbl">饰品</div><div class="accrow">${[''].concat(ACCESSORIES.map((a) => a.id)).map((id) => {
+        const a = id ? ACCESSORIES.find((x) => x.id === id) : null;
+        return `<button class="accbtn${(d.acc || '') === id ? ' on' : ''}" data-act="acc:${id}" data-acc="${id}" title="${a ? a.name : '不戴饰品'}">${a ? a.glyph : '∅'}</button>`;
+      }).join('')}</div>`;
+      html('iAcc', accHtml);
+      const stb = $('iStage');
+      if (stb) {
+        stb.classList.toggle('on', !!d.onStage);
+        stb.textContent = d.onStage ? '下节目单' : '上节目单';
+        stb.title = d.onStage ? `节目单第 ${d.stageIdx} 位：点一下从节目单上下来` : (d.trick ? '排进剧场节目单，表演时按顺序轮流上台' : '学会小把戏后才能上节目单');
+      }
       txt('iPrice', d.priceParts);
       const pb = $('iPet');
       if (pb) {                                   // the cooldown is shown, so a refused pet never looks like a bug
@@ -154,10 +168,11 @@ export function createUI(cb) {
     const tankGrp = tk ? `<div class="grp"><label>鱼缸</label><div class="tankinfo">现在是 <b>${tk.name}</b> · ${tk.size.join(' × ')}<br>最多 ${tk.fish} 条鱼 · ${tk.decor} 件装饰${tk.next ? `<br>下一缸 <b>${tk.next.name}</b> · ${tk.next.size.join(' × ')} · 最多 ${tk.next.fish} 条鱼 / ${tk.next.decor} 件装饰` : '<br>已经是最大的缸了'}</div></div>` : '';
     const upBtn = tk && tk.next ? `<button data-act="upgradeTank" data-confirm="1" data-label="升级鱼缸 · ${tk.next.price}">升级鱼缸 · ${tk.next.price}</button>` : '';
     const kb = sv.size ? (sv.size / 1024).toFixed(1) : '0.0';
-    const about = `<div class="grp"><label>关于</label><div class="tankinfo" id="setAbout">赛博鱼缸 <b>v${esc(sv.version || '1.9')}</b> · 图鉴 鱼 ${sv.spGot ?? 0}/${sv.spTotal ?? 0} · 装饰 ${sv.decorGot ?? 0}/${sv.decorTotal ?? 0} · 变异 ${sv.mutGot ?? 0}/${sv.mutTotal ?? 0} · 组合 ${sv.comboGot ?? 0}/${sv.comboTotal ?? 0}<br>存档 ${kb} KB${sv.backupAt ? ` · 上次备份 ${when}` : ''}<br>1.9 美化：玻璃水线、浮游光尘、焦散光纹、饥饿气泡与新界面细节<br>1.8 新增：逗鱼光点笔、八音盒、装饰组合彩蛋、每条鱼的心头好</div></div>`;
+    const about = `<div class="grp"><label>关于</label><div class="tankinfo" id="setAbout">赛博鱼缸 <b>v${esc(sv.version || '2.0')}</b> · 图鉴 鱼 ${sv.spGot ?? 0}/${sv.spTotal ?? 0} · 装饰 ${sv.decorGot ?? 0}/${sv.decorTotal ?? 0} · 变异 ${sv.mutGot ?? 0}/${sv.mutTotal ?? 0} · 组合 ${sv.comboGot ?? 0}/${sv.comboTotal ?? 0}<br>存档 ${kb} KB${sv.backupAt ? ` · 上次备份 ${when}` : ''}<br>2.0 新增：鱼的小饰品、缸里寻宝、水族乐队、留影相框贴纸、漂流瓶、鱼缸访客、送朋友一条鱼、夜晚模式与节日主题、家谱与节目单<br>1.9 美化：玻璃水线、浮游光尘、焦散光纹、饥饿气泡与新界面细节<br>1.8 新增：逗鱼光点笔、八音盒、装饰组合彩蛋、每条鱼的心头好</div></div>`;
     $('settings').innerHTML = `
       <div class="hd"><b>设置</b><button class="x" data-act="closeSet" title="关闭">✕</button></div>
       <div class="grp"><label>主题</label>${seg('theme', Object.entries(THEMES).map(([k, t]) => [k, t.name]))}</div>
+      <div class="grp"><label>夜晚</label>${seg('night', [['auto', '自动'], ['on', '开'], ['off', '关']])}</div>
       <div class="grp"><label>辉光</label>${seg('bloom', [[true, '开'], [false, '关']])}</div>
       <div class="grp"><label>声音</label>${seg('sound', [[true, '开'], [false, '关']])}</div>
       <div class="grp"><label>音量</label><input id="setVol" class="vol" type="range" min="0" max="100" step="5" value="${vol}" aria-label="音量"><span id="setVolV" class="volv">${vol}%</span></div>
@@ -165,7 +180,7 @@ export function createUI(cb) {
       <div class="grp"><label>自动喂食</label>${seg('autoFeed', [[true, '开'], [false, '关']])}</div>
       <div class="grp"><label>画质</label>${seg('quality', [['high', '高'], ['low', '省电']])}</div>
       ${tankGrp}
-      <div class="btns"><button data-act="help">操作说明</button>${upBtn}<button data-act="diary">鱼缸日报</button><button data-act="export">导出存档</button><button data-act="import">导入存档</button><button data-act="restore"${sv.backupAt ? '' : ' disabled'} title="${sv.backupAt ? `回到 ${when} 的鱼缸` : '还没有备份：导入存档或重置鱼缸时会自动留一份'}">恢复上一版</button>${sv.broken ? '<button data-act="broken">损坏的存档</button>' : ''}<button data-act="reset" class="warn" data-confirm="1" data-label="重置鱼缸">重置鱼缸</button></div>
+      <div class="btns"><button data-act="help">操作说明</button>${upBtn}<button data-act="diary">鱼缸日报</button><button data-act="export">导出存档</button><button data-act="import">导入存档</button><button data-act="giftIn" title="粘贴朋友发来的礼物码，收下一条鱼">收下礼物</button><button data-act="restore"${sv.backupAt ? '' : ' disabled'} title="${sv.backupAt ? `回到 ${when} 的鱼缸` : '还没有备份：导入存档或重置鱼缸时会自动留一份'}">恢复上一版</button>${sv.broken ? '<button data-act="broken">损坏的存档</button>' : ''}<button data-act="reset" class="warn" data-confirm="1" data-label="重置鱼缸">重置鱼缸</button></div>
       ${about}`;
   }
   $('settings').addEventListener('input', (e) => {
@@ -183,16 +198,22 @@ export function createUI(cb) {
 
   // ── goals, roster, shop, codex and the save dialog
   let goalsData = null, rosterRows = [], rosterSort = 'sat', dlgCb = null, dlgCancel = null, shopData = null, codexData = null, hintText = '';
-  const PANELS = ['settings', 'goals', 'roster', 'shop', 'codex', 'diary'];
+  let bandInfo = null, huntNow = null;
+  const PANELS = ['settings', 'goals', 'roster', 'shop', 'codex', 'diary', 'band'];
 
   function renderGoals() {
     if (!goalsData) return;
-    const d = goalsData;
+    const d = goalsData, h = cb.huntInfo ? cb.huntInfo() : huntNow;
     $('goals').innerHTML = `
       <div class="hd"><b>今日目标</b><button class="x" title="关闭">✕</button></div>
       <div class="sub">${d.day} · 已完成 ${d.done}/${d.items.length}${d.streak ? ` · 连续 ${d.streak} 天` : ''}</div>
       <div class="hintline"><i>下一步</i><span>${esc(hintText)}</span></div>
       ${d.items.map((it) => `<div class="gitem${it.done ? ' done' : ''}"><b>${it.done ? '✓ ' : ''}${esc(it.text)}</b><div class="bar"><i style="width:${Math.round(100 * it.progress / it.target)}%"></i></div><span>${it.progress}/${it.target}</span></div>`).join('')}
+      <div class="sec">小游戏</div>
+      <div class="hunt${h ? ' on' : ''}">
+        <div class="tx">${h ? `<b>寻宝中：${esc(h.text)}</b><small>点中它就算找到 · 已经找到 ${h.hunts || 0} 次 · 点错不扣任何东西</small>` : '<b>鱼缸寻宝</b><small>缸里会指定一条鱼，点中它得 8 金币 · 点错不扣任何东西</small>'}</div>
+        <button data-act="hunt" id="goalsHunt">${h ? '不找了' : '开始寻宝'}</button>
+      </div>
       <div class="sec">里程碑</div>
       ${d.ach.map((a) => `<div class="ach${a.got ? ' got' : ''}"><i>${a.got ? '★' : '·'}</i><b>${a.name}</b><span>${a.desc}</span></div>`).join('')}`;
   }
@@ -333,6 +354,24 @@ export function createUI(cb) {
   }
   function openCxBig(kind, id) { cxBig = { kind, id }; renderCxBig(); }
 
+  // ── 2.0 水族乐队：4 行 × 8 拍的格子，点亮的拍子响
+  function renderBand() {
+    if (!bandInfo && cb.band) bandInfo = cb.band();
+    const d = bandInfo;
+    if (!d) { $('band').innerHTML = '<div class="hd"><b>水族乐队</b><button class="x" title="关闭">✕</button></div><div class="sub">还没有准备好</div>'; return; }
+    const rows = d.rows.map((r, ri) => `
+      <div class="brow" data-br="${ri}">
+        <div class="bname" title="${esc(r.tip)}"><i>${r.glyph}</i><b>${esc(r.name)}</b></div>
+        <div class="bcells">${d.grid[ri].map((v, ci) => `<button class="bcell${v ? ' on' : ''}" data-br="${ri}" data-bc="${ci}" title="${esc(r.name)} 第 ${ci + 1} 拍"></button>`).join('')}</div>
+      </div>`).join('');
+    $('band').innerHTML = `<div class="hd"><b>水族乐队</b><button class="x" title="关闭">✕</button></div>
+      <div class="sub">点亮格子排出自己的节奏（4 行 × 8 拍），点「合奏」响两遍；只影响声音与画面，不改任何数值</div>
+      <div class="bgrid">${rows}</div>
+      <div class="btns"><button data-bact="play" id="bandPlay">♪ 合奏</button><button data-bact="random">随机</button><button data-bact="preset">默认</button><button data-bact="clear">清空</button></div>`;
+  }
+  function setBand(d) { bandInfo = d; if ($('band').classList.contains('show')) renderBand(); }
+  const openBand = () => { bandInfo = cb.band ? cb.band() : null; showPanel('band', true); };
+
   // only one of the panels is open at a time; they sit on the left, so the palette
   // (also on the left) steps aside while one is open
   function showPanel(name, on) {
@@ -344,12 +383,24 @@ export function createUI(cb) {
     if (on && name === 'shop') renderShop();
     if (on && name === 'codex') renderCodex();
     if (on && name === 'diary') renderDiary();
+    if (on && name === 'band') renderBand();
     if (on && name && cb.panelOpen) cb.panelOpen(name);
   }
   const showSettings = (on) => { if (on) renderSettings(); showPanel('settings', on); };
   const closePanels = () => showPanel('', false);
 
-  $('goals').addEventListener('click', (e) => { if (e.target.closest('.x')) { sfxTick(); showPanel('goals', false); } });
+  $('goals').addEventListener('click', (e) => {
+    const a = e.target.closest('[data-act]');
+    if (a) { sfxTick(); if (cb.act) cb.act(a.dataset.act); renderGoals(); return; }
+    if (e.target.closest('.x')) { sfxTick(); showPanel('goals', false); }
+  });
+  $('band').addEventListener('click', (e) => {
+    if (e.target.closest('.x')) { sfxTick(); showPanel('band', false); return; }
+    const cell = e.target.closest('.bcell');
+    if (cell) { sfxTick(); if (cb.bandAct) cb.bandAct({ type: 'toggle', r: +cell.dataset.br, c: +cell.dataset.bc }); return; }
+    const a = e.target.closest('[data-bact]');
+    if (a) { sfxTick(); if (cb.bandAct) cb.bandAct({ type: a.dataset.bact }); }
+  });
   $('roster').addEventListener('click', (e) => {
     const s = e.target.closest('[data-sort]'), r = e.target.closest('[data-id]');
     if (s) { rosterSort = s.dataset.sort; sfxTick(); renderRoster(true); }
@@ -392,10 +443,15 @@ export function createUI(cb) {
     const biosHtml = d.bios.length
       ? d.bios.map((b) => `<div class="bio"><div class="hd"><i class="dot" style="color:${esc(b.color)}"></i><b>${esc(b.name)}</b><small>${b.fav ? `心头好 ${esc(b.fav)} · ` : ''}${b.lines.length ? `最近 ${b.lines.length} 件事` : '还没有故事'}</small></div>${b.lines.length ? `<ul>${b.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div>`).join('')
       : '<div class="sub">鱼缸里还没有鱼</div>';
+    const vis = d.visitors || [];
+    const visGot = vis.filter((v) => v.got).length;
+    const visHtml = vis.length
+      ? `<div class="sec"><span>访客手册</span><em>${visGot}/${vis.length}</em></div>` + vis.map((v) => `<div class="vis${v.got ? ' got' : ''}"><i>${v.got ? v.glyph : '？'}</i><div class="tx"><b>${v.got ? esc(v.name) : '？？？'}</b><small>${v.got ? esc(v.line) : '还没来过：隔一阵会有访客游进鱼缸'}</small></div></div>`).join('')
+      : '';
     $('diary').innerHTML = `<div class="hd"><b>鱼缸日报</b><button class="x" title="关闭">✕</button></div>
       <div class="sub">一共记了 ${d.total || 0} 件小事 · 只记录，不催你</div>
       <div class="sec"><span>最近几天</span></div>${daysHtml}
-      <div class="sec"><span>鱼的小传</span></div>${biosHtml}`;
+      <div class="sec"><span>鱼的小传</span></div>${biosHtml}${visHtml}`;
   }
   $('diary').addEventListener('click', (e) => {
     if (e.target.closest('.x')) { sfxTick(); showPanel('diary', false); }
@@ -512,9 +568,56 @@ export function createUI(cb) {
   function setPhoto(on) { document.body.classList.toggle('photo', !!on); }
   function showShot(url) { $('shotImg').src = url; $('shot').classList.add('show'); }
   function hideShot() { $('shot').classList.remove('show'); }
+  // 2.0 相框 / 贴纸 / 标题：工具条状态与画面上的实时预览
+  (function initPhotoTools() {
+    const fb = $('pfFrames'), sb = $('pfStickers');
+    if (fb) fb.innerHTML = PHOTO.FRAMES.map((f) => `<button data-pf="${f.id}" title="相框：${esc(f.name)}">${esc(f.name)}</button>`).join('');
+    if (sb) sb.innerHTML = PHOTO.STICKERS.map((s) => `<button data-ps="${s.id}" title="贴纸：${esc(s.name)}">${s.glyph}</button>`).join('');
+  })();
+  function setPhotoTools(d) {
+    if (!d) return;
+    const fb = $('pfFrames');
+    if (fb) for (const b of fb.children) b.classList.toggle('on', b.dataset.pf === d.frame);
+    const sb = $('pfStickers');
+    if (sb) for (const b of sb.children) b.classList.toggle('on', b.dataset.ps === d.pick);
+    const inp = $('pfCapIn');
+    if (inp && inp.value !== (d.caption || '')) inp.value = d.caption || '';
+    const cnt = $('pfCount');
+    if (cnt) cnt.textContent = d.count ? `${d.count}/${PHOTO.MAX}` : '';
+  }
+  function setPhotoOverlay(d) {
+    const box = $('photoFx'); if (!box) return;
+    d = d || { frame: 'none', caption: '', stickers: [], pick: '' };
+    const frame = d.frame || 'none';
+    box.classList.toggle('f-polaroid', frame === 'polaroid');
+    box.classList.toggle('f-neon', frame === 'neon');
+    box.classList.toggle('f-warm', frame === 'warm');
+    box.classList.toggle('f-stamp', frame === 'stamp');
+    box.classList.toggle('pick', !!d.pick);
+    const sl = $('pfStickLayer');
+    if (sl) sl.innerHTML = (d.stickers || []).map((s) => { const sd = PHOTO.STICKERS.find((x) => x.id === s.id); return sd ? `<span class="pfstick" style="left:${(s.x * 100).toFixed(2)}%;top:${(s.y * 100).toFixed(2)}%">${sd.glyph}</span>` : ''; }).join('');
+    const ct = $('pfCapText');
+    if (ct) { ct.textContent = d.caption || ''; ct.style.display = d.caption ? 'block' : 'none'; }
+  }
+  // 2.0 寻宝横幅（顶部）
+  function setHunt(d) {
+    huntNow = d || null;
+    document.body.classList.toggle('hunting', !!d);
+    const el = $('huntTip'); if (!el) return;
+    if (!d) { el.classList.remove('show'); el.innerHTML = ''; return; }
+    el.innerHTML = `<i>★</i><span><b>寻宝</b>：${esc(d.text)}</span><button data-act="huntDrop">不找了</button>`;
+    el.classList.add('show');
+  }
+  $('huntTip').addEventListener('click', (e) => { if (e.target.closest('[data-act]')) { sfxTick(); if (cb.act) cb.act('hunt'); } });
   $('photoBar').addEventListener('click', (e) => {
     if (e.target.closest('#photoSnap')) { if (cb.photoSnap) cb.photoSnap(); }
     else if (e.target.closest('#photoExit')) { sfxTick(); if (cb.photoExit) cb.photoExit(); }
+    else if (e.target.closest('[data-pf]')) { if (cb.photoFrame) cb.photoFrame(e.target.closest('[data-pf]').dataset.pf); }
+    else if (e.target.closest('[data-ps]')) { if (cb.photoSticker) cb.photoSticker(e.target.closest('[data-ps]').dataset.ps); }
+    else if (e.target.closest('#pfClear')) { if (cb.photoClear) cb.photoClear(); }
+  });
+  $('photoBar').addEventListener('input', (e) => {
+    if (e.target.id === 'pfCapIn' && cb.photoCaption) cb.photoCaption(e.target.value);
   });
   $('shot').addEventListener('click', (e) => {
     if (e.target.id === 'shot' || e.target.closest('#shotClose') || e.target.closest('#shotAgain')) { sfxTick(); hideShot(); }
@@ -537,7 +640,7 @@ export function createUI(cb) {
     setInfo, updateInfo, showSettings, showHelp, closePanels,
     setCoach, openCodex: () => showPanel('codex', true),
     setMoods, showDiary: (on) => showPanel('diary', on), diaryOpen: () => $('diary').classList.contains('show'),
-    setPhoto, showShot, hideShot,
+    setPhoto, showShot, hideShot, setPhotoTools, setPhotoOverlay, setHunt, openBand, setBand,
     setLure(on) { $('btnLure').classList.toggle('on', !!on); },
     setGoals(d) { goalsData = d; if ($('goals').classList.contains('show')) renderGoals(); },
     setHint(t) { if (t === hintText) return; hintText = t; if ($('goals').classList.contains('show')) renderGoals(); },
@@ -589,6 +692,7 @@ export function createUI(cb) {
     rosterOpen: () => $('roster').classList.contains('show'),
     shopOpen: () => $('shop').classList.contains('show'),
     codexOpen: () => $('codex').classList.contains('show'),
+    bandOpen: () => $('band').classList.contains('show'),
     dlgOpen: () => $('dlg').classList.contains('show'),
     backOpen: () => $('back').classList.contains('show'),
     cxBigOpen: () => !!cxBig,

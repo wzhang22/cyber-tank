@@ -3,7 +3,7 @@
 // "care" stats: satiety, affection and growth. Fish never die.
 import * as THREE from 'three';
 import { TAU, clamp, lerp, smoothstep, angleDiff, damp, easeOutBack, uid, rnd, pick } from './util.js';
-import { IN, T, HUNGER_PER_SEC, CARE, TRAITS, BOND, BREED, LIMITS, MUTATIONS, rollMutation, ECON, LIFE, TRICKS, TOYS, LURE, MUSIC, FAV } from './world.js';
+import { IN, T, HUNGER_PER_SEC, CARE, TRAITS, BOND, BREED, LIMITS, MUTATIONS, rollMutation, ECON, LIFE, TRICKS, TOYS, LURE, MUSIC, FAV, ACCESSORIES } from './world.js';
 import { COMMON_GLSL } from './glsl.js';
 
 // kind: 0 = fish, 1 = ray, 2 = jellyfish, 3 = puffer, 4 = seahorse, 5 = anglerfish.
@@ -1045,6 +1045,24 @@ function textTexture(text, color, bubble) {
   return t;
 }
 
+// 2.0 accessories: an emoji drawn once onto a canvas texture and shared by every fish wearing it.
+const ACC = Object.fromEntries(ACCESSORIES.map((a) => [a.id, a]));
+const accTex = new Map();
+function accessTexture(glyph) {
+  let t = accTex.get(glyph);
+  if (t) return t;
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.font = '92px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", "Microsoft YaHei UI", sans-serif';
+  g.fillText(glyph, 64, 68);
+  t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  accTex.set(glyph, t);
+  return t;
+}
+
 // ───────────────────────────── system ─────────────────────────────
 export function createFishSystem(scene, U, hooks) {
   const fishes = [];
@@ -1144,6 +1162,9 @@ export function createFishSystem(scene, U, hooks) {
       locked: !!o.lk,                                 // 锁定后不会被误卖
       // 1.8 心头好：第一次陪哪件能玩的装饰 / 玩具玩就记住它（可选字段 fav）；追光点加亲密的冷却
       fav: typeof o.fav === 'string' && Object.prototype.hasOwnProperty.call(USE, o.fav) ? o.fav : null, lureAt: -999,
+      // 2.0 饰品（纯外观，可选字段 ac）与父母的鱼 id（可选字段 pi，用来做跟屁虫）
+      acc: ACC[o.ac] ? o.ac : null,
+      parentIds: Array.isArray(o.pi) && o.pi.length === 2 && o.pi[0] && o.pi[1] ? [String(o.pi[0]), String(o.pi[1])] : null,
     };
     f.bondSecs = f.bondLv * CARE.BOND_LEVEL_SECS;
     // 老存档里已经成鱼又亲近的鱼读回来时补上一个小把戏，不弹提示（还是幼鱼/亚成体的先不补）
@@ -1158,6 +1179,12 @@ export function createFishSystem(scene, U, hooks) {
     sprite.renderOrder = 10; sprite.visible = false; sprite.scale.setScalar(0.42);
     scene.add(sprite);
     f.mesh = mesh; f.mat = mat; f.sprite = sprite;
+    // 2.0 accessory sprite: a tiny emoji billboard riding on the fish's head
+    const ad = f.acc ? ACC[f.acc] : null;
+    const accSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: ad ? accessTexture(ad.glyph) : null, transparent: true, depthTest: false, depthWrite: false, opacity: ad && f.spawn >= 1 ? 1 : 0 }));
+    accSp.renderOrder = 11; accSp.visible = false;
+    scene.add(accSp);
+    f.accSp = accSp;
     fishes.push(f);
     place(f, 0);
     return f;
@@ -1168,8 +1195,17 @@ export function createFishSystem(scene, U, hooks) {
     if (i < 0) return;
     fishes.splice(i, 1);
     if (f.bond) { const p = fishes.find((o) => o.id === f.bond); if (p) { p.bond = null; p.partner = null; p.bondLv = 0; p.bondSecs = 0; } }
-    scene.remove(f.mesh); scene.remove(f.sprite);
-    f.mat.dispose(); f.sprite.material.dispose();
+    scene.remove(f.mesh); scene.remove(f.sprite); scene.remove(f.accSp);
+    f.mat.dispose(); f.sprite.material.dispose(); f.accSp.material.dispose();
+  }
+
+  // 2.0 wear or take off an accessory (null = none); the sprite follows the fish in place()
+  function setAccessory(f, id) {
+    const acc = ACC[id] ? id : null;
+    f.acc = acc;
+    f.accSp.material.map = acc ? accessTexture(ACC[acc].glyph) : null;
+    f.accSp.material.needsUpdate = true;
+    if (!acc) { f.accSp.material.opacity = 0; f.accSp.visible = false; }
   }
 
   function clear() { for (const f of [...fishes]) remove(f); for (const e of [...eggs]) removeEgg(e); }
@@ -1222,6 +1258,15 @@ export function createFishSystem(scene, U, hooks) {
     const want = f.spriteT > 0 ? 0.95 * Math.min(1, f.spriteT * 2) : (f.satiety < 25 ? 0.75 + 0.2 * Math.sin(U.uTime.value * 4 + f.seed * 9) : 0);
     sm.opacity = damp(sm.opacity, want, 8, dt || 0.016);
     f.sprite.visible = sm.opacity > 0.02;
+    // 2.0 accessory billboard: sits on the fish's head and always faces the camera
+    const asp = f.accSp, am = asp.material, ad = f.acc ? ACC[f.acc] : null;
+    if (ad) {
+      if (floats(k)) asp.position.set(f.x, f.y + L * 0.42, f.z);
+      else asp.position.set(f.x + Math.cos(f.heading) * L * ad.dx, f.y + L * ad.dy, f.z + Math.sin(f.heading) * L * ad.dx);
+      asp.scale.setScalar(Math.max(0.12, L * ad.size));
+      am.opacity = damp(am.opacity, f.spawn >= 1 ? 1 : 0, 8, dt || 0.016);
+      asp.visible = am.opacity > 0.02;
+    } else if (asp.visible) { am.opacity = 0; asp.visible = false; }
   }
 
   function showSprite(f, kind, secs) {
@@ -1247,6 +1292,13 @@ export function createFishSystem(scene, U, hooks) {
 
   // ── little behaviours ───────────────────────────────────────────────────────
   const busy = (f) => !!(f.act || f.napT > 0 || f.cuddleT > 0 || f.greetT > 0 || f.trickT > 0);
+  // 2.0 跟屁虫：幼鱼和亚成体优先跟在爸妈身后，找不到就跟着同种的大鱼；不领航、不加成长
+  function parentFollow(f) {
+    if (stageOf(f) === '成鱼' || floats(f.sp)) return null;
+    const ok = (o) => o !== f && stageOf(o) === '成鱼' && sane(o) && !floats(o.sp) && !busy(o) && !o.target;
+    if (f.parentIds) for (const id of f.parentIds) { const p = fishes.find((o) => o.id === id && ok(o)); if (p) return p; }
+    return fishes.find((o) => ok(o) && o.sp === f.sp) || null;
+  }
   const endAct = (f) => { if (f.act) { f.act = null; f.retarget = 0; } };
   // 小把戏只由自由游动的鱼来演：水母、海马和横着走的机械蟹不参与
   const trickable = (f) => !floats(f.sp) && !f.sp.upright && !f.sp.sideways;
@@ -1517,6 +1569,7 @@ export function createFishSystem(scene, U, hooks) {
       const idleAt = env.idle && env.idle.active ? env.idle : null;
       if (!follow) f.excited = Math.max(0, f.excited - dt * 0.4);
       const ld = env.leader && env.leader !== f && stageOf(f) !== '成鱼' ? env.leader : null;
+      const par = ld ? null : parentFollow(f);
       // 冲刺（剑鱼）与跃出水面（旗鱼）：两个计时器各自独立，触发时不会打断别的动作
       if (k.dash) {
         f.dashCd -= dt;
@@ -1702,6 +1755,13 @@ export function createFishSystem(scene, U, hooks) {
         gy = clamp(ld.y + f.oy * 0.4, k.depth[0] * 0.7, k.depth[1]);
         gz = ld.z - Math.sin(ld.heading) * back + f.oz * 0.5;
         arrive = 0.6; want *= 1.15; f.led = true;
+      } else if (par) {
+        // 跟屁虫: a fry trails its parents (or an adult of its own kind) around the tank
+        const back = 0.85 + L;
+        gx = par.x - Math.cos(par.heading) * back + f.ox * 0.4;
+        gy = clamp(par.y + f.oy * 0.45, k.depth[0] * 0.7, k.depth[1]);
+        gz = par.z - Math.sin(par.heading) * back + f.oz * 0.4;
+        arrive = 0.6; want *= 1.12;
       } else if (env.poke && env.poke.active && f.affection >= LIFE.POKE_MIN_AFF && Math.hypot(env.poke.x - f.x, env.poke.z - f.z) < LIFE.POKE_RANGE) {
         // 敲缸: 亲近的鱼游过来看看是谁在敲
         const a = f.seed * 40 + time * 1.2;
@@ -1742,7 +1802,7 @@ export function createFishSystem(scene, U, hooks) {
       }
       // a bonded pair drifts back together when they have drifted apart
       const pt = f.partner;
-      if (pt && sane(pt) && !follow && !ld && !busy(f) && Math.hypot(pt.x - f.x, pt.z - f.z) > CARE.BOND_REJOIN) { gx = lerp(gx, pt.x, 0.6); gy = lerp(gy, pt.y, 0.3); gz = lerp(gz, pt.z, 0.6); }
+      if (pt && sane(pt) && !follow && !ld && !par && !busy(f) && Math.hypot(pt.x - f.x, pt.z - f.z) > CARE.BOND_REJOIN) { gx = lerp(gx, pt.x, 0.6); gy = lerp(gy, pt.y, 0.3); gz = lerp(gz, pt.z, 0.6); }
     }
     if (f.scootT > 0) {                                   // a stranger that was petted darts off for a moment
       f.scootT -= dt;
@@ -1914,7 +1974,9 @@ export function createFishSystem(scene, U, hooks) {
     const inherit = !!(a && b && Math.random() < CARE.INHERIT_TRAIT);
     const tr = inherit ? (Math.random() < 0.5 ? a.trait.id : b.trait.id) : undefined;
     const pn = [egg.an || (a && a.name) || '', egg.bn || (b && b.name) || ''];
-    const baby = add(egg.sp, { x: egg.x, y: IN.Y0 + 0.6, z: egg.z, gr: 0, sat: 80, aff: 20, gen: egg.gen, cols: egg.cols, mut, tr, inherited: inherit, pn: pn[0] && pn[1] ? pn : null });
+    // 2.0 记住爸妈的鱼 id，孵出来后好跟在它们身后（旧存档的蛋没有 a/b 就不传）
+    const pi = egg.a && egg.b ? [egg.a, egg.b] : undefined;
+    const baby = add(egg.sp, { x: egg.x, y: IN.Y0 + 0.6, z: egg.z, gr: 0, sat: 80, aff: 20, gen: egg.gen, cols: egg.cols, mut, tr, inherited: inherit, pn: pn[0] && pn[1] ? pn : null, pi });
     removeEgg(egg);
     hooks.onHatch?.(baby, egg);
     return baby;
@@ -2020,6 +2082,7 @@ export function createFishSystem(scene, U, hooks) {
     sat: r(f.satiety, 1, 72), aff: r(f.affection, 1), gr: r(f.growth, 3), born: f.born, len: r(f.len, 3, 0.6),
     tr: f.trait.id, gen: f.gen, mut: f.mut || undefined, bond: f.bond || undefined, bl: f.bondLv || undefined, pn: f.parents || undefined, ba: f.breedAt || undefined, tk: f.trick || undefined, lk: f.locked || undefined,
     fav: f.fav || undefined,
+    ac: f.acc || undefined, pi: f.parentIds || undefined,
     cols: f.baseCols !== f.sp.cols ? f.baseCols : undefined,
   }));
   const load = (list) => { for (const o of list || []) if (SPECIES.some((s) => s.id === o.sp)) add(o.sp, { ...o, instant: true }); };
@@ -2042,5 +2105,5 @@ export function createFishSystem(scene, U, hooks) {
     return { sp, mesh, mat, mut: mid };
   }
 
-  return { fishes, eggs, add, remove, clear, update, pet, serialize, load, serializeEggs, loadEggs, layEgg, breedNow, canBreed, canLead, showSprite, offline, anyHungry, greet, trySocial, startCuddle, startNap, startDecorUse, startLure, startTrick, cheer, previewMesh, speedOf, rescues: () => rescued, mended: () => mended, setTankHeight };
+  return { fishes, eggs, add, remove, clear, update, pet, serialize, load, serializeEggs, loadEggs, layEgg, breedNow, canBreed, canLead, showSprite, offline, anyHungry, greet, trySocial, startCuddle, startNap, startDecorUse, startLure, startTrick, cheer, previewMesh, speedOf, setAccessory, rescues: () => rescued, mended: () => mended, setTankHeight };
 }

@@ -47,7 +47,7 @@ const swipe = async (x0, y0, x1, y1, steps = 8) => {
 };
 const fits = (p) => p.evaluate(() => {
   const W = innerWidth, H = innerHeight, bad = [];
-  for (const id of ['bar', 'modes', 'hint', 'palette', 'info', 'settings', 'goals', 'roster', 'shop', 'codex', 'diary', 'dlg', 'toast', 'help', 'back', 'coach', 'photoBar', 'shot', 'cxBig']) {
+  for (const id of ['bar', 'modes', 'hint', 'palette', 'info', 'settings', 'goals', 'roster', 'shop', 'codex', 'diary', 'band', 'huntTip', 'dlg', 'toast', 'help', 'back', 'coach', 'photoBar', 'shot', 'cxBig']) {
     const el = document.getElementById(id);
     if (!el || getComputedStyle(el).display === 'none') continue;
     const r = el.getBoundingClientRect();
@@ -404,12 +404,63 @@ await page.tap('#dlg [data-act="dlgCancel"]');
 await page.tap('#settings .x');
 await page.tap('#info .x').catch(() => {});
 
+// ── 2.0 水族乐队与寻宝 on the phone: both fit and work with a tap
+await page.evaluate(() => { window.__tank.openBand(); });
+await sleep(300);
+bad = await fits(page);
+const bandPhone0 = await page.evaluate(() => ({ open: document.getElementById('band').classList.contains('show'), cells: document.querySelectorAll('#band .bcell').length, rows: document.querySelectorAll('#band .brow').length, grid: window.__tank.bandData().grid[0][0] }));
+await page.tap('#band .bcell[data-br="0"][data-bc="0"]');
+await sleep(250);
+const bandPhone1 = await page.evaluate(() => ({ g00: window.__tank.bandData().grid[0][0], on: document.querySelector('#band .bcell[data-br="0"][data-bc="0"]').classList.contains('on'), onN: document.querySelectorAll('#band .bcell.on').length, snap: window.__tank.snapshot().band[0][0] }));
+await page.tap('#band .x');
+await sleep(250);
+const bandPhone2 = await page.evaluate(() => ({ open: document.getElementById('band').classList.contains('show') }));
+check('2.0 the 水族乐队 panel fits the phone screen and tapping a beat toggles it',
+  bad.length === 0 && bandPhone0.open && bandPhone0.cells === 32 && bandPhone0.rows === 4 && bandPhone0.grid === 1
+  && bandPhone1.g00 === 0 && !bandPhone1.on && bandPhone1.onN > 0 && bandPhone1.snap === 0 && !bandPhone2.open,
+  `${JSON.stringify({ bandPhone0, bandPhone1, bandPhone2 })} ${bad.join(' | ')}`);
+
+await page.tap('#btnGoals');
+await sleep(300);
+bad = await fits(page);
+const huntPhone0 = await page.evaluate(() => ({ open: document.getElementById('goals').classList.contains('show'), btn: (document.getElementById('goalsHunt') || {}).textContent || '' }));
+await page.tap('#goalsHunt');
+await sleep(300);
+let bad2 = await fits(page);
+const huntPhone1 = await page.evaluate(() => ({ hunt: window.__tank.hunt(), tip: document.getElementById('huntTip').classList.contains('show'), hunting: document.body.classList.contains('hunting'), btn: (document.getElementById('goalsHunt') || {}).textContent || '', drop: !!document.querySelector('#huntTip [data-act="huntDrop"]') }));
+await page.tap('#huntTip [data-act="huntDrop"]');
+await sleep(250);
+const huntPhone2 = await page.evaluate(() => ({ hunt: window.__tank.hunt(), tip: document.getElementById('huntTip').classList.contains('show'), hunting: document.body.classList.contains('hunting'), btn: (document.getElementById('goalsHunt') || {}).textContent || '' }));
+await page.tap('#goals .x');
+await sleep(200);
+check('2.0 寻宝 starts in the 今日目标 panel and stops from the banner on the phone, both fitting the screen',
+  bad.length === 0 && bad2.length === 0 && huntPhone0.open && huntPhone0.btn === '开始寻宝'
+  && !!huntPhone1.hunt && huntPhone1.tip && huntPhone1.hunting && huntPhone1.btn === '不找了' && huntPhone1.drop
+  && huntPhone2.hunt === null && !huntPhone2.tip && !huntPhone2.hunting && huntPhone2.btn === '开始寻宝',
+  `${JSON.stringify({ huntPhone0, huntPhone1, huntPhone2 })} ${bad.join(' | ')} ${bad2.join(' | ')}`);
+
 // ── 留影 on the phone: hide the HUD, snap the tank, keep or leave
 await page.tap('#btnPhoto');
 await sleep(300);
 bad = await fits(page);
 const ph0 = await page.evaluate(() => ({ photo: window.__tank.info().photo, body: document.body.classList.contains('photo'), bar: document.getElementById('photoBar').getBoundingClientRect().width > 0, barFits: document.getElementById('photoBar').getBoundingClientRect().bottom <= innerHeight + 0.5 }));
 check('留影 hides the interface and shows the photo bar on the phone', ph0.photo && ph0.body && ph0.bar && ph0.barFits && bad.length === 0, `${JSON.stringify(ph0)} ${bad.join(' | ')}`);
+// 2.0 相框 / 贴纸 / 标题 on the phone: pick them, then tap the picture to stamp the sticker
+await page.tap('#pfFrames [data-pf="polaroid"]');
+await sleep(150);
+await page.tap('#pfStickers [data-ps="heart"]');
+await page.evaluate(() => { const el = document.getElementById('pfCapIn'); el.value = '手机留影'; el.dispatchEvent(new Event('input', { bubbles: true })); });
+await sleep(200);
+await page.touchscreen.tap(195, 300);
+await sleep(300);
+bad = await fits(page);
+const phStick = await page.evaluate(() => {
+  const t = window.__tank, s = t.photoOverlayData().stickers;
+  return { n: s.length, id: s[0] && s[0].id, sticks: document.querySelectorAll('#pfStickLayer .pfstick').length, count: document.getElementById('pfCount').textContent, cap: document.getElementById('pfCapText').textContent, frameCls: document.getElementById('photoFx').className, frame: t.photoToolState().frame, pick: t.photoToolState().pick, sel: !!t.state.sel, photo: t.state.photo };
+});
+check('2.0 the 留影 toolbar adds a frame, a sticker and a caption on the phone, and tapping the picture stamps the sticker',
+  bad.length === 0 && phStick.n === 1 && phStick.id === 'heart' && phStick.sticks === 1 && phStick.count === '1/12' && phStick.cap === '手机留影' && /f-polaroid/.test(phStick.frameCls) && phStick.frame === 'polaroid' && phStick.pick === 'heart' && !phStick.sel && phStick.photo,
+  `${JSON.stringify(phStick)} ${bad.join(' | ')}`);
 await page.tap('#photoSnap');
 await sleep(500);
 bad = await fits(page);
@@ -442,14 +493,21 @@ check('the 回来啦 card fits the phone screen and leaves the mode bar alone',
 await page.tap('#btnSet');
 const setBtns = await page.evaluate(() => [...document.querySelectorAll('#settings .btns button')].map((b) => ({ act: b.dataset.act, disabled: b.disabled, w: Math.round(b.getBoundingClientRect().width) })));
 bad = await fits(page);
-check('the settings panel with its save buttons fits the phone screen', bad.length === 0 && setBtns.some((b) => b.act === 'restore') && setBtns.every((b) => b.w > 40), `${JSON.stringify(setBtns)} ${bad.join(' | ')}`);
+check('the settings panel with its save buttons fits the phone screen', bad.length === 0 && setBtns.some((b) => b.act === 'restore') && setBtns.some((b) => b.act === 'giftIn') && setBtns.every((b) => b.w > 40), `${JSON.stringify(setBtns)} ${bad.join(' | ')}`);
+// 2.0 夜晚开关和节日主题 on the phone
+const set20 = await page.evaluate(() => ({
+  night: [...document.querySelectorAll('#settings [data-k="night"]')].map((b) => b.dataset.v), nightOn: (document.querySelector('#settings [data-k="night"].on') || { dataset: {} }).dataset.v || '',
+  themes: [...document.querySelectorAll('#settings [data-k="theme"]')].map((b) => b.dataset.v), themeOn: (document.querySelector('#settings [data-k="theme"].on') || { dataset: {} }).dataset.v || '',
+  nightW: Math.max(...[...document.querySelectorAll('#settings [data-k="night"]')].map((b) => b.getBoundingClientRect().width)),
+}));
+check('the 夜晚 switch and the festival themes are in the phone settings', set20.night.join() === 'auto,on,off' && set20.nightOn === 'auto' && set20.themes.includes('spring') && set20.themes.includes('moon') && set20.themes.includes('snow') && set20.themeOn === 'neon' && set20.nightW > 30, JSON.stringify(set20));
 // 音量滑杆、环境音开关和「关于」 on the phone
 const set15 = await page.evaluate(() => {
   const v = document.getElementById('setVol'), about = document.getElementById('setAbout');
   const vr = v ? v.getBoundingClientRect() : null, ar = about ? about.getBoundingClientRect() : null;
   return { vol: !!v, volW: vr ? vr.width : 0, about: about ? about.textContent : '', aboutW: ar ? ar.right <= innerWidth + 0.5 && ar.left >= -0.5 : false, W: innerWidth };
 });
-check('settings shows the volume slider and the 关于 block on the phone', set15.vol && set15.volW > 40 && /v1\.9/.test(set15.about) && /浮游光尘/.test(set15.about) && /八音盒/.test(set15.about) && /图鉴/.test(set15.about) && /存档/.test(set15.about) && set15.aboutW, JSON.stringify(set15));
+check('settings shows the volume slider and the 关于 block on the phone', set15.vol && set15.volW > 40 && /v2\.0/.test(set15.about) && /浮游光尘/.test(set15.about) && /八音盒/.test(set15.about) && /图鉴/.test(set15.about) && /存档/.test(set15.about) && set15.aboutW, JSON.stringify(set15));
 await page.evaluate(() => { const v = document.getElementById('setVol'); v.value = '30'; v.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(150);
 const volPhone = await page.evaluate(() => ({ vol: window.__tank.audio().vol, label: document.getElementById('setVolV').textContent }));
@@ -504,6 +562,13 @@ bad = await fits(land);
 check('every panel stays inside the landscape screen', bad.length === 0, bad.join(' | '));
 badBar = await barButtons(land);
 check('every title-bar button is reachable on the landscape screen', badBar.length === 0, badBar.join(' | '));
+await land.evaluate(() => window.__tank.openBand());
+await sleep(300);
+bad = await fits(land);
+const landBand = await land.evaluate(() => { const el = document.getElementById('band'), r = el.getBoundingClientRect(); return { open: el.classList.contains('show'), cells: document.querySelectorAll('#band .bcell').length, rows: document.querySelectorAll('#band .brow').length, bottom: r.bottom, top: r.top, H: innerHeight }; });
+check('the 2.0 水族乐队 panel fits the landscape screen', bad.length === 0 && landBand.open && landBand.cells === 32 && landBand.rows === 4 && landBand.top >= 0 && landBand.bottom <= landBand.H + 0.5, `${JSON.stringify(landBand)} ${bad.join(' | ')}`);
+await land.tap('#band .x');
+await sleep(200);
 await land.tap('#modes [data-mode="feed"]');
 await land.touchscreen.tap(420, 190);
 await sleep(250);

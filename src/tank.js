@@ -14,7 +14,7 @@ varying vec2 vUv; varying vec3 vW; varying vec3 vN;
 void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * wp; }`;
 
 const FLOOR_FS = /* glsl */ `
-uniform float uTime; uniform vec3 uA, uB; uniform vec2 uHalf; varying vec2 vP;
+uniform float uTime, uNight; uniform vec3 uA, uB; uniform vec2 uHalf; varying vec2 vP;
 ${COMMON_GLSL}
 void main(){
   vec2 p = vP;
@@ -28,17 +28,18 @@ void main(){
   // 1.9 a slow web of refracted light over the caustics (fine veins, mostly theme colour A so it never muddies)
   float w1 = vnoise(vec3(p * 1.6 + 11.0, uTime * 0.22 + 3.0)), w2 = vnoise(vec3(p * 3.1 - 7.0, uTime * 0.3));
   float web = pow(clamp(1.0 - abs(w1 - w2) * 3.6, 0.0, 1.0), 5.0);
-  vec3 col = vec3(0.008, 0.013, 0.034) + uA * (line * (0.025 + 0.1 * pulse) + big * 0.16) + uB * caust * 0.15 + mix(uA, uB, 0.3) * web * 0.07;
+  vec3 col = vec3(0.008, 0.013, 0.034) + uA * (line * (0.025 + 0.1 * pulse) + big * 0.16) + uB * caust * 0.15 + mix(uA, uB, 0.3) * web * (0.07 + 0.13 * uNight);
   // a soft pool of light in the middle of the floor, breathing slowly
   vec2 q = p * vec2(0.55, 0.8);
   col += mix(uA, uB, 0.5) * exp(-dot(q, q) * 0.35) * 0.045 * (0.85 + 0.15 * sin(uTime * 0.6));
   float e = smoothstep(0.0, 0.7, min(uHalf.x - abs(p.x), uHalf.y - abs(p.y)));
   col += uA * (1.0 - e) * 0.1;
+  col *= mix(1.0, 0.56, uNight);
   gl_FragColor = vec4(col, 1.0);
 }`;
 
 const SURFACE_FS = /* glsl */ `
-uniform float uTime; uniform vec3 uA, uB; uniform vec4 uRip[6]; uniform vec2 uHalf; varying vec2 vP;
+uniform float uTime, uNight; uniform vec3 uA, uB; uniform vec4 uRip[6]; uniform vec2 uHalf; varying vec2 vP;
 ${COMMON_GLSL}
 void main(){
   vec2 p = vP;
@@ -57,6 +58,7 @@ void main(){
   }
   float e = 1.0 - ss(0.0, 0.5, min(uHalf.x - abs(p.x), uHalf.y - abs(p.y)));
   col += uA * e * 0.18;
+  col *= mix(1.0, 0.82, uNight);
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -67,7 +69,7 @@ attribute float aSeed; varying vec2 vUv; varying float vSeed;
 void main(){ vUv = uv; vSeed = aSeed; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 
 const RAY_FS = /* glsl */ `
-uniform float uTime; uniform vec3 uA, uB; varying vec2 vUv; varying float vSeed;
+uniform float uTime, uNight; uniform vec3 uA, uB; varying vec2 vUv; varying float vSeed;
 ${COMMON_GLSL}
 void main(){
   float side = pow(max(0.0, 1.0 - abs(vUv.x * 2.0 - 1.0)), 1.7);
@@ -75,7 +77,7 @@ void main(){
   float fall = smoothstep(0.0, 0.4, h) * (0.3 + 0.7 * h * h);
   float streak = vnoise(vec3(vUv.x * 4.0 + vSeed * 9.0, h * 1.4 - uTime * 0.1, uTime * 0.16 + vSeed * 5.0));
   float flick = 0.72 + 0.28 * sin(uTime * (0.4 + vSeed * 0.35) + vSeed * 6.283);
-  vec3 col = mix(uA, uB, 0.3 + 0.3 * vSeed) * side * fall * (0.3 + 0.7 * streak) * flick * 0.075;
+  vec3 col = mix(uA, uB, 0.3 + 0.3 * vSeed) * side * fall * (0.3 + 0.7 * streak) * flick * 0.075 * mix(1.0, 0.45, uNight);
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -100,18 +102,19 @@ void main(){
 }`;
 
 const MOTE_FS = /* glsl */ `
-uniform vec3 uA, uB;
+uniform vec3 uA, uB; uniform float uNight;
 varying float vTw; varying float vMix;
 void main(){
   vec2 q = gl_PointCoord - 0.5;
   float r = length(q) * 2.0;
   float core = exp(-r * r * 7.0);
   float halo = pow(max(0.0, 1.0 - r), 2.4) * 0.32;
-  gl_FragColor = vec4(mix(uA, uB, vMix) * (core + halo) * vTw * 0.55, 1.0);
+  // 2.0 the motes glow brighter after dark like fireflies
+  gl_FragColor = vec4(mix(uA, uB, vMix) * (core + halo) * vTw * 0.55 * (1.0 + 1.4 * uNight), 1.0);
 }`;
 
 const GLASS_FS = /* glsl */ `
-uniform float uTime, uWater; uniform vec3 uA; uniform vec2 uSize;
+uniform float uTime, uWater, uNight; uniform vec3 uA; uniform vec2 uSize;
 varying vec2 vUv; varying vec3 vW; varying vec3 vN;
 ${COMMON_GLSL}
 void main(){
@@ -125,11 +128,11 @@ void main(){
   float dy = vUv.y - uWater;
   float wline = (1.0 - ss(0.0, 0.011, abs(dy))) * shimmer;
   float wglow = dy < 0.0 ? exp(dy * 11.0) : 0.0;
-  gl_FragColor = vec4(uA * (0.005 + 0.12 * f + 0.3 * edge + 0.012 * streak + 0.24 * wline + 0.04 * wglow * (0.5 + 0.5 * f)), 1.0);
+  gl_FragColor = vec4(uA * (0.005 + 0.12 * f + 0.3 * edge + 0.012 * streak + 0.24 * wline + 0.04 * wglow * (0.5 + 0.5 * f)) * (1.0 - 0.3 * uNight), 1.0);
 }`;
 
 const WATER_FS = /* glsl */ `
-uniform float uTime; uniform vec3 uA, uB; uniform vec2 uSize; uniform float uBack;
+uniform float uTime, uNight; uniform vec3 uA, uB; uniform vec2 uSize; uniform float uBack;
 varying vec2 vUv;
 ${COMMON_GLSL}
 void main(){
@@ -145,18 +148,19 @@ void main(){
     float web = pow(clamp(1.0 - abs(c1 - c2) * 3.2, 0.0, 1.0), 5.0);
     col += mix(uA, uB, 0.35) * web * 0.045 * smoothstep(0.15, 0.95, vUv.y);
   }
+  col *= mix(1.0, 0.55, uNight);
   gl_FragColor = vec4(col, 1.0);
 }`;
 
 const GRID_FS = /* glsl */ `
-uniform float uTime; uniform vec3 uA; varying vec2 vP;
+uniform float uTime, uNight; uniform vec3 uA; varying vec2 vP;
 ${COMMON_GLSL}
 void main(){
   vec2 f = abs(fract(vP * 0.5) - 0.5);
   float line = smoothstep(0.47, 0.5, max(f.x, f.y));
   float d = length(vP), fade = exp(-d * 0.045);
   float sweep = 0.5 + 0.5 * sin(d * 0.35 - uTime * 0.8);
-  gl_FragColor = vec4(uA * line * fade * (0.04 + 0.11 * sweep), 1.0);
+  gl_FragColor = vec4(uA * line * fade * (0.04 + 0.11 * sweep) * mix(1.0, 0.4, uNight), 1.0);
 }`;
 
 const GLOW_FS = /* glsl */ `
@@ -165,19 +169,22 @@ ${COMMON_GLSL}
 void main(){ float r = length(vUv - 0.5) * 2.0; gl_FragColor = vec4(uB * pow(max(0.0, 1.0 - r), 2.0) * 0.11, 1.0); }`;
 
 const BACKDROP_FS = /* glsl */ `
-uniform vec3 uBg0, uBg1, uA; varying vec3 vW;
+uniform vec3 uBg0, uBg1, uA; uniform float uNight; varying vec3 vW;
 ${COMMON_GLSL}
 void main(){
   vec3 d = normalize(vW);
   float h = d.y * 0.5 + 0.5;
   vec3 col = mix(uBg1, uBg0, smoothstep(0.38, 0.62, h));
   col += uA * 0.025 * exp(-abs(d.y + 0.08) * 16.0);
+  col *= mix(1.0, 0.45, uNight);
   float st = step(0.9972, hash31(floor(d * 380.0))) * smoothstep(-0.02, 0.25, d.y);
-  col += mix(uA, vec3(1.0), 0.4) * st * 0.6;
+  col += mix(uA, vec3(1.0), 0.4) * st * 0.6 * (1.0 + 1.1 * uNight);
   gl_FragColor = vec4(col, 1.0);
 }`;
 
 export function createTank(scene, U) {
+  // 2.0 night mode: one shared 0..1 uniform dims every surface of the tank
+  if (!U.uNight) U.uNight = { value: 0 };
   const add = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide };
   // the tank can be rebuilt when it is upgraded, so everything that depends on its size lives in
   // one group that is thrown away and built again; the backdrop never changes and stays outside
@@ -189,7 +196,7 @@ export function createTank(scene, U) {
   for (let i = 0; i < 6; i++) rip.push(new THREE.Vector4(0, 0, -100, 0));
   let ripIdx = 0;
 
-  let frameMat, capMat, trimMat, theme = null;
+  let frameMat, capMat, trimMat, theme = null, night = 0;
 
   function dispose() {
     tank.traverse((o) => {
@@ -228,12 +235,12 @@ export function createTank(scene, U) {
     tank.add(plinth, trim);
 
     // floor
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uA: U.uA, uB: U.uB, uHalf: { value: new THREE.Vector2(HX, HZ) } }, vertexShader: UV_VS, fragmentShader: FLOOR_FS }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uNight: U.uNight, uA: U.uA, uB: U.uB, uHalf: { value: new THREE.Vector2(HX, HZ) } }, vertexShader: UV_VS, fragmentShader: FLOOR_FS }));
     floor.rotation.x = -Math.PI / 2; floor.position.y = 0.02;
     tank.add(floor);
 
     // water surface with ripple slots
-    const surface = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uA: U.uA, uB: U.uB, uRip: { value: rip }, uHalf: { value: new THREE.Vector2(HX, HZ) } }, vertexShader: UV_VS, fragmentShader: SURFACE_FS, ...add }));
+    const surface = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uNight: U.uNight, uA: U.uA, uB: U.uB, uRip: { value: rip }, uHalf: { value: new THREE.Vector2(HX, HZ) } }, vertexShader: UV_VS, fragmentShader: SURFACE_FS, ...add }));
     surface.rotation.x = -Math.PI / 2; surface.position.y = WATER; surface.renderOrder = 7;
     tank.add(surface);
 
@@ -257,7 +264,7 @@ export function createTank(scene, U) {
     shaft(0.5 * sx, -0.2 * sz, 1.7 * sw, -0.09, 2.1, 0.81);
     shaft(2.0 * sx, 1.3 * sz, 1.0 * sw, -0.14, 0.8, 0.29);
     shaft(3.2 * sx, -1.2 * sz, 1.4 * sw, -0.11, 1.7, 0.63);
-    const rayMat = new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uA: U.uA, uB: U.uB }, vertexShader: RAY_VS, fragmentShader: RAY_FS, ...add });
+    const rayMat = new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uNight: U.uNight, uA: U.uA, uB: U.uB }, vertexShader: RAY_VS, fragmentShader: RAY_FS, ...add });
     const rayMesh = new THREE.Mesh(mergeGeometries(rays), rayMat);
     rayMesh.renderOrder = 3;
     rays.forEach((g) => g.dispose());
@@ -282,7 +289,7 @@ export function createTank(scene, U) {
       mg.setAttribute('aSeed', new THREE.BufferAttribute(seed, 2));
       mg.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
       const moteMat = new THREE.ShaderMaterial({
-        uniforms: { uTime: U.uTime, uA: U.uA, uB: U.uB, uPx: U.uPx }, vertexShader: MOTE_VS, fragmentShader: MOTE_FS,
+        uniforms: { uTime: U.uTime, uNight: U.uNight, uA: U.uA, uB: U.uB, uPx: U.uPx }, vertexShader: MOTE_VS, fragmentShader: MOTE_FS,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       });
       const motes = new THREE.Points(mg, moteMat);
@@ -296,8 +303,8 @@ export function createTank(scene, U) {
       m.position.set(x, H / 2, z); m.rotation.y = ry; m.renderOrder = order;
       tank.add(m);
     };
-    const glass = (w, h) => new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uA: U.uA, uSize: { value: new THREE.Vector2(w, h) }, uWater: { value: WATER / H } }, vertexShader: WORLD_VS, fragmentShader: GLASS_FS, ...add });
-    const water = (back) => (w, h) => new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uA: U.uA, uB: U.uB, uSize: { value: new THREE.Vector2(w, h) }, uBack: { value: back ? 1 : 0 } }, vertexShader: UV_VS, fragmentShader: WATER_FS, ...add });
+    const glass = (w, h) => new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uNight: U.uNight, uA: U.uA, uSize: { value: new THREE.Vector2(w, h) }, uWater: { value: WATER / H } }, vertexShader: WORLD_VS, fragmentShader: GLASS_FS, ...add });
+    const water = (back) => (w, h) => new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uNight: U.uNight, uA: U.uA, uB: U.uB, uSize: { value: new THREE.Vector2(w, h) }, uBack: { value: back ? 1 : 0 } }, vertexShader: UV_VS, fragmentShader: WATER_FS, ...add });
     const I = 0.02;
     pane(W - I, H - I, 0, -HZ + I, 0, water(true), 0);
     pane(W - I, H - I, 0, HZ - I, 0, water(false), 0);
@@ -309,7 +316,7 @@ export function createTank(scene, U) {
     pane(D, H, -HX, 0, Math.PI / 2, glass, 8);
 
     // endless grid outside, plus a glow under the tank
-    const grid = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uA: U.uA }, vertexShader: UV_VS, fragmentShader: GRID_FS, ...add }));
+    const grid = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uNight: U.uNight, uA: U.uA }, vertexShader: UV_VS, fragmentShader: GRID_FS, ...add }));
     grid.rotation.x = -Math.PI / 2; grid.position.y = -0.53; grid.renderOrder = -1;
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(W * 2, D * 2.3), new THREE.ShaderMaterial({ uniforms: { uB: U.uB }, vertexShader: UV_VS, fragmentShader: GLOW_FS, ...add }));
     glow.rotation.x = -Math.PI / 2; glow.position.y = -0.52; glow.renderOrder = -1;
@@ -320,7 +327,7 @@ export function createTank(scene, U) {
 
   // backdrop
   const backdropMat = new THREE.ShaderMaterial({
-    uniforms: { uBg0: { value: new THREE.Color() }, uBg1: { value: new THREE.Color() }, uA: U.uA },
+    uniforms: { uBg0: { value: new THREE.Color() }, uBg1: { value: new THREE.Color() }, uNight: U.uNight, uA: U.uA },
     vertexShader: /* glsl */ `varying vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: BACKDROP_FS, side: THREE.BackSide, depthWrite: false,
   });
@@ -328,14 +335,20 @@ export function createTank(scene, U) {
   backdrop.renderOrder = -2;
   scene.add(backdrop);
 
+  // 2.0 night mode: dims the neon frame, plinth trim and backdrop; the shaders dim themselves
+  function applyNight() {
+    if (!theme) return;
+    frameMat.color.set(theme.a).multiplyScalar(1.2 * (1 - 0.45 * night));
+    capMat.color.set(theme.b).multiplyScalar(1.5 * (1 - 0.35 * night));
+    trimMat.color.set(theme.b).multiplyScalar(1.2 * (1 - 0.4 * night));
+    backdropMat.uniforms.uBg0.value.set(theme.bg0).multiplyScalar(1 - 0.55 * night);
+    backdropMat.uniforms.uBg1.value.set(theme.bg1).multiplyScalar(1 - 0.55 * night);
+  }
+
   function setTheme(th) {
     theme = th;
     U.uA.value.set(th.a); U.uB.value.set(th.b);
-    frameMat.color.set(th.a).multiplyScalar(1.2);
-    capMat.color.set(th.b).multiplyScalar(1.5);
-    trimMat.color.set(th.b).multiplyScalar(1.2);
-    backdropMat.uniforms.uBg0.value.set(th.bg0);
-    backdropMat.uniforms.uBg1.value.set(th.bg1);
+    applyNight();
   }
 
   // the tank grew: build it again at the new size
@@ -348,5 +361,8 @@ export function createTank(scene, U) {
   // ripple on the water surface (plane-local y is world -z)
   function ripple(x, z, strength = 1) { rip[ripIdx++ % rip.length].set(x, -z, U.uTime.value, strength); }
 
-  return { setTheme, ripple, setSize };
+  // 2.0 night strength 0..1 (0 = day, 1 = deep night)
+  function setNight(k) { night = Math.max(0, Math.min(1, k)); U.uNight.value = night; applyNight(); }
+
+  return { setTheme, ripple, setSize, setNight };
 }

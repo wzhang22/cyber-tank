@@ -102,6 +102,22 @@ function syncAmbient() {
   else stopAmbient();
 }
 
+// 2.0 水族乐队：rows 带着每行的音色 / 音高表；grid[r][s] 为真就响这一拍。返回总时长（秒）。
+export function bandPlay(rows, grid, beat = 0.28, loops = 2) {
+  if (!enabled || !ctx || ctx.state !== 'running' || !Array.isArray(rows) || !Array.isArray(grid)) return 0;
+  const steps = Array.isArray(grid[0]) ? grid[0].length : 0;
+  if (!steps) return 0;
+  for (let l = 0; l < loops; l++) for (let s = 0; s < steps; s++) for (let r = 0; r < rows.length; r++) {
+    if (!(grid[r] && grid[r][s])) continue;
+    const row = rows[r], f = row.notes[s % row.notes.length] || 0;
+    if (!f) continue;
+    const d = (l * steps + s) * beat;
+    tone(f, row.dur || 0.2, { type: row.type || 'triangle', gain: row.gain || 0.18, delay: d, to: row.to || null });
+    if (row.sub) tone(f / 2, (row.dur || 0.2) * 1.2, { type: 'sine', gain: (row.gain || 0.18) * 0.45, delay: d });
+  }
+  return loops * steps * beat;
+}
+
 export const sfx = {
   feed() { if (gate('feed', 50)) { tone(620, 0.12, { type: 'triangle', gain: 0.35, to: 300 }); tone(180, 0.08, { type: 'sine', gain: 0.3, delay: 0.1 }); } },
   eat() { if (gate('eat', 70)) tone(900 + Math.random() * 500, 0.07, { type: 'square', gain: 0.12, to: 1500 }); },
@@ -136,4 +152,8 @@ export const sfx = {
       if (i % 2 === 0) tone(f / 2, 0.24, { type: 'sine', gain: 0.09, delay: i * 0.16 });
     });
   },
+  // 2.0 寻宝找到 / 漂流瓶打开 / 访客到来
+  hunt() { [784, 988, 1175, 1568].forEach((f, i) => tone(f, i === 3 ? 0.26 : 0.14, { type: 'triangle', gain: 0.2, delay: i * 0.07 })); },
+  bottle() { [659, 880, 1175, 1319].forEach((f, i) => tone(f, 0.16, { type: 'sine', gain: 0.16, delay: i * 0.06 })); },
+  visitor() { tone(880, 0.16, { type: 'sine', gain: 0.12 }); tone(1320, 0.22, { type: 'sine', gain: 0.1, delay: 0.12 }); },
 };
