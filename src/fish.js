@@ -3,7 +3,7 @@
 // "care" stats: satiety, affection and growth. Fish never die.
 import * as THREE from 'three';
 import { TAU, clamp, lerp, smoothstep, angleDiff, damp, easeOutBack, uid, rnd, pick } from './util.js';
-import { IN, T, HUNGER_PER_SEC, CARE, TRAITS, HABITS, BOND, BREED, LIMITS, MUTATIONS, rollMutation, ECON, LIFE, TRICKS, TOYS, LURE, MUSIC, FAV, ACCESSORIES } from './world.js';
+import { IN, T, HUNGER_PER_SEC, CARE, TRAITS, HABITS, BOND, BREED, LIMITS, MUTATIONS, rollMutation, ECON, LIFE, TRICKS, TOYS, LURE, MUSIC, FAV, ACCESSORIES, GENES, APPEAR } from './world.js';
 import { COMMON_GLSL } from './glsl.js';
 
 // kind: 0 = fish, 1 = ray, 2 = jellyfish, 3 = puffer, 4 = seahorse, 5 = anglerfish.
@@ -148,6 +148,220 @@ const mutCols = (base, mut) => {
   return base;
 };
 
+// ───────────────────────────── 2.2 外观基因（孟德尔遗传） ─────────────────────────────
+// 每个基因座有两条等位基因：花色 c / 花纹 p 是复等位（GENES 里排在前面的显性，排在前面的那条
+// 表现出来），鳍型 f / 体型 b 不完全显性（杂合 = 中间款），公母 s 只有二态鱼种才有
+// （母 XX、公 XY）。纯外观：不影响成长、饥饿、卖价。
+const LOCI = [['c', 'color'], ['p', 'pattern'], ['f', 'fin'], ['b', 'body']];
+const BASE_SHAPE = { tail: 1, fin: 1, bulk: 1 };
+// 花纹等位的 shader 编号（31–35 对应 FISH_FS 里 2.2 新增的五种花纹）
+const ALT_PAT = { O: 31, B: 32, I: 33, T: 34, G: 35 };
+const dimorphic = (sp) => APPEAR.DIMORPHIC.includes(typeof sp === 'string' ? sp : sp && sp.id);
+
+// 本地 LCG：把种子摊成确定的 0..1 序列。野生基因型直接复用 f.seed，读档与测试都稳定，
+// 而且不额外消耗 Math.random。
+function prngFromSeed(seed) {
+  let a = Math.floor((Number.isFinite(seed) ? seed : 0.5) * 4294967296) >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const alleleDef = (locus, id) => GENES[locus].alleles.find((a) => a.id === id) || null;
+// 一对等位按「显性在前」排成固定顺序；不认识的等位丢掉：只剩一条就纯合，两条都不认识就用默认基因型
+const DEFAULT_PAIR = { color: 'CC', pattern: 'PP', fin: 'Ff', body: 'Bb' };
+function normPair(locus, a, b) {
+  const al = GENES[locus].alleles;
+  const va = alleleDef(locus, a) ? a : null, vb = alleleDef(locus, b) ? b : null;
+  if (!va && !vb) return DEFAULT_PAIR[locus];
+  const x = va || vb, y = vb || va;
+  return al.findIndex((q) => q.id === x) <= al.findIndex((q) => q.id === y) ? x + y : y + x;
+}
+const sexPair = (s) => (String(s == null ? '' : Array.isArray(s) ? s.join('') : s).toUpperCase().includes('Y') ? 'XY' : 'XX');
+// 旧存档 / 旧蛋没有 g 时由 id 稳定地定公母，不消耗随机数
+const sexFromId = (id) => { let h = 0; const t = String(id || ''); for (let i = 0; i < t.length; i++) h = (Math.imul(h, 31) + t.charCodeAt(i)) >>> 0; return h % 2 ? 'XY' : 'XX'; };
+const defaultGenotype = () => ({ c: 'CC', p: 'PP', f: 'Ff', b: 'Bb' });
+// 存档格式：g 可以是 "CW|PO|Ff|Bb|XY" 这样的字符串、同名字段的对象，或 ['CW','PO','Ff','Bb','XY'] 数组
+function parseGenotype(raw, sp) {
+  if (!raw) return null;
+  let o = null;
+  if (typeof raw === 'string') {
+    const seg = raw.trim().split(/[\s|,/]+/).filter(Boolean);
+    if (seg.length >= 4) o = { c: seg[0], p: seg[1], f: seg[2], b: seg[3], s: seg[4] };
+    else { const t = raw.replace(/[\s|,/]+/g, ''); if (t.length >= 8) o = { c: t.slice(0, 2), p: t.slice(2, 4), f: t.slice(4, 6), b: t.slice(6, 8), s: t.slice(8, 10) }; }
+  } else if (Array.isArray(raw)) {
+    if (raw.length >= 4) o = { c: raw[0], p: raw[1], f: raw[2], b: raw[3], s: raw[4] };
+  } else if (typeof raw === 'object') o = raw;
+  if (!o) return null;
+  const two = (v) => (Array.isArray(v) ? v.join('') : String(v == null ? '' : v));
+  const g = {
+    c: normPair('color', two(o.c)[0], two(o.c)[1]),
+    p: normPair('pattern', two(o.p)[0], two(o.p)[1]),
+    f: normPair('fin', two(o.f)[0], two(o.f)[1]),
+    b: normPair('body', two(o.b)[0], two(o.b)[1]),
+  };
+  if (dimorphic(sp)) { const sv = two(o.s != null ? o.s : o.sex); g.s = sv ? sexPair(sv) : null; }
+  return g;
+}
+function genotypeStr(g) { return g ? [g.c, g.p, g.f, g.b].concat(g.s ? [g.s] : []).join('|') : undefined; }
+// 基因型 → 表型：花色、花纹取显性那条；鳍型 / 体型按 F / B 的个数分三档；公母看有没有 Y
+const FIN_NAME = { big: GENES.fin.alleles[0].name, mid: APPEAR.FIN_MID, small: GENES.fin.alleles[1].name };
+const BODY_NAME = { round: GENES.body.alleles[0].name, mid: APPEAR.BODY_MID, slim: GENES.body.alleles[1].name };
+const SEX_NAME = { f: APPEAR.SEX.X, m: APPEAR.SEX.Y };
+function phenotypeOf(g) {
+  const nF = (g.f[0] === 'F' ? 1 : 0) + (g.f[1] === 'F' ? 1 : 0);
+  const nB = (g.b[0] === 'B' ? 1 : 0) + (g.b[1] === 'B' ? 1 : 0);
+  return {
+    color: g.c[0], pattern: g.p[0],
+    fin: nF === 2 ? 'big' : nF === 1 ? 'mid' : 'small',
+    body: nB === 2 ? 'round' : nB === 1 ? 'mid' : 'slim',
+    sex: g.s ? (g.s.includes('Y') ? 'm' : 'f') : null,
+  };
+}
+// 表型 → 外形倍率：鳍型决定尾/鳍大小，体型决定身子胖瘦；二态鱼种的公鱼更大更艳、母鱼更小巧
+function shapeOf(ph) {
+  let tail = ph.fin === 'big' ? 1.16 : ph.fin === 'small' ? 0.84 : 1;
+  let fin = tail, bulk = ph.body === 'round' ? 1.1 : ph.body === 'slim' ? 0.9 : 1;
+  if (ph.sex === 'm') { fin *= 1.12; tail *= 1.15; bulk *= 0.97; }
+  else if (ph.sex === 'f') { fin *= 0.9; tail *= 0.87; bulk *= 1.05; }
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  return { tail: r3(tail), fin: r3(fin), bulk: r3(bulk) };
+}
+// 花纹只加在鱼形 / 刺豚 / 海马 / 灯笼鱼上（鳐鱼、水母、机械体保持本来的纹路）
+const patternApplies = (sp) => sp.kind === 0 || sp.kind === 3 || sp.kind === 4 || sp.kind === 5;
+const patIdFor = (sp, ph) => (patternApplies(sp) && ALT_PAT[ph.pattern] ? ALT_PAT[ph.pattern] : sp.pat);
+
+// 花色配色：以鱼种本来的三色为底做 HSL 变换（原色不变，换彩交换主色与辅色），
+// 再按公母微调浓淡。按「鱼种:花色:公母」缓存，返回新数组，避免被别处改掉。
+const PAL_T = { W: [0.035, 1.06, 1.03], K: [-0.05, 0.92, 1.05], M: [0.02, 0.72, 1.16], D: [-0.02, 1.08, 0.80] };
+const hslOf = (hex) => { const c = new THREE.Color(hex), o = {}; c.getHSL(o); return o; };
+const hexOf = (h, s, l) => { const c = new THREE.Color(); c.setHSL(((h % 1) + 1) % 1, clamp(s, 0, 1), clamp(l, 0, 1)); return '#' + c.getHexString(); };
+const shiftHsl = (hex, hd, sm, lm) => { const o = hslOf(hex); return hexOf(o.h + hd, o.s * sm, o.l * lm); };
+function allelePalette(sp, allele, sex) {
+  const base = sp.cols;
+  let cols;
+  if (allele === 'S') cols = [base[1], base[0], base[2]];
+  else if (allele === 'C' || !PAL_T[allele]) cols = base.slice();
+  else {
+    const t = PAL_T[allele];
+    cols = base.map((h, i) => { const k = i === 2 ? 0.5 : 1; return shiftHsl(h, t[0] * k, 1 + (t[1] - 1) * k, 1 + (t[2] - 1) * k); });
+  }
+  if (sex === 'm' || sex === 'f') {
+    const sm = sex === 'm' ? 1.1 : 0.9, lm = sex === 'm' ? 1.03 : 0.97;
+    cols = cols.map((h) => { const o = hslOf(h); return hexOf(o.h, o.s * sm, o.l * lm); });
+  }
+  return cols;
+}
+const palCache = new Map();
+function paletteFor(sp, g) {
+  const sex = g.s ? (g.s.includes('Y') ? 'm' : 'f') : null;
+  const key = `${sp.id}:${g.c[0]}:${sex || '-'}`;
+  let v = palCache.get(key);
+  if (!v) { v = allelePalette(sp, g.c[0], sex); palCache.set(key, v); }
+  return v.slice();
+}
+// 旧存档只有 cols 没有 g：按各花色调色板与它的 RGB 距离找最接近的花色等位（平手取靠前的显性）
+function genotypeFromCols(sp, cols) {
+  const g = defaultGenotype();
+  if (!Array.isArray(cols) || cols.length < 2) return g;
+  const target = cols.map((h) => new THREE.Color(h));
+  let best = 'C', bestD = Infinity;
+  for (const a of GENES.color.alleles) {
+    const p = allelePalette(sp, a.id, null);
+    let d = 0;
+    for (let i = 0; i < 3; i++) {
+      const c = new THREE.Color(p[i] || p[p.length - 1]), t = target[Math.min(i, target.length - 1)];
+      d += (c.r - t.r) ** 2 + (c.g - t.g) ** 2 + (c.b - t.b) ** 2;
+    }
+    if (d < bestD - 1e-9) { bestD = d; best = a.id; }
+  }
+  g.c = best + best;
+  return g;
+}
+// 孟德尔遗传：一次 Math.random 做种子，之后全在本地 LCG 里走；每个基因座从双亲各拿一条等位，
+// 各基因座独立自由组合。公母：二态鱼种的子代各从双亲拿一条性染色体（YY 视为 XY）。
+function mendelGenotype(ga, gb, sp) {
+  const rng = prngFromSeed(Math.random());
+  const pick1 = (pair) => (pair ? pair[rng() < 0.5 ? 0 : 1] : null);
+  const dg = defaultGenotype();
+  const child = (locus, key) => normPair(locus, pick1((ga && ga[key]) || dg[key]), pick1((gb && gb[key]) || dg[key]));
+  const g = { c: child('color', 'c'), p: child('pattern', 'p'), f: child('fin', 'f'), b: child('body', 'b') };
+  if (dimorphic(sp)) {
+    const sa = ga && ga.s ? sexPair(ga.s) : (rng() < 0.5 ? 'XX' : 'XY');
+    const sb = gb && gb.s ? sexPair(gb.s) : (rng() < 0.5 ? 'XX' : 'XY');
+    const x = (pick1(sa) || 'X') + (pick1(sb) || 'X');
+    g.s = x.includes('Y') ? 'XY' : 'XX';
+  }
+  return g;
+}
+// 野生个体（鱼店、漂流瓶、开局送的鱼……）：按等位权重各抽两条，公母硬币一枚
+function rollGenotypeFrom(sp, seed) {
+  const rng = prngFromSeed(seed);
+  const draw = (locus) => {
+    const al = GENES[locus].alleles;
+    let total = 0; for (const a of al) total += a.w;
+    let r = rng() * total;
+    for (const a of al) { r -= a.w; if (r < 0) return a.id; }
+    return al[0].id;
+  };
+  const g = {};
+  for (const [key, locus] of LOCI) g[key] = normPair(locus, draw(locus), draw(locus));
+  if (dimorphic(sp)) g.s = rng() < 0.5 ? 'XX' : 'XY';
+  return g;
+}
+const rollGenotype = (sp) => rollGenotypeFrom(sp, Math.random());
+
+// 鱼卡上的文字：外观（公母 / 花色 / 花纹 / 鳍型 / 体型）与基因型（两字符一对）
+function appearText(sp, g) {
+  if (!g) return '';
+  const ph = phenotypeOf(g), c = (alleleDef('color', ph.color) || GENES.color.alleles[0]).name;
+  const p = (alleleDef('pattern', ph.pattern) || GENES.pattern.alleles[0]).name;
+  const out = [];
+  if (dimorphic(sp)) out.push(ph.sex === 'm' ? SEX_NAME.m : SEX_NAME.f);
+  out.push(c);
+  if (patternApplies(sp)) out.push(p);
+  out.push(FIN_NAME[ph.fin], BODY_NAME[ph.body]);
+  return out.join(' · ');
+}
+function genesText(sp, g) {
+  if (!g) return '';
+  const out = [`花色 ${g.c}`, `花纹 ${g.p}`, `鳍型 ${g.f}`, `体型 ${g.b}`];
+  if (dimorphic(sp)) out.push(`公母 ${g.s || 'XX'}`);
+  return out.join(' · ');
+}
+// 后代预测：每个基因座按配子 50/50 算出表型概率（不算公母），只用于鱼卡里的孟德尔提示
+const phenoOfLocus = (locus, pair) => {
+  if (locus === 'color' || locus === 'pattern') return pair[0];
+  if (locus === 'fin') { const n = (pair[0] === 'F' ? 1 : 0) + (pair[1] === 'F' ? 1 : 0); return n === 2 ? 'big' : n === 1 ? 'mid' : 'small'; }
+  const n = (pair[0] === 'B' ? 1 : 0) + (pair[1] === 'B' ? 1 : 0);
+  return n === 2 ? 'round' : n === 1 ? 'mid' : 'slim';
+};
+function locusPreview(locus, pa, pb, names, order0) {
+  const al = GENES[locus].alleles, def = al[0].id + al[0].id;
+  const p = pa || def, q = pb || def, counts = new Map();
+  for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+    const ph = phenoOfLocus(locus, normPair(locus, p[i], q[j]));
+    counts.set(ph, (counts.get(ph) || 0) + 1);
+  }
+  const order = order0 || al.map((x) => x.id);
+  return [...counts.entries()].sort((u, v) => v[1] - u[1] || order.indexOf(u[0]) - order.indexOf(v[0]))
+    .map(([id, n]) => `${names[id] || id} ${Math.round((n / 4) * 100)}%`).join(' · ');
+}
+function breedPreview(a, b) {
+  if (!a || !b) return [];
+  const ga = a.g || defaultGenotype(), gb = b.g || defaultGenotype();
+  const colorNames = Object.fromEntries(GENES.color.alleles.map((x) => [x.id, x.name]));
+  const patNames = Object.fromEntries(GENES.pattern.alleles.map((x) => [x.id, x.name]));
+  const lines = [{ k: '花色', v: locusPreview('color', ga.c, gb.c, colorNames) }];
+  if (patternApplies(a.sp) || patternApplies(b.sp)) lines.push({ k: '花纹', v: locusPreview('pattern', ga.p, gb.p, patNames) });
+  lines.push({ k: '鳍型', v: locusPreview('fin', ga.f, gb.f, FIN_NAME, ['big', 'mid', 'small']) });
+  lines.push({ k: '体型', v: locusPreview('body', ga.b, gb.b, BODY_NAME, ['round', 'mid', 'slim']) });
+  return lines;
+}
+
 // ───────────────────────────── geometry ─────────────────────────────
 class FB {
   constructor() { this.pos = []; this.part = []; this.up = []; this.eye = []; this.idx = []; this.n = 0; }
@@ -163,6 +377,28 @@ class FB {
     g.computeVertexNormals();
     return g;
   }
+}
+
+// 2.2 把鳍型 / 体型 / 公母的倍率摊到鱼种参数上，再交给原来的建模函数：每条鱼的外形都烘进
+// 自己那份几何体里，缩放仍是等比的，所以成鱼占的长度始终等于 len。
+function shapeSpec(sp, sh) {
+  const k = { ...sp };
+  k.h = sp.h * sh.bulk; k.w = sp.w * sh.bulk; k.ped = sp.ped * sh.bulk;
+  k.tail = { ...sp.tail, len: sp.tail.len * sh.tail, spread: sp.tail.spread * (1 + (sh.tail - 1) * 0.75) };
+  k.dorsal = [sp.dorsal[0], sp.dorsal[1], sp.dorsal[2] * sh.fin];
+  k.pect = (sp.pect || 1) * sh.fin;
+  if (sp.bill) k.bill = sp.bill * sh.fin;
+  if (sp.barbel) k.barbel = sp.barbel * (0.9 + 0.1 * sh.fin);
+  return k;
+}
+// 机械体的体型基因：把高和宽一起缩放，法线重算
+function scaleYZ(g, s) {
+  if (s === 1) return g;
+  const a = g.attributes.position.array;
+  for (let i = 1; i < a.length; i += 3) { a[i] *= s; a[i + 2] *= s; }
+  g.attributes.position.needsUpdate = true;
+  g.computeVertexNormals();
+  return g;
 }
 
 // Local frame: snout at +0.5, tail stalk at -0.5, +Y up, Z lateral.
@@ -298,10 +534,10 @@ function fishGeometry(k) {
 }
 
 // Ray: flat body, snout at +0.5, wings along Z. aUp carries the flap weight (0 at the spine, 1 at the tip).
-function rayGeometry() {
+function rayGeometry(v = BASE_SHAPE) {
   const fb = new FB(), NX = 16, NZ = 12, X = (s) => 0.5 - s;
-  const half = (s) => 0.5 * Math.pow(Math.sin(Math.PI * Math.pow(clamp(s / 0.8, 0, 1), 0.62)), 0.8) + 0.012;
-  const thick = (s) => 0.075 * Math.pow(Math.sin(Math.PI * Math.pow(clamp(s / 0.8, 0, 1), 0.5)), 0.8) + 0.004;
+  const half = (s) => (0.5 * Math.pow(Math.sin(Math.PI * Math.pow(clamp(s / 0.8, 0, 1), 0.62)), 0.8) + 0.012) * v.tail;
+  const thick = (s) => (0.075 * Math.pow(Math.sin(Math.PI * Math.pow(clamp(s / 0.8, 0, 1), 0.5)), 0.8) + 0.004) * v.bulk;
   for (const sign of [1, -1]) {
     const grid = [];
     for (let j = 0; j <= NX; j++) {
@@ -319,14 +555,14 @@ function rayGeometry() {
   }
   // tail whip
   const a = [], b = [];
-  for (let i = 0; i <= 10; i++) { const t = i / 10, x = X(0.8) - t * 0.5, w = 0.016 * (1 - t) + 0.003; a.push(fb.v(x, 0, -w, 0, 0)); b.push(fb.v(x, 0, w, 0, 0)); }
+  for (let i = 0; i <= 10; i++) { const t = i / 10, x = X(0.8) - t * 0.5 * v.tail, w = 0.016 * (1 - t) + 0.003; a.push(fb.v(x, 0, -w, 0, 0)); b.push(fb.v(x, 0, w, 0, 0)); }
   for (let i = 0; i < 10; i++) fb.quad(a[i], a[i + 1], b[i + 1], b[i]);
   return fb.build();
 }
 
 // Jellyfish: dome (aPart 0, aUp 0 at the top → 1 at the rim) plus tentacles (aPart 4, aUp 0 at the root → 1 at the tip).
-function jellyGeometry() {
-  const fb = new FB(), SEG = 22;
+function jellyGeometry(v = BASE_SHAPE) {
+  const fb = new FB(), SEG = 22, bu = v.bulk;
   const lathe = (prof, scallop) => {
     const rings = [];
     prof.forEach(([r, y], j) => {
@@ -342,8 +578,9 @@ function jellyGeometry() {
       fb.quad(rings[j][i], rings[j + 1][i], rings[j + 1][i2], rings[j][i2]);
     }
   };
-  lathe([[0.0, 0.3], [0.13, 0.285], [0.25, 0.24], [0.35, 0.17], [0.42, 0.08], [0.455, 0.0], [0.46, -0.06], [0.41, -0.1]], true);
-  lathe([[0.0, 0.2], [0.14, 0.18], [0.25, 0.11], [0.31, 0.02]], false);
+  const dome = (prof) => prof.map(([r, y]) => [r * bu, y * bu]);
+  lathe(dome([[0.0, 0.3], [0.13, 0.285], [0.25, 0.24], [0.35, 0.17], [0.42, 0.08], [0.455, 0.0], [0.46, -0.06], [0.41, -0.1]]), true);
+  lathe(dome([[0.0, 0.2], [0.14, 0.18], [0.25, 0.11], [0.31, 0.02]]), false);
   const ribbon = (ang, r, y0, y1, w0, w1, n) => {
     const cx = Math.cos(ang), cz = Math.sin(ang), tx = -cz, tz = cx, a = [], b = [];
     for (let i = 0; i <= n; i++) {
@@ -352,8 +589,8 @@ function jellyGeometry() {
     }
     for (let i = 0; i < n; i++) fb.quad(a[i], a[i + 1], b[i + 1], b[i]);
   };
-  for (let i = 0; i < 10; i++) ribbon((i / 10) * TAU, 0.38, -0.06, -1.25 - (i % 3) * 0.12, 0.014, 0.004, 10);
-  for (let i = 0; i < 4; i++) ribbon((i / 4) * TAU + 0.4, 0.1, 0.06, -0.85, 0.06, 0.02, 8);
+  for (let i = 0; i < 10; i++) ribbon((i / 10) * TAU, 0.38 * bu, -0.06 * bu, (-1.25 - (i % 3) * 0.12) * v.tail, 0.014, 0.004, 10);
+  for (let i = 0; i < 4; i++) ribbon((i / 4) * TAU + 0.4, 0.1 * bu, 0.06 * bu, -0.85 * v.tail, 0.06, 0.02, 8);
   return fb.build();
 }
 
@@ -450,8 +687,8 @@ const finStrip = (fb, base, edge, n, up = 0) => {
 
 // Puffer: a ridged ball with short spikes. kind 3 inflates the whole model and pushes the spikes
 // out, so the spikes are their own part (3) with aUp 0 at the base → 1 at the tip.
-function pufferGeometry() {
-  const fb = new FB(), C = 0.05, R = 0.4, NS = 22, NR = 22, rings = [];
+function pufferGeometry(v = BASE_SHAPE) {
+  const fb = new FB(), C = 0.05, R = 0.4 * v.bulk, NS = 22, NR = 22, rings = [];
   for (let j = 0; j <= NS; j++) {
     const u = (2 * j) / NS - 1, r = R * Math.sqrt(Math.max(0, 1 - u * u)), ring = [];
     for (let i = 0; i < NR; i++) {
@@ -465,27 +702,28 @@ function pufferGeometry() {
     const r = R * Math.sqrt(1 - u * u);
     for (let i = 0; i < n; i++) {
       const a = ((i + off) / n) * TAU, x = C + R * u, y = r * Math.cos(a) * 0.96, z = r * Math.sin(a) * 0.9;
-      cone(fb, x, y, z, x - C, y, z, 0.03, 0.045, 3);
+      cone(fb, x, y, z, x - C, y, z, 0.03 * v.fin, 0.045 * v.fin, 3);
     }
   }
-  finStrip(fb, (t) => [C - R * 0.88, lerp(-0.06, 0.06, t), 0], (t) => [-0.5, lerp(-0.15, 0.15, t), 0], 4);
+  const tx0 = C - R * 0.88;
+  finStrip(fb, (t) => [tx0, lerp(-0.06, 0.06, t) * (0.6 + 0.4 * v.tail), 0], (t) => [tx0 - 0.198 * v.tail, lerp(-0.15, 0.15, t) * (0.55 + 0.45 * v.tail), 0], 4);
   for (const side of [-1, 1]) {
-    const x = C + 0.02, y = -0.03, z = side * R * 0.86;
-    fb.quad(fb.v(x, y, z, 1, 0), fb.v(x - 0.05, y + 0.05, z + side * 0.09, 1, 0), fb.v(x - 0.14, y - 0.02, z + side * 0.07, 1, 0), fb.v(x - 0.05, y - 0.05, z + side * 0.01, 1, 0));
-    addEye(fb, C + R * 0.6 + 0.012, 0.176 + 0.012, side * (0.236 + 0.014), 0.07, 0.9);
+    const x = C + 0.02, y = -0.03, z = side * R * 0.86, pf = v.fin;
+    fb.quad(fb.v(x, y, z, 1, 0), fb.v(x - 0.05 * pf, y + 0.05 * pf, z + side * 0.09 * pf, 1, 0), fb.v(x - 0.14 * pf, y - 0.02 * pf, z + side * 0.07 * pf, 1, 0), fb.v(x - 0.05 * pf, y - 0.05 * pf, z + side * 0.01 * pf, 1, 0));
+    addEye(fb, C + R * 0.6 + 0.012, R * 0.44 + 0.012, side * (R * 0.59 + 0.014), 0.07, 0.9);
   }
   return fb.build();
 }
 
 // Seahorse: an upright S-shaped body swept along a spine, with a snout, a coronet and a dorsal
 // fin. aUp runs 0 at the head → 1 at the tip of the curled tail, which is what the shader sways.
-function seahorseGeometry() {
-  const fb = new FB();
+function seahorseGeometry(v = BASE_SHAPE) {
+  const fb = new FB(), bu = v.bulk;
   const SP = [[0.02, 0.46], [-0.05, 0.37], [-0.07, 0.25], [0.03, 0.13], [0.11, 0.0], [0.07, -0.14], [-0.02, -0.25], [-0.05, -0.35], [0.02, -0.44], [0.11, -0.43], [0.14, -0.36], [0.09, -0.32]];
-  const rx = (t) => pl(t, [[0, 0.078], [0.1, 0.052], [0.28, 0.085], [0.42, 0.105], [0.6, 0.06], [0.8, 0.03], [1, 0.012]]);
+  const rx = (t) => pl(t, [[0, 0.078], [0.1, 0.052], [0.28, 0.085], [0.42, 0.105], [0.6, 0.06], [0.8, 0.03], [1, 0.012]]) * bu;
   const rz = (t) => rx(t) * pl(t, [[0, 0.85], [0.3, 0.6], [1, 0.7]]);
   const body = sweep(fb, SP, 44, 12, rx, rz, 0, (t) => t);
-  const snout = sweep(fb, [[0.04, 0.44], [0.15, 0.42], [0.27, 0.385]], 6, 8, (t) => pl(t, [[0, 0.046], [0.7, 0.024], [1, 0.033]]), (t) => pl(t, [[0, 0.042], [0.7, 0.022], [1, 0.03]]), 0, () => 0.02);
+  const snout = sweep(fb, [[0.04, 0.44], [0.15, 0.42], [0.27, 0.385]], 6, 8, (t) => pl(t, [[0, 0.046], [0.7, 0.024], [1, 0.033]]) * bu, (t) => pl(t, [[0, 0.042], [0.7, 0.022], [1, 0.03]]) * bu, 0, () => 0.02);
   const capAt = (sw, j, r, part, up) => {                       // close one end of a swept tube
     const [x, y] = sw.centers[j], [x2, y2] = sw.centers[j === 0 ? 1 : j - 1], dx = x - x2, dy = y - y2, dl = Math.hypot(dx, dy) || 1;
     capFan(fb, sw.rings[j], x + (dx / dl) * r, y + (dy / dl) * r, 0, part, up, x2, y2, 0);
@@ -495,20 +733,20 @@ function seahorseGeometry() {
   capAt(snout, 6, 0.02, 0, 0.02);
   const fa = [], fb2 = [];                                       // dorsal fin on the back
   for (let i = 0; i <= 8; i++) {
-    const k = i / 8, t = lerp(0.26, 0.5, k), [x, y] = cr2(SP, t), r = rx(t) * 0.9, h = 0.1 * Math.sin(Math.PI * k) + 0.004;
+    const k = i / 8, t = lerp(0.26, 0.5, k), [x, y] = cr2(SP, t), r = rx(t) * 0.9, h = 0.1 * v.fin * Math.sin(Math.PI * k) + 0.004;
     fa.push(fb.v(x - r, y, 0, 1, t)); fb2.push(fb.v(x - r - h, y - h * 0.25, 0, 1, t));
   }
   for (let i = 0; i < 8; i++) fb.quad(fa[i], fa[i + 1], fb2[i + 1], fb2[i]);
   for (const [x, h] of [[0.0, 0.075], [-0.04, 0.05], [0.035, 0.05]]) triOut(fb, fb.v(x - 0.022, 0.5, 0, 1, 0), fb.v(x + 0.022, 0.5, 0, 1, 0), fb.v(x - 0.012, 0.5 + h, 0, 1, 0), 0, 0, 0);   // coronet
-  for (const side of [-1, 1]) addEye(fb, 0.06, 0.45, side * 0.066, 0.03, 0.85);
+  for (const side of [-1, 1]) addEye(fb, 0.06, 0.45, side * 0.066 * bu, 0.03, 0.85);
   return fb.build();
 }
 
 // Anglerfish: a big-headed body with a wide mouth, teeth (part 3), a lure (part 4) and the
 // glowing bulb on its end (part 5).
-function anglerGeometry() {
-  const fb = new FB(), NS = 20, NR = 16, rings = [];
-  const prof = (t) => pl(t, [[0, 0.13], [0.12, 0.27], [0.32, 0.36], [0.55, 0.3], [0.8, 0.16], [1, 0.05]]);
+function anglerGeometry(v = BASE_SHAPE) {
+  const fb = new FB(), NS = 20, NR = 16, rings = [], bu = v.bulk;
+  const prof = (t) => pl(t, [[0, 0.13], [0.12, 0.27], [0.32, 0.36], [0.55, 0.3], [0.8, 0.16], [1, 0.05]]) * bu;
   const X = (t) => 0.45 - 0.85 * t;
   for (let j = 0; j <= NS; j++) {
     const t = j / NS, r = prof(t), ring = [];
@@ -519,20 +757,21 @@ function anglerGeometry() {
     rings.push(ring);
   }
   for (let j = 0; j < NS; j++) for (let i = 0; i < NR; i++) { const i2 = (i + 1) % NR; quadOut(fb, rings[j][i], rings[j + 1][i], rings[j + 1][i2], rings[j][i2], X((j + 0.5) / NS), 0, 0); }
-  capFan(fb, rings[0], 0.3, -0.02, 0, 0, -0.9, 0, 0, 0);          // the inside of the mouth
+  capFan(fb, rings[0], 0.3, -0.02 * bu, 0, 0, -0.9, 0, 0, 0);          // the inside of the mouth
   capFan(fb, rings[NS], X(1) - 0.02, 0, 0, 0, 0, 0, 0, 0);        // tail root
   for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * TAU, y = 0.13 * Math.cos(a), z = 0.13 * 0.85 * Math.sin(a);
-    cone(fb, 0.45, y, z, 0.07, -y * 0.55, -z * 0.55, 0.02, 0.075, 3);
+    const a = (i / 12) * TAU, y = 0.13 * bu * Math.cos(a), z = 0.13 * 0.85 * bu * Math.sin(a);
+    cone(fb, 0.45, y, z, 0.07, -y * 0.55, -z * 0.55, 0.02 * bu, 0.075 * bu, 3);
   }
-  finStrip(fb, (t) => [X(1) + 0.02, lerp(-0.05, 0.05, t), 0], (t) => [-0.5, lerp(-0.18, 0.18, t), 0], 4);
+  const tx0 = X(1) + 0.02;
+  finStrip(fb, (t) => [tx0, lerp(-0.05, 0.05, t), 0], (t) => [tx0 - 0.12 * v.tail, lerp(-0.18, 0.18, t) * (0.6 + 0.4 * v.tail), 0], 4);
   for (const side of [-1, 1]) {
-    const x = 0.02, y = -0.05, z = side * 0.25;
-    fb.quad(fb.v(x, y, z, 1, 0), fb.v(x - 0.06, y + 0.05, z + side * 0.1, 1, 0), fb.v(x - 0.16, y - 0.03, z + side * 0.08, 1, 0), fb.v(x - 0.06, y - 0.06, z + side * 0.01, 1, 0));
-    addEye(fb, 0.28, 0.145, side * 0.245, 0.045, 0.9);
+    const x = 0.02 * bu, y = -0.05 * bu, z = side * 0.25 * bu, pf = v.fin * bu;
+    fb.quad(fb.v(x, y, z, 1, 0), fb.v(x - 0.06 * pf, y + 0.05 * pf, z + side * 0.1 * pf, 1, 0), fb.v(x - 0.16 * pf, y - 0.03 * pf, z + side * 0.08 * pf, 1, 0), fb.v(x - 0.06 * pf, y - 0.06 * pf, z + side * 0.01 * pf, 1, 0));
+    addEye(fb, 0.28 * bu, 0.145 * bu, side * 0.245 * bu, 0.045 * bu, 0.9);
   }
-  sweep(fb, [[0.1, 0.28], [0.15, 0.47], [0.29, 0.6], [0.44, 0.57]], 10, 5, (t) => 0.015 - 0.007 * t, (t) => 0.015 - 0.007 * t, 4, (t) => t);
-  ball(fb, 0.47, 0.555, 0, 0.055, 5, 1);
+  sweep(fb, [[0.1, 0.28], [0.15, 0.47], [0.29, 0.6], [0.44, 0.57]].map(([x, y]) => [x * bu, y * bu]), 10, 5, (t) => 0.015 - 0.007 * t, (t) => 0.015 - 0.007 * t, 4, (t) => t);
+  ball(fb, 0.47 * bu, 0.555 * bu, 0, 0.055 * bu, 5, 1);
   return fb.build();
 }
 
@@ -622,7 +861,7 @@ function ellipsoid(fb, cx, rx, ry, rz, part, seg = 14, ring = 20, upOf) {
 
 // kind 6 —— 机械甲壳。mech: 'crab' 是扁平宽壳 + 两条大钳 + 六条分节腿；
 // 'turtle' 是圆拱壳 + 四片桨状鳍。腿与鳍的 aUp 表示从根到尖，着色器拿它做步态摆动。
-function mechShellGeometry(sp) {
+function mechShellGeometry(sp, v = BASE_SHAPE) {
   const fb = new FB();
   if (sp.mech === 'turtle') {
     // ── 机械海龟：圆拱壳 + 头 + 四片桨鳍
@@ -638,7 +877,7 @@ function mechShellGeometry(sp) {
       blade(fb, [-0.34, -0.18, side * 0.38], [-0.48, -0.13, side * 0.48], [0.55, 0.83, 0], 0.05, 0.13, 1, 5);
     }
     cone(fb, -0.38, -0.06, 0, -1, -0.15, 0, 0.05, 0.13, 1);     // 小尾巴
-    return fb.build();
+    return scaleYZ(fb.build(), v.bulk);
   }
   // ── 机械蟹：扁平宽壳 + 两条大钳 + 六条分节腿
   ellipsoid(fb, 0.0, 0.34, 0.13, 0.4, 0, 12, 20);
@@ -660,12 +899,12 @@ function mechShellGeometry(sp) {
     strut(fb, [0.24, 0.07, side * 0.1], [0.33, 0.24, side * 0.14], 0.02, 0.015, 1, 0, 1);
     addEye(fb, 0.35, 0.28, side * 0.15, 0.04, 0.9);
   }
-  return fb.build();
+  return scaleYZ(fb.build(), v.bulk);
 }
 
 // kind 7 —— 机械触手。mech: 'octopus' 是圆顶头 + 六条分节触手；
 // 'jelly' 是金属钟罩 + 四根硬质触手杆 + 一圈发光环。
-function mechArmGeometry(sp) {
+function mechArmGeometry(sp, v = BASE_SHAPE) {
   const fb = new FB();
   if (sp.mech === 'jelly') {
     // ── 机械水母：金属钟罩 + 发光环 + 四根硬杆
@@ -677,7 +916,7 @@ function mechArmGeometry(sp) {
       strut(fb, [cx * 0.34, -0.08, cz * 0.34], [cx * 0.31, -0.36, cz * 0.31], 0.03, 0.022, 1, 0, 0.5);
       strut(fb, [cx * 0.31, -0.36, cz * 0.31], [cx * 0.24, -0.74, cz * 0.24], 0.022, 0.008, 1, 0.5, 1);
     }
-    return fb.build();
+    return scaleYZ(fb.build(), v.bulk);
   }
   // ── 机械章鱼：圆顶头 + 六条分节触手
   lathe(fb, [[0.0, 0.36], [0.13, 0.35], [0.25, 0.29], [0.34, 0.18], [0.39, 0.05], [0.4, -0.04], [0.35, -0.09]], 0, (t) => t);
@@ -693,11 +932,11 @@ function mechArmGeometry(sp) {
     addEye(fb, 0.15, 0.2, side * 0.3, 0.05, 0.85);
   }
   ball(fb, 0, 0.36, 0, 0.05, 5, 1);                            // 头顶的小灯
-  return fb.build();
+  return scaleYZ(fb.build(), v.bulk);
 }
 
 // kind 8 —— 潜航无人机：硬壳机身 + 侧面推进鳍 + 顶部一盏会闪的灯。
-function mechDroneGeometry() {
+function mechDroneGeometry(v = BASE_SHAPE) {
   const fb = new FB();
   ellipsoid(fb, 0, 0.38, 0.15, 0.15, 0, 14, 20);
   cone(fb, 0.3, 0, 0, 1, 0, 0, 0.1, 0.16, 0);                     // 头锥
@@ -712,7 +951,7 @@ function mechDroneGeometry() {
   }
   strut(fb, [0, 0.12, 0], [0, 0.22, 0], 0.024, 0.02, 1, 0, 1);
   ball(fb, 0, 0.25, 0, 0.055, 5, 1);                                // 顶灯（会闪）
-  return fb.build();
+  return scaleYZ(fb.build(), v.bulk);
 }
 
 // ───────────────────────────── shaders ─────────────────────────────
@@ -1005,11 +1244,44 @@ void main(){
       float tip = smoothstep(0.35, 1.0, s);
       g = mix(uColA, uColB, f1 * 0.6 + f2 * 0.4) * (0.45 + 0.45 * feather + 0.35 * tip) + uColA * fres * 0.5;
       col = uColC * 0.8;
-    } else {                               // aurora: slow curtains of green, violet and cyan
+    } else if (uPat < 30.5) {              // aurora: slow curtains of green, violet and cyan
       float curtain = sin(vLocal.x * 7.0 + sin(vUp * 3.0 + uTime * 0.6) * 1.6 - uTime * 0.9) * 0.5 + 0.5;
       vec3 c1 = mix(uColA, uColB, 0.5 + 0.5 * sin(s * 9.0 - uTime * 0.8));
       vec3 c2 = mix(uColA, vec3(0.35, 0.6, 1.0), 0.6);
       g = mix(c1, c2, curtain) * (0.4 + 0.45 * curtain) + uColA * fres * 0.5 + uColB * smoothstep(0.55, 1.0, s) * 0.3;
+      col = uColC * 0.75;
+    } else if (uPat < 31.5) {              // 2.2 波点：错开排列的圆点
+      vec2 cell = vec2(vLocal.x * 10.0, vUp * 6.0);
+      cell.x += mod(floor(cell.y), 2.0) * 0.5;
+      vec2 id = floor(cell), f = fract(cell) - 0.5;
+      float r = 0.22 + 0.08 * hash21(id + uSeed * 7.0);
+      float dot2 = 1.0 - ss(r - 0.06, r + 0.06, length(f));
+      vec3 tone = mix(uColA, uColB, step(0.5, hash21(id + uSeed * 13.0)));
+      g = mix(uColA, uColB, 0.45) * (0.18 + 0.24 * fres) + tone * dot2 * 0.95 + uColA * fres * 0.25;
+      col = uColC * (0.8 + 0.22 * vUp);
+    } else if (uPat < 32.5) {              // 2.2 环带：一圈圈发光的环带
+      float q = abs(fract(s * 5.0) - 0.5);
+      float ring = ss(0.26, 0.4, q), core = ss(0.4, 0.5, q);
+      g = uColA * (0.3 + 0.2 * fres) + uColB * ring * 0.85 + uColA * core * 0.55 + uColA * fres * 0.3;
+      col = uColC * (0.75 + 0.2 * vUp);
+    } else if (uPat < 33.5) {              // 2.2 斜纹：斜斜的亮条纹
+      float d = fract(s * 8.0 + vUp * 1.7);
+      float stripe = 1.0 - ss(0.2, 0.32, abs(d - 0.5));
+      g = mix(uColA, uColB, stripe) * (0.4 + 0.3 * fres) + uColB * stripe * 0.4 + uColA * fres * 0.35;
+      col = uColC * (0.8 + 0.2 * vUp);
+    } else if (uPat < 34.5) {              // 2.2 星点：一闪一闪的小星点
+      vec2 cell = vec2(vLocal.x * 14.0, vUp * 8.0);
+      vec2 id = floor(cell), f = fract(cell) - 0.5;
+      float rnd2 = hash21(id + uSeed * 17.0);
+      float star = (1.0 - ss(0.04, 0.18, length(f))) * step(0.55, rnd2);
+      float tw = 0.55 + 0.45 * sin(uTime * 2.0 + rnd2 * 40.0);
+      g = uColA * (0.16 + 0.18 * fres) + uColB * star * tw * 1.25 + uColA * fres * 0.3;
+      col = uColC * (0.7 + 0.3 * vUp);
+    } else {                               // 2.2 渐变：双色柔光渐变
+      float t = smoothstep(-0.2, 0.9, vUp) * 0.65 + smoothstep(0.2, 0.9, s) * 0.35;
+      vec3 tone = mix(uColA, uColB, t);
+      float sh = 0.5 + 0.5 * sin(s * 6.0 - uTime * 0.8);
+      g = tone * (0.42 + 0.3 * sh + 0.28 * fres) + uColA * fres * 0.25;
       col = uColC * 0.75;
     }
     col = col * (0.35 + 0.65 * max(dot(N, normalize(vec3(0.3, 1.0, 0.5))), 0.0)) + g;
@@ -1031,7 +1303,7 @@ void main(){
   gl_FragColor = vec4(col, alpha);
 }`;
 
-function makeFishMaterial(sp, U, cols, mut, seed) {
+function makeFishMaterial(sp, U, cols, mut, seed, pat) {
   const c = (cols || sp.cols).map((h) => new THREE.Color(h));
   const ghost = mut === 'ghost', neon = mut === 'neon', gold = mut === 'gold';
   const seeThrough = !!sp.jelly || ghost;
@@ -1039,7 +1311,7 @@ function makeFishMaterial(sp, U, cols, mut, seed) {
     uniforms: {
       uTime: U.uTime, uPhase: { value: 0 }, uAmp: { value: 0.08 }, uTurn: { value: 0 },
       uWave: { value: sp.eel ? 11 : 4.6 }, uW0: { value: sp.eel ? 0.25 : 0 },
-      uKind: { value: sp.kind }, uPat: { value: sp.pat }, uSeed: { value: seed ?? Math.random() },
+      uKind: { value: sp.kind }, uPat: { value: pat ?? sp.pat }, uSeed: { value: seed ?? Math.random() },
       uColA: { value: c[0] }, uColB: { value: c[1] }, uColC: { value: c[2] }, uFloor: U.uB,
       uFlash: { value: 0 }, uSel: { value: 0 },
       uAlpha: { value: (sp.jelly ? 0.85 : 1) * (ghost ? 0.45 : 1) },
@@ -1130,7 +1402,6 @@ export function createFishSystem(scene, U, hooks) {
   // 每个模型自己量一遍：几何体是照自己的比例做的（长吻、帆、触须、尾巴都会把包围盒拉长），
   // 同样写 len: 1.5 的鱼，做出来从 0.43 到 1.59 不等。这里记下 1/最大边长，画的时候乘上去，
   // 让「len」真正等于鱼在缸里占多长（最长的那一维），体型才和数字、和彼此对得上。
-  const geoFit = new Map();
   const fitOf = (g) => {
     const a = g.attributes.position.array;
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -1141,21 +1412,40 @@ export function createFishSystem(scene, U, hooks) {
     const s = Math.max(x1 - x0, y1 - y0);
     return s > 1e-6 ? 1 / s : 1;
   };
-  const geometry = (sp) => {
-    if (!geoCache.has(sp.id)) {
-      const g = sp.kind === 2 ? jellyGeometry() : sp.kind === 1 ? rayGeometry() : sp.kind === 3 ? pufferGeometry() : sp.kind === 4 ? seahorseGeometry() : sp.kind === 5 ? anglerGeometry() : sp.kind === 6 ? mechShellGeometry(sp) : sp.kind === 7 ? mechArmGeometry(sp) : sp.kind === 8 ? mechDroneGeometry() : fishGeometry(sp);
-      geoCache.set(sp.id, g);
-      geoFit.set(sp.id, fitOf(g));
-      sp.fit = geoFit.get(sp.id);                  // 测试里也用得到
+  // 2.2 几何体按「鱼种 + 外形倍率」缓存：同样的鳍型/体型/公母只建一次模型，每条鱼用自己的 fit 缩放
+  const isBaseShape = (sh) => !sh || (sh.tail === 1 && sh.fin === 1 && sh.bulk === 1);
+  const buildGeo = (sp, sh) => {
+    const v = sh || BASE_SHAPE;
+    switch (sp.kind) {
+      case 1: return rayGeometry(v);
+      case 2: return jellyGeometry(v);
+      case 3: return pufferGeometry(v);
+      case 4: return seahorseGeometry(v);
+      case 5: return anglerGeometry(v);
+      case 6: return mechShellGeometry(sp, v);
+      case 7: return mechArmGeometry(sp, v);
+      case 8: return mechDroneGeometry(v);
+      default: return fishGeometry(sh ? shapeSpec(sp, sh) : sp);
     }
-    return geoCache.get(sp.id);
   };
+  function geoBlock(sp, sh) {
+    const base = isBaseShape(sh);
+    const key = base ? `${sp.id}|base` : `${sp.id}|${sh.tail.toFixed(3)}:${sh.fin.toFixed(3)}:${sh.bulk.toFixed(3)}`;
+    let b = geoCache.get(key);
+    if (!b) {
+      const g = buildGeo(sp, base ? null : sh);
+      b = { g, fit: fitOf(g) };
+      geoCache.set(key, b);
+      if (base) sp.fit = b.fit;                    // 测试里也用得到
+    }
+    return b;
+  }
 
   function add(spId, o = {}) {
     const sp = SPECIES.find((s) => s.id === spId) || SPECIES[0];
-    // baseCols are the colours the fish was born with (species colours, or a blend of its
-    // parents'); a mutation is applied on top of them, so a save can store both.
-    const baseCols = Array.isArray(o.cols) && o.cols.length === 3 ? o.cols.slice() : sp.cols;
+    // 2.2 baseCols are the colours the fish was born with (given by its colour genes, or kept
+    // from an old save's cols); a mutation is applied on top of them, in cols = mutCols(baseCols, mut).
+    const hasCols = Array.isArray(o.cols) && o.cols.length === 3;
     const mut = MUTATIONS.some((m) => m.id === o.mut) ? o.mut : null;
     // a save may carry a position that is missing or not a number (JSON has no NaN, it becomes
     // null): anything that is not a finite number gets a fresh spot in the water instead
@@ -1179,7 +1469,7 @@ export function createFishSystem(scene, U, hooks) {
       ox: rnd(-0.9, 0.9), oy: rnd(-0.6, 0.6), oz: rnd(-0.7, 0.7),
       // personality, generation, inherited colours and the relationship fields
       trait: TRAITS.find((t) => t.id === o.tr) || pickTrait(sp),
-      gen: o.gen || 1, baseCols, cols: mutCols(baseCols, mut), mut,
+      gen: o.gen || 1, mut, g: null, baseCols: null, cols: null,
       bond: o.bond || null, partner: null, bondCand: null, bondT: 0,
       bondLv: clamp(Math.floor(o.bl) || 0, 0, CARE.BOND_LEVEL_MAX), bondSecs: 0,          // 默契, earned by time together
       parents: Array.isArray(o.pn) && o.pn.length === 2 ? [String(o.pn[0]), String(o.pn[1])] : null,
@@ -1207,8 +1497,21 @@ export function createFishSystem(scene, U, hooks) {
     // 老存档里已经成鱼又亲近的鱼读回来时补上一个小把戏，不弹提示（还是幼鱼/亚成体的先不补）
     if (!f.trick && stageOf(f) === '成鱼' && f.affection >= LIFE.TRICK_MIN_AFF && trickable(f)) f.trick = trickPick(f).id;
     f.gx = f.x; f.gy = f.y; f.gz = f.z;
-    const mat = makeFishMaterial(sp, U, f.cols, mut);
-    const mesh = new THREE.Mesh(geometry(sp), mat);
+    // 2.2 基因型：存档有 g 用存档；只有旧 cols 就从颜色反推花色；都没有就按 f.seed 抽一份野生基因型
+    // （本地 LCG，不额外消耗 Math.random）。外观由表型决定：配色、花纹、鳍型、体型与公母。
+    let g = parseGenotype(o.g, sp);
+    if (!g) g = hasCols ? genotypeFromCols(sp, o.cols) : (o.fromSave ? defaultGenotype() : rollGenotypeFrom(sp, f.seed));
+    if (dimorphic(sp) && !g.s) g.s = sexFromId(f.id);
+    f.g = g; f.ph = phenotypeOf(g); f.shape = shapeOf(f.ph);
+    f.baseCols = hasCols ? o.cols.slice() : paletteFor(sp, g);
+    f.cols = mutCols(f.baseCols, mut);
+    // 花纹的随机种子（存档字段 sd）：和以前一样在造材质时抽一次，读档时用存下来的值，花纹不会变
+    const matSeed = Number.isFinite(o.sd) ? o.sd : Math.random();
+    f.mseed = matSeed;
+    const mat = makeFishMaterial(sp, U, f.cols, mut, matSeed, patIdFor(sp, f.ph));
+    const block = geoBlock(sp, f.shape);
+    const mesh = new THREE.Mesh(block.g, mat);
+    f.fit = block.fit;
     mesh.frustumCulled = false;
     mesh.renderOrder = sp.jelly || mut === 'ghost' ? 3 : 0;
     scene.add(mesh);
@@ -1249,7 +1552,7 @@ export function createFishSystem(scene, U, hooks) {
 
   function place(f, dt) {
     const L = f.len * sizeOf(f), k = f.sp;
-    const sc = L * (geoFit.get(k.id) || 1) * (f.spawn < 1 ? Math.max(0.001, easeOutBack(clamp(f.spawn, 0, 1))) : 1);
+    const sc = L * (f.fit || 1) * (f.spawn < 1 ? Math.max(0.001, easeOutBack(clamp(f.spawn, 0, 1))) : 1);
     f.mesh.scale.setScalar(sc);
     if (floats(k)) f.mesh.rotation.set(f.vz * 1.2, f.seed * 6, -f.vx * 1.2);
     else if (k.upright) f.mesh.rotation.set(0, -f.heading, 0);
@@ -1994,10 +2297,12 @@ export function createFishSystem(scene, U, hooks) {
   }
   function layEgg(a, b) {
     const sp = Math.random() < 0.5 ? a.sp : b.sp;
+    // 2.2 孟德尔遗传：子代从双亲各拿一条等位基因，卵的颜色就是它将来长成的花色
+    const g = mendelGenotype(a.g, b.g, sp);
     const egg = {
       id: uid(), x: clamp((a.x + b.x) / 2, -IN.X + 0.5, IN.X - 0.5), z: clamp((a.z + b.z) / 2, -IN.Z + 0.5, IN.Z - 0.5),
       t: BREED.HATCH, pulse: 0, sp: sp.id, gen: Math.max(a.gen || 1, b.gen || 1) + 1, a: a.id, b: b.id, an: a.name, bn: b.name,
-      cols: [mixHex(a.baseCols[0], b.baseCols[0], 0.5), mixHex(a.baseCols[1], b.baseCols[1], 0.5), Math.random() < 0.5 ? a.baseCols[2] : b.baseCols[2]],
+      g, cols: paletteFor(sp, g),
     };
     eggMesh(egg);
     eggs.push(egg);
@@ -2020,7 +2325,12 @@ export function createFishSystem(scene, U, hooks) {
     const pn = [egg.an || (a && a.name) || '', egg.bn || (b && b.name) || ''];
     // 2.0 记住爸妈的鱼 id，孵出来后好跟在它们身后（旧存档的蛋没有 a/b 就不传）
     const pi = egg.a && egg.b ? [egg.a, egg.b] : undefined;
-    const baby = add(egg.sp, { x: egg.x, y: IN.Y0 + 0.6, z: egg.z, gr: 0, sat: 80, aff: 20, gen: egg.gen, cols: egg.cols, mut, tr, inherited: inherit, pn: pn[0] && pn[1] ? pn : null, pi });
+    // 2.2 旧存档的蛋没有 g：从蛋的颜色反推花色基因，颜色仍然是蛋的颜色
+    const sp = SPECIES.find((s) => s.id === egg.sp) || SPECIES[0];
+    const g = parseGenotype(egg.g, sp) || (Array.isArray(egg.cols) ? genotypeFromCols(sp, egg.cols) : rollGenotype(sp));
+    if (dimorphic(sp) && !g.s) g.s = sexFromId(egg.id);
+    const cols = Array.isArray(egg.cols) ? egg.cols : paletteFor(sp, g);
+    const baby = add(egg.sp, { x: egg.x, y: IN.Y0 + 0.6, z: egg.z, gr: 0, sat: 80, aff: 20, gen: egg.gen, g, cols, mut, tr, inherited: inherit, pn: pn[0] && pn[1] ? pn : null, pi });
     removeEgg(egg);
     hooks.onHatch?.(baby, egg);
     return baby;
@@ -2034,7 +2344,7 @@ export function createFishSystem(scene, U, hooks) {
       if (e.t <= 0) hatch(e);
     }
   }
-  const serializeEggs = () => eggs.map((e) => ({ id: e.id, x: +e.x.toFixed(3), z: +e.z.toFixed(3), t: Math.round(e.t), sp: e.sp, gen: e.gen, cols: e.cols, a: e.a, b: e.b, an: e.an, bn: e.bn }));
+  const serializeEggs = () => eggs.map((e) => ({ id: e.id, x: +e.x.toFixed(3), z: +e.z.toFixed(3), t: Math.round(e.t), sp: e.sp, gen: e.gen, g: genotypeStr(e.g), cols: e.cols, a: e.a, b: e.b, an: e.an, bn: e.bn }));
   function loadEggs(list) {
     for (const e of [...eggs]) removeEgg(e);
     for (const o of list || []) {
@@ -2121,15 +2431,17 @@ export function createFishSystem(scene, U, hooks) {
   // nothing non-finite is ever written out: a save with a null coordinate would come back as a
   // fish that cannot be placed
   const r = (v, n, d = 0) => (Number.isFinite(v) ? +v.toFixed(n) : d);
+  const sameCols = (a, b) => !!a && !!b && a.length === b.length && a.every((v, i) => String(v).toLowerCase() === String(b[i]).toLowerCase());
   const serialize = () => fishes.map((f) => ({
     id: f.id, sp: f.sp.id, name: f.name, x: r(f.x, 3), y: r(f.y, 3), z: r(f.z, 3), h: r(f.heading, 3),
     sat: r(f.satiety, 1, 72), aff: r(f.affection, 1), gr: r(f.growth, 3), born: f.born, len: r(f.len, 3, 0.6),
     tr: f.trait.id, gen: f.gen, mut: f.mut || undefined, bond: f.bond || undefined, bl: f.bondLv || undefined, pn: f.parents || undefined, ba: f.breedAt || undefined, tk: f.trick || undefined, lk: f.locked || undefined,
     fav: f.fav || undefined,
     ac: f.acc || undefined, pi: f.parentIds || undefined,
-    cols: f.baseCols !== f.sp.cols ? f.baseCols : undefined,
+    g: genotypeStr(f.g), sd: r(f.mseed, 4),
+    cols: sameCols(f.baseCols, f.sp.cols) ? undefined : f.baseCols,
   }));
-  const load = (list) => { for (const o of list || []) if (SPECIES.some((s) => s.id === o.sp)) add(o.sp, { ...o, instant: true }); };
+  const load = (list) => { for (const o of list || []) if (SPECIES.some((s) => s.id === o.sp)) add(o.sp, { ...o, instant: true, fromSave: true }); };
 
   // 图鉴预览：临时拼出一条鱼（可带变异）交给主线程，用同一套着色器渲成卡片缩略图。
   // 几何体是缓存共享的，只有材质是新的，用完由调用方 dispose。
@@ -2144,10 +2456,19 @@ export function createFishSystem(scene, U, hooks) {
     mat.uniforms.uPhase.value = 0.9;
     mat.uniforms.uAmp.value = sp.eel ? 0.1 : 0.07;
     mat.uniforms.uGlow.value = 0.75;
-    const mesh = new THREE.Mesh(geometry(sp), mat);
+    const mesh = new THREE.Mesh(geoBlock(sp, null).g, mat);
     mesh.frustumCulled = false;
     return { sp, mesh, mat, mut: mid };
   }
 
-  return { fishes, eggs, add, remove, clear, update, pet, serialize, load, serializeEggs, loadEggs, layEgg, breedNow, canBreed, canLead, showSprite, offline, anyHungry, greet, trySocial, startCuddle, startNap, startDecorUse, startLure, startTrick, cheer, previewMesh, speedOf, pickTrait, setAccessory, rescues: () => rescued, mended: () => mended, setTankHeight };
+  // 2.2 鱼卡上的外观 / 基因 / 后代预测
+  const appearance = (f) => (f && f.g ? appearText(f.sp, f.g) : '');
+  const geneText = (f) => (f && f.g ? genesText(f.sp, f.g) : '');
+  const genetics = {
+    GENES, APPEAR, dimorphic, parseGenotype, genotypeStr, defaultGenotype, rollGenotype, rollGenotypeFrom, mendelGenotype,
+    phenotypeOf, phenotype: phenotypeOf, shapeOf, patIdFor, patternApplies, genotypeFromCols, paletteFor, allelePalette,
+    appearText, genesText, breedPreview, sexFromId, prngFromSeed,
+  };
+
+  return { fishes, eggs, add, remove, clear, update, pet, serialize, load, serializeEggs, loadEggs, layEgg, breedNow, canBreed, canLead, showSprite, offline, anyHungry, greet, trySocial, startCuddle, startNap, startDecorUse, startLure, startTrick, cheer, previewMesh, speedOf, pickTrait, setAccessory, rescues: () => rescued, mended: () => mended, setTankHeight, appearance, geneText, breedPreview, genetics };
 }

@@ -118,12 +118,17 @@ export function createUI(cb) {
       wid('bGr', d.gr); txt('vGr', Math.round(d.gr) + '%');
       const [stage, stageTip] = splitStage(d.ability);
       const rows = [tl('性格', d.trait, d.traitTip), tl('习性', d.habit, d.habitTip), tl('游速', d.speed, d.speedTip)];
+      if (d.appear) rows.push(tl('外观', d.appear));
+      if (d.genes) rows.push(tl('基因', d.genes));
       if (d.fav) rows.push(tl('心头好', d.fav, d.favHere ? '就在缸里，会更常去找它玩' : '缸里还没有，摆上它会多去找它玩'));
       if (d.bond) rows.push(tl('伙伴', d.bond, `默契 ${'★'.repeat(d.bondLv)}${'☆'.repeat(3 - d.bondLv)}`));
       if (d.parents) rows.push(tl('父母', d.parents.join(' × ')));
       if (d.kids) rows.push(tl('子女', `${d.kids} 条`));
       rows.push(tl('把戏', d.trick || '还没学会', d.trickTip));
       rows.push(tl('阶段', stage, stageTip), tl('繁殖', d.breed));
+      if (d.mendel) {                              // 2.2 孟德尔遗传：和伙伴的后代外观预测
+        rows.push(`<div class="mdl"><b>后代预测（和 ${esc(d.mendel.partner)}）</b>${d.mendel.lines.map((l) => `<div><i>${esc(l.k)}</i><span>${esc(l.v)}</span></div>`).join('')}</div>`);
+      }
       html('iTrait', rows.join(''));
       // 2.0 鱼的饰品：一排小按钮，戴哪件就亮哪件
       const accHtml = `<div class="acclbl">饰品</div><div class="accrow">${[''].concat(ACCESSORIES.map((a) => a.id)).map((id) => {
@@ -168,7 +173,7 @@ export function createUI(cb) {
     const tankGrp = tk ? `<div class="grp"><label>鱼缸</label><div class="tankinfo">现在是 <b>${tk.name}</b> · ${tk.size.join(' × ')}<br>最多 ${tk.fish} 条鱼 · ${tk.decor} 件装饰${tk.next ? `<br>下一缸 <b>${tk.next.name}</b> · ${tk.next.size.join(' × ')} · 最多 ${tk.next.fish} 条鱼 / ${tk.next.decor} 件装饰` : '<br>已经是最大的缸了'}</div></div>` : '';
     const upBtn = tk && tk.next ? `<button data-act="upgradeTank" data-confirm="1" data-label="升级鱼缸 · ${tk.next.price}">升级鱼缸 · ${tk.next.price}</button>` : '';
     const kb = sv.size ? (sv.size / 1024).toFixed(1) : '0.0';
-    const about = `<div class="grp"><label>关于</label><div class="tankinfo" id="setAbout">赛博鱼缸 <b>v${esc(sv.version || '2.1')}</b> · 图鉴 鱼 ${sv.spGot ?? 0}/${sv.spTotal ?? 0} · 装饰 ${sv.decorGot ?? 0}/${sv.decorTotal ?? 0} · 变异 ${sv.mutGot ?? 0}/${sv.mutTotal ?? 0} · 组合 ${sv.comboGot ?? 0}/${sv.comboTotal ?? 0}<br>存档 ${kb} KB${sv.backupAt ? ` · 上次备份 ${when}` : ''}<br>2.1 调优：7 种习性、7 种性格（新增 好奇、淘气）、游速分档更分明，各类随缘事件更少更安静<br>2.0 新增：鱼的小饰品、缸里寻宝、水族乐队、留影相框贴纸、漂流瓶、鱼缸访客、送朋友一条鱼、夜晚模式与节日主题、家谱与节目单<br>1.9 美化：玻璃水线、浮游光尘、焦散光纹、饥饿气泡与新界面细节<br>1.8 新增：逗鱼光点笔、八音盒、装饰组合彩蛋、每条鱼的心头好</div></div>`;
+    const about = `<div class="grp"><label>关于</label><div class="tankinfo" id="setAbout">赛博鱼缸 <b>v${esc(sv.version || '2.2')}</b> · 图鉴 鱼 ${sv.spGot ?? 0}/${sv.spTotal ?? 0} · 装饰 ${sv.decorGot ?? 0}/${sv.decorTotal ?? 0} · 变异 ${sv.mutGot ?? 0}/${sv.mutTotal ?? 0} · 组合 ${sv.comboGot ?? 0}/${sv.comboTotal ?? 0}<br>存档 ${kb} KB${sv.backupAt ? ` · 上次备份 ${when}` : ''}<br>2.2 新增：每条鱼的花色（6 种）、花纹（6 种）、鳍型与体型（各 3 档）随机组合，5 种鱼有公母二态；孟德尔遗传繁育，鱼卡里能看外观、基因型和后代预测<br>2.1 调优：7 种习性、7 种性格（新增 好奇、淘气）、游速分档更分明，各类随缘事件更少更安静<br>2.0 新增：鱼的小饰品、缸里寻宝、水族乐队、留影相框贴纸、漂流瓶、鱼缸访客、送朋友一条鱼、夜晚模式与节日主题、家谱与节目单<br>1.9 美化：玻璃水线、浮游光尘、焦散光纹、饥饿气泡与新界面细节<br>1.8 新增：逗鱼光点笔、八音盒、装饰组合彩蛋、每条鱼的心头好</div></div>`;
     $('settings').innerHTML = `
       <div class="hd"><b>设置</b><button class="x" data-act="closeSet" title="关闭">✕</button></div>
       <div class="grp"><label>主题</label>${seg('theme', Object.entries(THEMES).map(([k, t]) => [k, t.name]))}</div>

@@ -101,6 +101,56 @@ export const HABITS = {
   drift: { name: '漂浮', tip: '顺着水流慢慢漂，上下起伏，不爱凑热闹', toy: 0, decor: 0.9, music: 0.9, lure: 0, cuddle: 0.65, nap: 0.6, trick: 0.7, bond: 0.5, roam: 0.85, pace: 1.15, y: [0.15, 1] },
 };
 
+// ── 2.2 外观基因：孟德尔遗传（纯外观，不影响数值、成长或卖价）
+// 每个基因座有两条等位基因：花色 c 和花纹 p 是复等位系列（排在前面的显性，排在前面的那条
+// 表现出来），鳍型 f 和体型 b 是不完全显性（杂合子表现为中间款），公母 s 只有有公母差别的
+// 鱼种才有（母 XX、公 XY）。每条鱼从爸妈那里各拿一条等位基因，不同基因座之间自由组合。
+// 每个等位基因的 w 是野生个体（鱼店、漂流瓶等）抽到它的权重。
+export const GENES = {
+  color: {
+    name: '花色', key: 'c', tip: '决定整条鱼的配色：显性的那条会表现出来，隐性的会悄悄传给下一代',
+    alleles: [
+      { id: 'C', name: '原色', tip: '这个鱼种本来的配色，显性', w: 0.24 },
+      { id: 'W', name: '暖霞', tip: '偏暖的霞光色，对冷雾 / 月白 / 墨染 / 换彩显性', w: 0.17 },
+      { id: 'K', name: '冷雾', tip: '偏冷的雾青色，对月白 / 墨染 / 换彩显性', w: 0.17 },
+      { id: 'M', name: '月白', tip: '浅淡的月白色，对墨染 / 换彩显性', w: 0.15 },
+      { id: 'D', name: '墨染', tip: '浓一些的墨色，对换彩显性', w: 0.14 },
+      { id: 'S', name: '换彩', tip: '主色和辅色互换，最隐性：两条都带才会出现', w: 0.13 },
+    ],
+  },
+  pattern: {
+    name: '花纹', key: 'p', tip: '决定身上的纹样（机械体、水母和鳐鱼保持原来的纹路）',
+    alleles: [
+      { id: 'P', name: '原花纹', tip: '这个鱼种本来的纹样，显性', w: 0.36 },
+      { id: 'O', name: '波点', tip: '圆圆的波点，对环带 / 斜纹 / 星点 / 渐变显性', w: 0.15 },
+      { id: 'B', name: '环带', tip: '一圈圈环带，对斜纹 / 星点 / 渐变显性', w: 0.13 },
+      { id: 'I', name: '斜纹', tip: '斜斜的条纹，对星点 / 渐变显性', w: 0.13 },
+      { id: 'T', name: '星点', tip: '一闪一闪的小星点，对渐变显性', w: 0.12 },
+      { id: 'G', name: '渐变', tip: '双色柔光渐变，最隐性', w: 0.11 },
+    ],
+  },
+  fin: {
+    name: '鳍型', key: 'f', tip: '决定尾鳍和背鳍的大小：大尾大帆、标准、小尾短帆（不完全显性）',
+    alleles: [
+      { id: 'F', name: '大尾大帆', tip: '尾鳍和背鳍都更大更长', w: 0.5 },
+      { id: 'f', name: '小尾短帆', tip: '尾鳍和背鳍都小巧一些', w: 0.5 },
+    ],
+  },
+  body: {
+    name: '体型', key: 'b', tip: '决定身材：圆润、匀称、修长（不完全显性）',
+    alleles: [
+      { id: 'B', name: '圆润', tip: '身子更圆更饱满', w: 0.5 },
+      { id: 'b', name: '修长', tip: '身子更细长', w: 0.5 },
+    ],
+  },
+};
+export const APPEAR = {
+  // 有公母差别的鱼种：公鱼鳍更长、尾巴更大、颜色更艳，母鱼小巧柔和一些（纯外观）
+  DIMORPHIC: ['betta', 'guppy', 'phoenix', 'mandarin', 'lion'],
+  FIN_MID: '标准', BODY_MID: '匀称',
+  SEX: { X: '小母鱼', Y: '小公鱼' },
+};
+
 // Two fish that stay close for a while become 伙伴; a pair of adult fish that like each other
 // and are close together lay an egg.
 export const BOND = { RANGE: 1.6, SECS: 45 };
@@ -142,7 +192,7 @@ export const CODEX_SETS = [
   { id: 'all', kind: 'all', name: '全图鉴', reward: 300 },
 ];
 
-export const APP = { version: '2.1' };
+export const APP = { version: '2.2' };
 
 // Rare individuals. A mutation changes the look (and the price), never the behaviour.
 // rarity: 0 普通, 1 稀有, 2 史诗 (shown on the codex card and used to weight the roll).

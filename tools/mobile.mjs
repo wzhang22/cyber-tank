@@ -354,10 +354,11 @@ await sleep(200);
 bad = await fits(page);
 const cardRows = await page.evaluate(() => ({
   rows: document.querySelectorAll('#iTrait .tl').length,
+  text: document.getElementById('iTrait')?.textContent || '',
   price: document.getElementById('iPrice')?.textContent || '',
   pet: document.getElementById('iPet')?.textContent || '',
 }));
-check('the fish card with its new rows fits the phone screen', bad.length === 0 && cardRows.rows >= 3 && /基础 \d+/.test(cardRows.price), `${JSON.stringify(cardRows)} ${bad.join(' | ')}`);
+check('the fish card with its new rows fits the phone screen', bad.length === 0 && cardRows.rows >= 3 && /基础 \d+/.test(cardRows.price) && /外观/.test(cardRows.text) && /基因/.test(cardRows.text), `${JSON.stringify({ ...cardRows, text: cardRows.text.slice(0, 100) })} ${bad.join(' | ')}`);
 // 锁定 / 解锁 on the phone
 await page.tap('#info [data-act="lock"]');
 await sleep(200);
@@ -507,7 +508,7 @@ const set15 = await page.evaluate(() => {
   const vr = v ? v.getBoundingClientRect() : null, ar = about ? about.getBoundingClientRect() : null;
   return { vol: !!v, volW: vr ? vr.width : 0, about: about ? about.textContent : '', aboutW: ar ? ar.right <= innerWidth + 0.5 && ar.left >= -0.5 : false, W: innerWidth };
 });
-check('settings shows the volume slider and the 关于 block on the phone', set15.vol && set15.volW > 40 && /v2\.1/.test(set15.about) && /2\.1 调优/.test(set15.about) && /浮游光尘/.test(set15.about) && /八音盒/.test(set15.about) && /图鉴/.test(set15.about) && /存档/.test(set15.about) && set15.aboutW, JSON.stringify(set15));
+check('settings shows the volume slider and the 关于 block on the phone', set15.vol && set15.volW > 40 && /v2\.2/.test(set15.about) && /2\.2 新增/.test(set15.about) && /孟德尔/.test(set15.about) && /2\.1 调优/.test(set15.about) && /浮游光尘/.test(set15.about) && /八音盒/.test(set15.about) && /图鉴/.test(set15.about) && /存档/.test(set15.about) && set15.aboutW, JSON.stringify(set15));
 await page.evaluate(() => { const v = document.getElementById('setVol'); v.value = '30'; v.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(150);
 const volPhone = await page.evaluate(() => ({ vol: window.__tank.audio().vol, label: document.getElementById('setVolV').textContent }));

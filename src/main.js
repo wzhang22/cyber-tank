@@ -6,7 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { T, IN, THEMES, MODES, LIMITS, CARE, ECON, BREED, MUTATIONS, rollMutation, LIFE, TRAITS, HABITS, TRICKS, PLAY, TANKS, setTankTier, CODEX_SETS, APP, SHOW, GADGET, MOOD, SCENES, TREATS, TOYS, LURE, MUSIC, FAV, COMBOS, COMBO, ACCESSORIES, HUNT, BAND, BOTTLE, VISITORS, VISIT, PHOTO } from './world.js';
+import { T, IN, THEMES, MODES, LIMITS, CARE, ECON, BREED, MUTATIONS, rollMutation, LIFE, TRAITS, HABITS, GENES, APPEAR, TRICKS, PLAY, TANKS, setTankTier, CODEX_SETS, APP, SHOW, GADGET, MOOD, SCENES, TREATS, TOYS, LURE, MUSIC, FAV, COMBOS, COMBO, ACCESSORIES, HUNT, BAND, BOTTLE, VISITORS, VISIT, PHOTO } from './world.js';
 import { clamp, damp, rnd, pick, uid, TAU, lerp } from './util.js';
 import { createTank } from './tank.js';
 import { createFishSystem, SPECIES, stageOf, levelOf, sizeOf } from './fish.js';
@@ -320,12 +320,15 @@ function start() {
       const pack = state.leader === s && s.leadN ? ` · 带 ${s.leadN} 条小鱼 亲密 +${Math.round(s.leadBonus * 100)}%` : '';
       const favDef = s.fav ? DECOR.find((x) => x.id === s.fav) : null;
       const hb = HABITS[s.sp.habit] || HABITS.roam, spd = speedInfo(s);
+      const ml = s.partner ? fishSys.breedPreview(s, s.partner) : null;
       return {
         kind: 'fish', spName: s.sp.name, stage: stageOf(s), sat: s.satiety, aff: s.affection,
         gr: clamp((s.growth / s.sp.growMax) * 100, 0, 100), level: levelOf(s),
         buff: buffText(s.buff || NO_BUFF) + lead + pack, follow: cam.follow === s,
         trait: s.trait.name, traitTip: s.trait.tip, gen: s.gen || 1, mut: s.mut ? mutName(s.mut) : '',
         habit: hb.name, habitTip: hb.tip, speed: spd.name, speedTip: spd.tip,
+        appear: fishSys.appearance(s), genes: fishSys.geneText(s),
+        mendel: ml && ml.length ? { partner: s.partner.name, lines: ml } : null,
         bond: s.partner ? s.partner.name : '', bondLv: s.partner ? Math.min(s.bondLv, s.partner.bondLv) : 0,
         parents: s.gen > 1 && s.parents ? s.parents : null,
         fav: favDef ? favDef.name : '', favHere: !!(favDef && decorSys.items.some((d) => d.t === favDef.id)),
@@ -2747,7 +2750,7 @@ function start() {
   // hooks for the automated tests (tools/*.mjs)
   window.__tank = {
     ready: true, state, cam, U, renderer, scene, camera, composer, bloom, cyber, attractor, idle, preview, species: SPECIES, life: LIFE,
-    traitCfg: TRAITS, habitCfg: HABITS,
+    traitCfg: TRAITS, habitCfg: HABITS, geneCfg: GENES, appearCfg: APPEAR,
     addFish: (sp, o) => fishSys.add(sp, o), addDecor: (t, o) => decorSys.add(t, o),
     feed: (x, z, n) => fx.dropFood(x, z, n), frame, save, snapshot, seedDefault, newGame, applySave, applyOffline, restoreBackup,
     applyTank, upgradeTank, tankState, tanks: TANKS,

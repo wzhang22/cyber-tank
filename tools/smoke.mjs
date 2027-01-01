@@ -1251,10 +1251,11 @@ const ten2 = await page.evaluate(() => {
     return { x: x1 - x0, y: y1 - y0 };
   };
   const parts = (f) => [...new Set(Array.from(f.mesh.geometry.attributes.aPart.array))].sort((a, b) => a - b);
-  // ── the body plans
+  // ── the body plans (2.2 起外形会随机，这里固定中性基因型比较各鱼种本来的身形)
   const body = {};
+  const NEUTRAL = { g: { c: 'CC', p: 'PP', f: 'Ff', b: 'Bb' } };
   for (const id of ['sword', 'sail', 'guppy', 'catfish', 'salamander', 'mech-crab', 'mech-turtle', 'mech-octopus', 'mech-jelly', 'mech-drone', 'flying', 'dragon']) {
-    const f = mk(id);
+    const f = mk(id, NEUTRAL);
     body[id] = { box: box(f), parts: parts(f), verts: f.mesh.geometry.attributes.position.count, kind: f.mat.uniforms.uKind.value, pat: f.sp.pat };
   }
   const water = t.tankState().size[1] - 0.5;
@@ -2043,7 +2044,7 @@ const set0 = await page.evaluate(() => {
 });
 check('1.5 settings gains a volume slider, an ambience switch and an 关于 block',
   set0.hasVol && set0.vol === String(Math.round(set0.settings.soundVol * 100)) && set0.label === set0.vol + '%'
-  && set0.ambient && /v2\.1/.test(set0.about) && /2\.1 调优/.test(set0.about) && /习性/.test(set0.about) && /浮游光尘/.test(set0.about) && /八音盒/.test(set0.about) && /图鉴/.test(set0.about) && /组合 \d+\/8/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
+  && set0.ambient && /v2\.2/.test(set0.about) && /2\.2 新增/.test(set0.about) && /孟德尔/.test(set0.about) && /2\.1 调优/.test(set0.about) && /习性/.test(set0.about) && /浮游光尘/.test(set0.about) && /八音盒/.test(set0.about) && /图鉴/.test(set0.about) && /组合 \d+\/8/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
   JSON.stringify({ ...set0, audio: set0.audio }));
 await page.evaluate(() => { const el = document.getElementById('setVol'); el.value = '35'; el.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(200);
@@ -3905,6 +3906,269 @@ check('2.1 every special little event is noticeably rarer, and the help explains
   && freq21.traits.playful.trick > 1.4 && freq21.traits.playful.bond > 1.2
   && freq21.help.habit && freq21.help.traits && freq21.help.freq,
   JSON.stringify(freq21));
+
+// ════════════════════════════════════════════════════════════════════════════
+// 2.2：外观随机（花色 / 花纹 / 鳍型 / 体型 / 公母二态）与孟德尔遗传
+// ════════════════════════════════════════════════════════════════════════════
+
+// ── 基因表、显性顺序、表型与文字
+const genes22 = await page.evaluate(() => {
+  const t = window.__tank, G = t.fishSys.genetics, gcfg = t.geneCfg, acfg = t.appearCfg, out = {};
+  out.cfg = {
+    loci: Object.keys(gcfg).join(','),
+    counts: ['color', 'pattern', 'fin', 'body'].map((k) => gcfg[k].alleles.length).join(','),
+    weights: ['color', 'pattern', 'fin', 'body'].map((k) => +gcfg[k].alleles.reduce((s, a) => s + a.w, 0).toFixed(3)).join(','),
+    alleles: ['color', 'pattern', 'fin', 'body'].map((k) => gcfg[k].alleles.map((a) => a.id).join('')).join(','),
+    tips: ['color', 'pattern', 'fin', 'body'].every((k) => gcfg[k].name && gcfg[k].tip && gcfg[k].alleles.every((a) => a.name && a.tip)),
+    dimorphic: acfg.DIMORPHIC.slice().sort().join(','), finMid: acfg.FIN_MID, bodyMid: acfg.BODY_MID, sex: [acfg.SEX.X, acfg.SEX.Y].join(','),
+  };
+  const koi = t.species.find((s) => s.id === 'koi'), betta = t.species.find((s) => s.id === 'betta');
+  // 存档格式：字符串 / 对象 / 数组都能读，一对等位总把显性排在前面
+  const p1 = G.parseGenotype('WC|OP|fF|Bb|YX', betta);
+  const p2 = G.parseGenotype({ c: ['C', 'W'], p: ['B', 'O'], f: ['f', 'F'], b: ['b', 'B'], s: 'XY' }, koi);
+  const p3 = G.parseGenotype(['WS', 'GB', 'FF', 'bb', 'XX'], betta);
+  const p4 = G.parseGenotype('CWPOfFBb', koi);
+  out.parse = { p1: G.genotypeStr(p1), p2: G.genotypeStr(p2), p3: G.genotypeStr(p3), p4: G.genotypeStr(p4), koiS: p2.s || null, def: G.genotypeStr(G.defaultGenotype()), bad: G.parseGenotype('nope', koi), junk: G.parseGenotype({ c: 'XZ', p: '??', f: 'qq', b: '' }, koi) && G.genotypeStr(G.parseGenotype({ c: 'XZ', p: '??', f: 'qq', b: '' }, koi)) };
+  const ph = (g) => { const x = G.phenotypeOf(G.parseGenotype(g, betta)); return [x.color, x.pattern, x.fin, x.body, x.sex || '-'].join('/'); };
+  out.pheno = {
+    ws: ph({ c: 'WS', p: 'GB', f: 'Ff', b: 'Bb' }), cc: ph({ c: 'CC', p: 'PP', f: 'FF', b: 'BB' }),
+    ss: ph({ c: 'SS', p: 'TG', f: 'ff', b: 'bb' }), xs: ph({ c: 'CW', p: 'PO', f: 'Ff', b: 'Bb', s: 'XX' }),
+  };
+  out.names = {
+    koiC: G.appearText(koi, G.parseGenotype({ c: 'WS', p: 'OB', f: 'FF', b: 'bb' }, koi)),
+    bettaM: G.appearText(betta, G.parseGenotype({ c: 'CW', p: 'PP', f: 'Ff', b: 'Bb', s: 'XY' }, betta)),
+    bettaF: G.appearText(betta, G.parseGenotype({ c: 'CW', p: 'PP', f: 'Ff', b: 'Bb', s: 'XX' }, betta)),
+    koiGenes: G.genesText(koi, G.parseGenotype('CWPOfFBb', koi)),
+    bettaGenes: G.genesText(betta, G.parseGenotype('CW|PO|Ff|Bb|XY', betta)),
+    dim: ['betta', 'guppy', 'phoenix', 'mandarin', 'lion', 'koi', 'neon', 'ray'].map((id) => `${id}:${G.dimorphic(id)}`).join(','),
+  };
+  return out;
+});
+check('2.2 four loci of appearance genes with allele tables, dominance order and phenotype names',
+  genes22.cfg.loci === 'color,pattern,fin,body' && genes22.cfg.counts === '6,6,2,2' && genes22.cfg.weights === '1,1,1,1'
+  && genes22.cfg.alleles === 'CWKMDS,POBITG,Ff,Bb' && genes22.cfg.tips
+  && genes22.cfg.dimorphic === 'betta,guppy,lion,mandarin,phoenix' && genes22.cfg.finMid === '标准' && genes22.cfg.bodyMid === '匀称' && genes22.cfg.sex === '小母鱼,小公鱼'
+  && genes22.parse.p1 === 'CW|PO|Ff|Bb|XY' && genes22.parse.p2 === 'CW|OB|Ff|Bb' && genes22.parse.p2 && genes22.parse.koiS === null
+  && genes22.parse.p3 === 'WS|BG|FF|bb|XX' && genes22.parse.p4 === 'CW|PO|Ff|Bb' && genes22.parse.def === 'CC|PP|Ff|Bb'
+  && genes22.parse.bad === null && genes22.parse.junk === 'CC|PP|Ff|Bb'
+  && genes22.pheno.ws === 'W/B/mid/mid/-' && genes22.pheno.cc === 'C/P/big/round/-'
+  && genes22.pheno.ss === 'S/T/small/slim/-' && genes22.pheno.xs === 'C/P/mid/mid/f'
+  && genes22.names.koiC === '暖霞 · 波点 · 大尾大帆 · 修长' && genes22.names.bettaM === '小公鱼 · 原色 · 原花纹 · 标准 · 匀称' && genes22.names.bettaF === '小母鱼 · 原色 · 原花纹 · 标准 · 匀称'
+  && genes22.names.koiGenes === '花色 CW · 花纹 PO · 鳍型 Ff · 体型 Bb' && genes22.names.bettaGenes === '花色 CW · 花纹 PO · 鳍型 Ff · 体型 Bb · 公母 XY'
+  && genes22.names.dim === 'betta:true,guppy:true,phoenix:true,mandarin:true,lion:true,koi:false,neon:false,ray:false',
+  JSON.stringify(genes22));
+
+// ── 孟德尔分离比：3:1（复等位显性）、1:2:1（不完全显性）、1:1（公母）、自由组合
+const mendel22 = await page.evaluate(() => {
+  const t = window.__tank, G = t.fishSys.genetics, real = Math.random;
+  const koi = t.species.find((s) => s.id === 'koi'), betta = t.species.find((s) => s.id === 'betta');
+  let sd = 20260222;
+  Math.random = () => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return sd / 4294967296; };
+  const count = (n, sp, ga, gb) => {
+    const c = { c: {}, p: {}, f: {}, b: {}, s: {} };
+    for (let i = 0; i < n; i++) {
+      const g = G.mendelGenotype(ga, gb, sp), ph = G.phenotypeOf(g);
+      c.c[ph.color] = (c.c[ph.color] || 0) + 1; c.p[ph.pattern] = (c.p[ph.pattern] || 0) + 1;
+      c.f[ph.fin] = (c.f[ph.fin] || 0) + 1; c.b[ph.body] = (c.b[ph.body] || 0) + 1;
+      if (ph.sex) c.s[ph.sex] = (c.s[ph.sex] || 0) + 1;
+      if (ph.color === 'W' && ph.pattern === 'O') c.wo = (c.wo || 0) + 1;
+    }
+    return c;
+  };
+  const N = 4000;
+  const a = count(N, koi, { c: 'WS', p: 'OB', f: 'Ff', b: 'Bb' }, { c: 'WS', p: 'OB', f: 'Ff', b: 'Bb' });
+  const b = count(N, betta, { c: 'CC', p: 'PP', f: 'FF', b: 'BB', s: 'XY' }, { c: 'CC', p: 'PP', f: 'FF', b: 'BB', s: 'XX' });
+  const c1 = count(1000, koi, { c: 'WS', p: 'PP', f: 'Ff', b: 'Bb' }, { c: 'SS', p: 'PP', f: 'Ff', b: 'Bb' });
+  // 纯合子只给一种配子
+  const h = G.mendelGenotype({ c: 'WW', p: 'OO', f: 'FF', b: 'bb' }, { c: 'WW', p: 'OO', f: 'FF', b: 'bb' }, koi);
+  Math.random = real;
+  const r = (o, k) => +(o[k] / N).toFixed(3);
+  return {
+    color: { W: r(a.c, 'W'), S: r(a.c, 'S'), n: Object.keys(a.c).length },
+    pattern: { O: r(a.p, 'O'), B: r(a.p, 'B'), n: Object.keys(a.p).length },
+    fin: { big: r(a.f, 'big'), mid: r(a.f, 'mid'), small: r(a.f, 'small') },
+    body: { round: r(a.b, 'round'), mid: r(a.b, 'mid'), slim: r(a.b, 'slim') },
+    sex: { m: r(b.s, 'm'), f: r(b.s, 'f') }, koiSex: Object.keys(a.s).length,
+    joint: r(a, 'wo'),
+    cross: { W: +(c1.c.W / 1000).toFixed(3), S: +(c1.c.S / 1000).toFixed(3) },
+    homo: G.genotypeStr(h),
+  };
+});
+check('2.2 Mendel holds: dominant 3:1, incomplete 1:2:1, sex 1:1, loci assort independently and pure lines breed true',
+  Math.abs(mendel22.color.W - 0.75) < 0.03 && Math.abs(mendel22.color.S - 0.25) < 0.03 && mendel22.color.n === 2
+  && Math.abs(mendel22.pattern.O - 0.75) < 0.03 && Math.abs(mendel22.pattern.B - 0.25) < 0.03 && mendel22.pattern.n === 2
+  && Math.abs(mendel22.fin.big - 0.25) < 0.03 && Math.abs(mendel22.fin.mid - 0.5) < 0.03 && Math.abs(mendel22.fin.small - 0.25) < 0.03
+  && Math.abs(mendel22.body.round - 0.25) < 0.03 && Math.abs(mendel22.body.mid - 0.5) < 0.03 && Math.abs(mendel22.body.slim - 0.25) < 0.03
+  && Math.abs(mendel22.sex.m - 0.5) < 0.04 && Math.abs(mendel22.sex.f - 0.5) < 0.04 && mendel22.koiSex === 0
+  && Math.abs(mendel22.joint - 0.5625) < 0.035
+  && Math.abs(mendel22.cross.W - 0.5) < 0.05 && Math.abs(mendel22.cross.S - 0.5) < 0.05
+  && mendel22.homo === 'WW|OO|FF|bb',
+  JSON.stringify(mendel22));
+
+// ── 每条鱼的外观：配色、花纹 shader、鳍型 / 体型几何、公母二态、野生分布、存读档与旧存档 / 旧蛋
+const appear22 = await page.evaluate(() => {
+  const t = window.__tank, G = t.fishSys.genetics, out = {};
+  const env = { food: [], decor: [], attractor: { active: false }, chasers: 0, leader: null, camera: t.camera };
+  const saved = t.fish.slice();
+  const add = (sp, o = {}) => t.addFish(sp, { x: 0, y: 3, z: 0, gr: 999, instant: true, aff: 0, sat: 100, ...o });
+  t.fish.length = 0;
+  const koi = t.species.find((s) => s.id === 'koi'), betta = t.species.find((s) => s.id === 'betta');
+  const a = add('koi', { g: { c: 'WS', p: 'OB', f: 'FF', b: 'bb' } });
+  const a2 = add('koi', { g: { c: 'WS', p: 'OB', f: 'FF', b: 'bb' } });
+  const d = add('koi', { g: { c: 'SS', p: 'GB', f: 'ff', b: 'BB' } });
+  const e = add('koi', { g: { c: 'CC', p: 'PP', f: 'Ff', b: 'Bb' } });
+  out.koi = {
+    g: G.genotypeStr(a.g), ph: a.ph, shape: a.shape, pat: a.mat.uniforms.uPat.value, cols: a.cols, base: a.baseCols,
+    appear: t.fishSys.appearance(a), genes: t.fishSys.geneText(a),
+    sameGeo: a.mesh.geometry === a2.mesh.geometry, diffGeo: a.mesh.geometry !== d.mesh.geometry,
+    dg: G.genotypeStr(d.g), dph: d.ph, dshape: d.shape, dpat: d.mat.uniforms.uPat.value,
+    eg: G.genotypeStr(e.g), eShape: e.shape, ePat: e.mat.uniforms.uPat.value, eCols: e.cols.join(), spCols: koi.cols.join(),
+    palW: G.paletteFor(koi, G.parseGenotype({ c: 'WS', p: 'PP', f: 'Ff', b: 'Bb' }, koi)).join(),
+    palS: G.paletteFor(koi, G.parseGenotype({ c: 'SS', p: 'PP', f: 'Ff', b: 'Bb' }, koi)).join(),
+    swap: [koi.cols[1], koi.cols[0], koi.cols[2]].join(),
+  };
+  // 公母二态：同样的鳍型 / 体型基因，公鱼鳍尾更大、颜色更艳，母鱼更圆润柔和
+  const m = add('betta', { g: { c: 'CW', p: 'PP', f: 'Ff', b: 'Bb', s: 'XY' } });
+  const f0 = add('betta', { g: { c: 'CW', p: 'PP', f: 'Ff', b: 'Bb', s: 'XX' } });
+  const m2 = add('betta', { g: { c: 'CC', p: 'PP', f: 'Ff', b: 'Bb', s: 'XY' } });
+  const f2 = add('betta', { g: { c: 'CC', p: 'PP', f: 'Ff', b: 'Bb', s: 'XX' } });
+  const hsl = (f) => { const h = {}; f.mat.uniforms.uColA.value.getHSL(h); return { s: +h.s.toFixed(3), l: +h.l.toFixed(3) }; };
+  out.betta = {
+    mShape: m.shape, fShape: f0.shape, mAppear: t.fishSys.appearance(m), fAppear: t.fishSys.appearance(f0),
+    mGenes: t.fishSys.geneText(m), geomDiff: m.mesh.geometry !== f0.mesh.geometry,
+    mHsl: hsl(m2), fHsl: hsl(f2), mCols: m2.cols.join(), fCols: f2.cols.join(),
+  };
+  // 花纹只作用于鱼形 / 刺豚 / 海马 / 灯笼鱼；鳐鱼、水母、机械体保持原纹路
+  const ray = add('ray', { g: { c: 'CC', p: 'GG', f: 'Ff', b: 'Bb' } });
+  const jelly = add('jelly', { g: { c: 'CC', p: 'TT', f: 'Ff', b: 'Bb' } });
+  const crab = add('mech-crab', { g: { c: 'CC', p: 'BB', f: 'Ff', b: 'Bb' } });
+  const puffer = add('puffer', { g: { c: 'CC', p: 'OO', f: 'Ff', b: 'Bb' } });
+  const sea = add('seahorse', { g: { c: 'CC', p: 'II', f: 'Ff', b: 'Bb' } });
+  const ang = add('angler', { g: { c: 'CC', p: 'GG', f: 'Ff', b: 'Bb' } });
+  out.pat = {
+    ray: [ray.mat.uniforms.uPat.value, t.fishSys.appearance(ray)].join('|'), jelly: [jelly.mat.uniforms.uPat.value, t.fishSys.appearance(jelly)].join('|'),
+    crab: [crab.mat.uniforms.uPat.value, t.fishSys.appearance(crab)].join('|'),
+    puffer: puffer.mat.uniforms.uPat.value, sea: sea.mat.uniforms.uPat.value, ang: ang.mat.uniforms.uPat.value, koiP: e.mat.uniforms.uPat.value,
+  };
+  // 野生基因型：同一颗种子稳定，不同种子能抽到各种花色；花色符合显性比例，二态鱼种公母约一半一半
+  const g1 = G.rollGenotypeFrom(koi, 0.371), g2 = G.rollGenotypeFrom(koi, 0.371), g3 = G.rollGenotypeFrom(koi, 0.372);
+  const cK = {}; let koiS = 0;
+  for (let i = 0; i < 3000; i++) {
+    const g = G.rollGenotypeFrom(koi, (i + 0.5) / 3000), ph = G.phenotypeOf(g);
+    cK[ph.color] = (cK[ph.color] || 0) + 1; if (g.s) koiS++;
+  }
+  const dS = { XX: 0, XY: 0 };
+  for (let i = 0; i < 1000; i++) dS[G.rollGenotypeFrom(betta, (i + 0.5) / 1000).s]++;
+  out.wild = {
+    det: G.genotypeStr(g1) === G.genotypeStr(g2), diff: G.genotypeStr(g1) !== G.genotypeStr(g3),
+    color: Object.fromEntries(Object.entries(cK).map(([k, v]) => [k, +(v / 3000).toFixed(3)])), koiS, dS,
+  };
+  // 存档：g 与 sd 存下来，读回去基因型 / 配色 / 外形 / 花纹都不变
+  const ser = t.fishSys.serialize().find((o) => o.id === a.id);
+  t.fishSys.load([ser]);
+  const back = t.fish[t.fish.length - 1];
+  out.save = {
+    g: ser.g, sd: ser.sd, hasCols: Array.isArray(ser.cols), serCols: (ser.cols || []).join(),
+    backG: G.genotypeStr(back.g), backCols: back.cols.join(), backShape: back.shape, backPat: back.mat.uniforms.uPat.value, backPh: back.ph,
+    mseedDiff: Math.abs(back.mseed - a.mseed), fitSame: Math.abs(back.fit - a.fit) < 1e-9,
+  };
+  // 旧存档：只有 cols 的鱼按颜色补基因、外观保持原样；没有 cols 的鱼用默认基因型；没有 g 的斗鱼按 id 稳定定公母
+  const oldCols = ['#c060ff', '#33d6ff', '#141030'];
+  t.fishSys.load([
+    { id: 'oldu1', sp: 'koi', name: '老鱼', x: 0, y: 2, z: 0, len: 1.1, gr: 30, aff: 20, sat: 70, tr: 'lively', cols: oldCols },
+    { id: 'oldu2', sp: 'koi', name: '老鱼二', x: 0.5, y: 2, z: 0.5, len: 1.0, gr: 30, aff: 20, sat: 70 },
+    { id: 'oldu3', sp: 'betta', name: '老斗鱼', x: 1, y: 2, z: 0, len: 0.6, gr: 30, aff: 20, sat: 70 },
+  ]);
+  const of1 = t.fish.find((x) => x.id === 'oldu1'), of2 = t.fish.find((x) => x.id === 'oldu2'), of3 = t.fish.find((x) => x.id === 'oldu3');
+  out.old = {
+    raw: oldCols.join(),
+    g1: G.genotypeStr(of1.g), cols1: of1.baseCols.join(), shown1: of1.cols.join(), homo1: of1.g.c[0] === of1.g.c[1],
+    g2: G.genotypeStr(of2.g), cols2: of2.baseCols.join(), spCols: koi.cols.join(), shape2: of2.shape,
+    g3: G.genotypeStr(of3.g), sexId: G.sexFromId('oldu3'), sex3: of3.g.s, shape3: of3.shape,
+  };
+  // 旧蛋没有 g：从蛋的颜色反推花色，颜色保持蛋的颜色
+  t.fishSys.loadEggs([]);
+  t.fishSys.loadEggs([{ id: 'eggo1', x: 0, z: 0, t: 0, sp: 'koi', gen: 2, cols: koi.cols.slice(), a: 'none', b: 'none' }]);
+  t.fishSys.update(1 / 30, 0, env);
+  const babyOld = t.fish[t.fish.length - 1];
+  out.oldEgg = { g: G.genotypeStr(babyOld.g), cols: babyOld.baseCols.join(), want: koi.cols.join(), sp: babyOld.sp.id };
+  // 新蛋：带 g 与颜色；读档后孵化基因不变
+  t.fishSys.loadEggs([]);
+  const egg = t.layEgg(a, d);
+  const ee = t.fishSys.serializeEggs()[0];
+  out.egg = { g: ee.g, eggG: G.genotypeStr(egg.g), cols: ee.cols.join(), want: G.paletteFor(koi, egg.g).join(), a: egg.a === a.id && egg.b === d.id };
+  egg.t = 0;
+  t.fishSys.update(1 / 30, 0, env);
+  const baby = t.fish[t.fish.length - 1];
+  out.eggHatch = { g: G.genotypeStr(baby.g), same: G.genotypeStr(baby.g) === G.genotypeStr(G.parseGenotype(egg.g, baby.sp)), cols: baby.baseCols.join() === egg.cols.join(), gen: baby.gen, parents: baby.parents };
+  // 鱼卡：外观 / 基因 / 有伙伴时的后代预测
+  const pa = add('koi', { g: { c: 'WS', p: 'OB', f: 'Ff', b: 'Bb' } }), pb = add('koi', { g: { c: 'WS', p: 'OB', f: 'Ff', b: 'Bb' } });
+  pa.name = '小斑'; pb.name = '小花';
+  pa.bond = pb.id; pb.bond = pa.id; pa.partner = pb; pb.partner = pa;
+  const draw = t.composer.render; t.composer.render = () => {};
+  t.select(pa); t.frame(0.25);
+  const tr = document.getElementById('iTrait');
+  out.card = {
+    text: tr.textContent, rows: tr.querySelectorAll('.tl').length, mdl: tr.querySelectorAll('.mdl').length,
+    lines: [...tr.querySelectorAll('.mdl div')].map((x) => x.textContent).join(' | '),
+    preview: t.fishSys.breedPreview(pa, pb),
+  };
+  t.select(null); t.composer.render = draw;
+  t.fishSys.loadEggs([]);
+  for (const f of t.fish.slice()) t.fishSys.remove(f);
+  t.fish.length = 0; for (const f of saved) t.fish.push(f);
+  return out;
+});
+check('2.2 every fish gets random colours, a pattern id, a fin/body shape with its own cached mesh, and the five dimorphic species show males bigger and brighter',
+  appear22.koi.g === 'WS|OB|FF|bb' && JSON.stringify(appear22.koi.ph) === JSON.stringify({ color: 'W', pattern: 'O', fin: 'big', body: 'slim', sex: null })
+  && appear22.koi.shape.tail === 1.16 && appear22.koi.shape.fin === 1.16 && appear22.koi.shape.bulk === 0.9
+  && appear22.koi.pat === 31 && appear22.koi.cols.join() !== appear22.koi.spCols && appear22.koi.cols.join() === appear22.koi.base.join()
+  && appear22.koi.appear === '暖霞 · 波点 · 大尾大帆 · 修长' && /花色 WS/.test(appear22.koi.genes) && /体型 bb/.test(appear22.koi.genes)
+  && appear22.koi.sameGeo && appear22.koi.diffGeo
+  && appear22.koi.dg === 'SS|BG|ff|BB' && appear22.koi.dph.fin === 'small' && appear22.koi.dph.body === 'round' && appear22.koi.dshape.tail === 0.84 && appear22.koi.dshape.fin === 0.84 && appear22.koi.dshape.bulk === 1.1 && appear22.koi.dpat === 32
+  && appear22.koi.eg === 'CC|PP|Ff|Bb' && appear22.koi.eShape.tail === 1 && appear22.koi.eShape.fin === 1 && appear22.koi.eShape.bulk === 1 && appear22.koi.ePat === 2 && appear22.koi.eCols === appear22.koi.spCols
+  && appear22.koi.palW !== appear22.koi.spCols && appear22.koi.palS === appear22.koi.swap
+  && appear22.betta.mShape.tail === 1.15 && appear22.betta.mShape.fin === 1.12 && appear22.betta.mShape.bulk === 0.97
+  && appear22.betta.fShape.tail === 0.87 && appear22.betta.fShape.fin === 0.9 && appear22.betta.fShape.bulk === 1.05
+  && appear22.betta.mAppear.startsWith('小公鱼 · ') && appear22.betta.fAppear.startsWith('小母鱼 · ') && /公母 XY/.test(appear22.betta.mGenes)
+  && appear22.betta.geomDiff && appear22.betta.mHsl.s > appear22.betta.fHsl.s && appear22.betta.mHsl.l > appear22.betta.fHsl.l && appear22.betta.mCols !== appear22.betta.fCols
+  && appear22.pat.ray === '6|原色 · 标准 · 匀称' && appear22.pat.jelly === '3|原色 · 标准 · 匀称' && appear22.pat.crab === '11|原色 · 标准 · 匀称'
+  && appear22.pat.puffer === 31 && appear22.pat.sea === 33 && appear22.pat.ang === 35 && appear22.pat.koiP === 2,
+  JSON.stringify({ koi: appear22.koi, betta: appear22.betta, pat: appear22.pat }));
+
+check('2.2 wild fish roll varied genotypes from their own seed (no extra dice), recessive colours stay rare, and dimorphic fish are half male half female',
+  appear22.wild.det && appear22.wild.diff && appear22.wild.koiS === 0
+  && Math.abs(appear22.wild.dS.XX - 500) < 60 && Math.abs(appear22.wild.dS.XY - 500) < 60
+  && Math.abs(appear22.wild.color.C - 0.422) < 0.05 && Math.abs(appear22.wild.color.W - 0.23) < 0.05 && Math.abs(appear22.wild.color.K - 0.17) < 0.05
+  && Math.abs(appear22.wild.color.M - 0.114) < 0.04 && Math.abs(appear22.wild.color.D - 0.046) < 0.03 && appear22.wild.color.S > 0.004 && appear22.wild.color.S < 0.034,
+  JSON.stringify(appear22.wild));
+
+check('2.2 genes, colours and shape survive a save and load, while old saves and old eggs fill in genes from their colours without changing how they look',
+  appear22.save.g === 'WS|OB|FF|bb' && typeof appear22.save.sd === 'number' && appear22.save.hasCols && appear22.save.serCols === appear22.koi.cols.join()
+  && appear22.save.backG === 'WS|OB|FF|bb' && appear22.save.backCols === appear22.koi.cols.join() && JSON.stringify(appear22.save.backShape) === JSON.stringify(appear22.koi.shape)
+  && appear22.save.backPat === 31 && JSON.stringify(appear22.save.backPh) === JSON.stringify(appear22.koi.ph) && appear22.save.mseedDiff < 1e-4 && appear22.save.fitSame
+  && appear22.old.homo1 && /^[CWKMDS]{2}\|PP\|Ff\|Bb$/.test(appear22.old.g1) && appear22.old.cols1 === appear22.old.raw && appear22.old.shown1 === appear22.old.raw
+  && appear22.old.g2 === 'CC|PP|Ff|Bb' && appear22.old.cols2 === appear22.old.spCols && appear22.old.shape2.tail === 1 && appear22.old.shape2.fin === 1 && appear22.old.shape2.bulk === 1
+  && appear22.old.sex3 === appear22.old.sexId && /^(XX|XY)$/.test(appear22.old.g3.slice(-2)) && appear22.old.shape3.tail !== 1
+  && appear22.oldEgg.g === 'CC|PP|Ff|Bb' && appear22.oldEgg.sp === 'koi' && appear22.oldEgg.cols === appear22.oldEgg.want
+  && appear22.egg.g === appear22.egg.eggG && appear22.egg.cols === appear22.egg.want && appear22.egg.a
+  && appear22.eggHatch.g === appear22.egg.g && appear22.eggHatch.same && appear22.eggHatch.cols && appear22.eggHatch.gen === 2 && Array.isArray(appear22.eggHatch.parents) && appear22.eggHatch.parents.length === 2,
+  JSON.stringify({ save: appear22.save, old: appear22.old, oldEgg: appear22.oldEgg, egg: appear22.egg, eggHatch: appear22.eggHatch }));
+
+check('2.2 the fish card shows 外观 and 基因 rows, and a bonded pair gets a Mendel 后代预测 block',
+  /外观/.test(appear22.card.text) && /暖霞 · 波点 · 标准 · 匀称/.test(appear22.card.text) && /基因/.test(appear22.card.text)
+  && /花色 WS/.test(appear22.card.text) && /后代预测（和 小花）/.test(appear22.card.text) && appear22.card.rows >= 8 && appear22.card.mdl === 1
+  && /暖霞 75% · 换彩 25%/.test(appear22.card.lines) && /波点 75% · 环带 25%/.test(appear22.card.lines)
+  && /标准 50% · 大尾大帆 25% · 小尾短帆 25%/.test(appear22.card.lines) && /匀称 50% · 圆润 25% · 修长 25%/.test(appear22.card.lines)
+  && appear22.card.preview.length === 4 && appear22.card.preview[0].k === '花色' && appear22.card.preview[0].v === '暖霞 75% · 换彩 25%'
+  && appear22.card.preview[1].v === '波点 75% · 环带 25%' && appear22.card.preview[2].v === '标准 50% · 大尾大帆 25% · 小尾短帆 25%' && appear22.card.preview[3].v === '匀称 50% · 圆润 25% · 修长 25%',
+  JSON.stringify(appear22.card));
+
+const help22 = await page.evaluate(() => {
+  const h = document.getElementById('help').textContent || '';
+  return { help: /2\.2 外观与孟德尔遗传/.test(h) && /波点/.test(h) && /环带/.test(h) && /斜纹/.test(h) && /星点/.test(h) && /渐变/.test(h) && /换彩/.test(h) && /小公鱼/.test(h) && /小母鱼/.test(h) && /孟德尔/.test(h) && /不完全显性/.test(h) };
+});
+check('2.2 the help explains the appearance genes and Mendel breeding', help22.help, JSON.stringify(help22));
 
 check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 console.log(results.every(Boolean) ? 'ALL PASS' : 'SOME FAILED');
