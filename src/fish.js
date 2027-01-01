@@ -3,7 +3,7 @@
 // "care" stats: satiety, affection and growth. Fish never die.
 import * as THREE from 'three';
 import { TAU, clamp, lerp, smoothstep, angleDiff, damp, easeOutBack, uid, rnd, pick } from './util.js';
-import { IN, T, HUNGER_PER_SEC, CARE, TRAITS, BOND, BREED, LIMITS, MUTATIONS, rollMutation, ECON, LIFE, TRICKS } from './world.js';
+import { IN, T, HUNGER_PER_SEC, CARE, TRAITS, BOND, BREED, LIMITS, MUTATIONS, rollMutation, ECON, LIFE, TRICKS, TOYS } from './world.js';
 import { COMMON_GLSL } from './glsl.js';
 
 // kind: 0 = fish, 1 = ray, 2 = jellyfish, 3 = puffer, 4 = seahorse, 5 = anglerfish.
@@ -1280,11 +1280,19 @@ export function createFishSystem(scene, U, hooks) {
     return true;
   }
   // which decorations a fish may use, and how
-  const USE = { arch: 'through', portal: 'through', treasure: 'perch', kelp: 'hide' };
+  // 1.7：ufo 追光（绕着扫描光打转），duck 水面陪玩，ball 顶球
+  const USE = { arch: 'through', portal: 'through', treasure: 'perch', kelp: 'hide', ufo: 'chase', duck: 'duck', ball: 'ball' };
+  // 小黄鸭只漂在水面：贴底的、直立的海马、横着走的机械蟹和浮游的水母都够不到它
+  const canToy = (k, sub) => sub !== 'duck' || !(k.bottom || k.upright || k.sideways);
   function startDecorUse(f, d) {
     const sub = d && USE[d.def.id];
-    if (!sub || busy(f) || f.satiety < 30 || floats(f.sp)) return false;
-    f.act = { type: 'decor', sub, d, t: sub === 'through' ? 10 : rnd(6, 12), stage: 0 };
+    if (!sub || busy(f) || f.satiety < 30 || floats(f.sp) || !canToy(f.sp, sub)) return false;
+    if (sub === 'duck' || sub === 'ball') {
+      const t = sub === 'duck' ? rnd(TOYS.DUCK_PLAY[0], TOYS.DUCK_PLAY[1]) : rnd(TOYS.BALL_PLAY[0], TOYS.BALL_PLAY[1]);
+      f.act = { type: 'decor', sub, d, t, stage: 0, nudge: rnd(0.2, 0.8), gave: false, bub: 1.2 };
+    } else {
+      f.act = { type: 'decor', sub, d, t: sub === 'through' ? 10 : rnd(6, 12), stage: 0, bub: 1.2 };
+    }
     return true;
   }
   // two fish that are both free start something together
@@ -1324,18 +1332,26 @@ export function createFishSystem(scene, U, hooks) {
   function pickGoal(f, hunger, env) {
     const k = f.sp, tr = f.trait;
     const decor = env && env.decor ? env.decor : [];
+    // 1.7 玩具（小黄鸭 / 霓虹皮球）和飞碟：没有这些的时候 toys 为空，不消耗任何随机数
+    const toys = decor.filter((d) => { const u = USE[d.def.id]; return u === 'chase' || (u === 'ball' && !floats(k)) || (u === 'duck' && !floats(k) && canToy(k, 'duck')); });
     if (hunger && Math.random() < (tr ? tr.beg : 0.6)) {       // beg at the front glass, just under the surface
       f.gx = rnd(-IN.X * 0.8, IN.X * 0.8); f.gy = T.WATER - rnd(0.45, 0.9); f.gz = IN.Z - 0.3;
       f.retarget = rnd(4, 8);
+    } else if (toys.length && Math.random() < TOYS.VISIT && startDecorUse(f, pick(toys))) {
+      f.retarget = 99;                                          // 自己跑去找玩具玩
     } else if (k.perch && decor.length && Math.random() < 0.5) {
-      // a seahorse hangs beside the nearest decoration
+      // a seahorse hangs beside the nearest decoration (水面上的玩具挂不住，跳过)
       let best = null, bd = 1e9;
-      for (const d of decor) { const dd = Math.hypot(d.x - f.x, d.z - f.z); if (dd < bd) { bd = dd; best = d; } }
-      const a = rnd(0, TAU), r = best.r + 0.25;
-      f.gx = clamp(best.x + Math.cos(a) * r, -IN.X, IN.X); f.gz = clamp(best.z + Math.sin(a) * r, -IN.Z, IN.Z);
-      f.gy = clamp(best.h + 0.3, k.depth[0], k.depth[1]);
-      f.retarget = rnd(6, 12);
-    } else if (decor.length && Math.random() < LIFE.DECOR_CHANCE && startDecorUse(f, pick(decor.filter((d) => USE[d.def.id])))) {
+      for (const d of decor) { if (d.def.surface) continue; const dd = Math.hypot(d.x - f.x, d.z - f.z); if (dd < bd) { bd = dd; best = d; } }
+      if (best) {
+        const a = rnd(0, TAU), r = best.r + 0.25;
+        f.gx = clamp(best.x + Math.cos(a) * r, -IN.X, IN.X); f.gz = clamp(best.z + Math.sin(a) * r, -IN.Z, IN.Z);
+        f.gy = clamp(best.h + 0.3, k.depth[0], k.depth[1]);
+        f.retarget = rnd(6, 12);
+      } else {
+        f.gx = rnd(-IN.X, IN.X); f.gz = rnd(-IN.Z, IN.Z); f.gy = rnd(k.depth[0], k.depth[1]); f.retarget = rnd(5, 11);
+      }
+    } else if (decor.length && Math.random() < LIFE.DECOR_CHANCE && startDecorUse(f, pick(decor.filter((d) => USE[d.def.id] === 'through' || USE[d.def.id] === 'perch' || USE[d.def.id] === 'hide')))) {
       f.retarget = 99;                                          // the activity steers; this only keeps wander from taking over
     } else if (f.trick && f.trickCd <= 0 && Math.random() < LIFE.TRICK_CHANCE && startTrick(f)) {
       f.retarget = 99;                                          // 自己想起来就表演一个小把戏
@@ -1521,7 +1537,44 @@ export function createFishSystem(scene, U, hooks) {
             // it slows down as it gets there, or it would keep circling a spot it cannot turn into
             want = Math.min(want, ks * 0.6) * clamp(Math.hypot(gx - f.x, gz - f.z) / 0.6, 0.1, 1);
             arrive = 0.3; f.excited = 0;
-          } else {                                        // tuck itself in among the kelp
+          } else if (A.sub === 'chase') {                 // 追光：绕着飞碟的扫描光兜圈，越转越起劲
+            // 目标点永远在鱼自己当前位置前方一小段弧上的圈上：鱼会顺着圈一直绕，不会一头扎向飞碟中心
+            const rr = d.r + 0.6 + L * 0.35;
+            const ox = f.x - d.x, oz = f.z - d.z, or = Math.hypot(ox, oz) || 1e-3;
+            const ta = Math.atan2(oz, ox) + 0.5;
+            gx = d.x + Math.cos(ta) * rr; gz = d.z + Math.sin(ta) * rr;
+            gy = k.bottom ? IN.Y0 * 0.45 + 0.3 : clamp(IN.Y0 + 0.6 + Math.sin(time * 1.3 + f.seed * 9) * 0.3, k.depth[0] * 0.5, k.depth[1]);
+            arrive = 0; want = Math.max(want, ks * 1.05);
+            f.excited = Math.min(1, f.excited + dt * 0.9);     // 每帧先自然回落 0.4，净涨 0.5/秒
+            A.bub -= dt; if (A.bub <= 0) { A.bub = 1.6; hooks.onBubbles?.(f); }
+          } else if (A.sub === 'duck') {                  // 找小黄鸭：围着它转圈，时不时上去蹭一下
+            const a = time * 0.9 + f.seed * 30;
+            const rr = d.r + 0.45 + L * 0.2;
+            gx = d.x + Math.cos(a) * rr; gz = d.z + Math.sin(a) * rr;
+            gy = T.WATER - 0.55 + Math.sin(a * 1.8) * 0.1;
+            arrive = 0; want = Math.max(want, ks * 0.95);
+            A.nudge -= dt;
+            if (A.nudge <= 0 && Math.hypot(d.x - f.x, d.z - f.z) < d.r + 0.62 + L * 0.2) {
+              A.nudge = rnd(TOYS.DUCK_NUDGE[0], TOYS.DUCK_NUDGE[1]);
+              hooks.onToy?.(f, d, A.gave ? 0 : TOYS.DUCK_AFF);
+              A.gave = true;
+              f.joy = Math.max(f.joy, 0.3);
+            }
+          } else if (A.sub === 'ball') {                  // 顶球：追着滚动的皮球顶，球被顶走就再追上去
+            const a = time * 1.1 + f.seed * 30;
+            const rr = d.r + L * 0.4 + 0.2;
+            gx = d.x + Math.cos(a) * rr; gz = d.z + Math.sin(a) * rr;
+            gy = k.bottom ? IN.Y0 * 0.45 + 0.3 : IN.Y0 + 0.32;
+            arrive = 0; want = Math.max(want, ks * 1.25);
+            f.excited = Math.min(1, f.excited + dt * 0.25);
+            A.nudge -= dt;
+            if (A.nudge <= 0 && Math.hypot(d.x - f.x, d.z - f.z) < d.r + L * 0.4 + 0.28) {
+              A.nudge = rnd(TOYS.BALL_NUDGE[0], TOYS.BALL_NUDGE[1]);
+              hooks.onToy?.(f, d, A.gave ? 0 : TOYS.BALL_AFF);
+              A.gave = true;
+              f.joy = Math.max(f.joy, 0.3);
+            }
+          } else {                                        // hide: tuck itself in among the kelp
             const a = time * 0.3 + f.seed * 30;
             gx = d.x + Math.cos(a) * d.r * 0.35; gz = d.z + Math.sin(a) * d.r * 0.35;
             gy = clamp(d.h * 0.45 + Math.sin(time * 0.5 + f.seed * 9) * d.h * 0.2, IN.Y0 + 0.4, IN.Y1);
@@ -1637,7 +1690,7 @@ export function createFishSystem(scene, U, hooks) {
     dz -= (smoothstep(mz - 0.9, mz + 0.3, f.z) - smoothstep(mz - 0.9, mz + 0.3, -f.z)) * (front ? 0 : 2.6);
     let floorY = k.bottom ? IN.Y0 * 0.45 + L * 0.22 : IN.Y0 + L * 0.2;
     for (const d of env.decor) {
-      if (d.ghost || (f.act && f.act.d === d)) continue;      // the decoration it is busy with does not push it away
+      if (d.ghost || d.def.surface || (f.act && f.act.d === d)) continue;      // the decoration it is busy with does not push it away; 水面上的玩具不挡路
       const ox = f.x - d.x, oz = f.z - d.z, od = Math.hypot(ox, oz), reach = d.r + L * 0.45;
       if (od < reach && f.y < d.h + 0.25) {
         // 贴底鱼不会从装饰上面翻过去，所以横向让得更用力一些，只贴着缸底绕开
@@ -1701,7 +1754,7 @@ export function createFishSystem(scene, U, hooks) {
     const sp = ks * (0.35 + 2.0 * c * c * c);
     f.vx = damp(f.vx, (dx / d) * sp, 1.5, dt); f.vy = damp(f.vy, (dy / d) * sp, 1.5, dt); f.vz = damp(f.vz, (dz / d) * sp, 1.5, dt);
     for (const o of env.decor) {
-      if (o.ghost) continue;
+      if (o.ghost || o.def.surface) continue;
       const ox = f.x - o.x, oz = f.z - o.z, od = Math.hypot(ox, oz), reach = o.r + f.len * 0.5;
       if (od < reach && f.y < o.h + 0.4) { f.vx += (ox / (od || 1)) * dt * 0.6; f.vz += (oz / (od || 1)) * dt * 0.6; f.vy += dt * 0.5; }
     }

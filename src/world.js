@@ -120,7 +120,7 @@ export const CODEX_SETS = [
   { id: 'all', kind: 'all', name: '全图鉴', reward: 300 },
 ];
 
-export const APP = { version: '1.6' };
+export const APP = { version: '1.7' };
 
 // Rare individuals. A mutation changes the look (and the price), never the behaviour.
 // rarity: 0 普通, 1 稀有, 2 史诗 (shown on the codex card and used to weight the roll).
@@ -234,12 +234,37 @@ export const GADGET = { COOLDOWN: 18, SHELL_COINS: 1, TREASURE_COINS: 2, CHEER_R
 // 尽量不重复（RECENT 是记住的条数）。
 export const MOOD = { GAP: [150, 360], SECS: 4.0, MAX: 2, FIRST: [45, 120], RECENT: 12 };
 
+// 1.7 玩具：小黄鸭只能漂在水面，霓虹皮球在缸底滚来滚去；鱼会自己找它们玩（只增不减，
+// 也不会打扰你）。VISIT 是挑新目标时想起玩具的概率，第一次碰到玩具的鱼会多亲近一点。
+export const TOYS = {
+  // 小黄鸭
+  VISIT: 0.28,                    // 鱼挑新目标时想去找玩具的概率
+  DUCK_AFF: 0.4,                  // 和小黄鸭玩一次加的亲密（每次玩耍只加一次）
+  DUCK_PLAY: [6, 11],             // 一次陪小黄鸭玩多久（秒）
+  DUCK_NUDGE: [2.2, 3.4],         // 隔多久蹭一下小黄鸭
+  DUCK_DRIFT: 0.16,               // 小黄鸭自己漂得多快
+  DUCK_DRIFT_EVERY: [6, 14],      // 隔多久挑一个新的漂移落点
+  DUCK_DRIFT_R: 1.8,              // 漂移落点离当前位置最远多少
+  DUCK_PUSH: 0.55,                // 被鱼蹭一下，小黄鸭被推开的初速度
+  DUCK_PUSH_DAMP: 2.6,            // 推开的滑行速度消散得多快
+  TOY_LOG_GAP: 120,               // 日报里「鱼和玩具玩」的记录至少隔多久一条
+  // 霓虹皮球
+  BALL_AFF: 0.4,                  // 顶球玩一次加的亲密（每次玩耍只加一次）
+  BALL_PLAY: [6, 12],
+  BALL_NUDGE: [0.8, 1.5],         // 追上球之后多久顶一下
+  BALL_PUSH: 2.4,                 // 顶一下给球的速度
+  BALL_BOUNCE: 0.72,              // 撞到缸壁 / 装饰后还剩多少速度
+  BALL_DAMP: 1.7,                 // 滚动时速度衰减得多快
+};
+
 // 1.6 造景共鸣：同主题的装饰摆够 need 件，全体鱼就得到一次该主题的加成（每个主题各算一次、
 // 摆多少件都只算一次；卖掉一件后不够了就会停下）。装饰上的 grp 字段对应这里的 id。
+// 1.7 新增第四个主题「玩具角落」：小黄鸭和霓虹皮球都在时，摆够 2 件就生效。
 export const SCENES = [
   { id: 'holo', name: '全息幻境', need: 3, color: '#b46bff', buff: { grow: 0.10 }, tip: '全体鱼 成长 +10%' },
   { id: 'ruin', name: '遗迹探秘', need: 3, color: '#ffc24a', buff: { hunger: 0.10 }, tip: '全体鱼 饥饿速度 −10%' },
   { id: 'party', name: '霓虹派对', need: 3, color: '#19e6ff', buff: { aff: 0.10 }, tip: '全体鱼 亲密 +10%' },
+  { id: 'toy', name: '玩具角落', need: 2, color: '#ffd23f', buff: { aff: 0.12 }, tip: '全体鱼 亲密 +12%' },
 ];
 
 // 1.6 鱼店的小零食：买了当场用掉、放一场小奇观，每条鱼都开心一点；每天每种一份。

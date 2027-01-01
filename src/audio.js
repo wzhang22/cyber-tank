@@ -125,4 +125,7 @@ export const sfx = {
   // 留影快门 / 锁定
   shutter() { if (gate('shutter', 120)) { tone(1700, 0.025, { type: 'square', gain: 0.12 }); tone(700, 0.05, { type: 'square', gain: 0.09, delay: 0.035 }); } },
   lock() { tone(520, 0.05, { type: 'square', gain: 0.1 }); tone(780, 0.06, { type: 'square', gain: 0.1, delay: 0.05 }); },
+  // 1.7 小黄鸭「嘎嘎」两声 / 皮球弹了一下
+  quack() { if (gate('quack', 160)) { tone(540, 0.1, { type: 'sawtooth', gain: 0.2, to: 340 }); tone(470, 0.13, { type: 'sawtooth', gain: 0.17, to: 280, delay: 0.14 }); } },
+  boing() { if (gate('boing', 120)) { tone(260, 0.1, { type: 'sine', gain: 0.3, to: 540 }); tone(540, 0.16, { type: 'sine', gain: 0.2, to: 240, delay: 0.1 }); } },
 };

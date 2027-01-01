@@ -6,7 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { T, IN, THEMES, MODES, LIMITS, CARE, ECON, BREED, MUTATIONS, rollMutation, LIFE, TRICKS, PLAY, TANKS, setTankTier, CODEX_SETS, APP, SHOW, GADGET, MOOD, SCENES, TREATS } from './world.js';
+import { T, IN, THEMES, MODES, LIMITS, CARE, ECON, BREED, MUTATIONS, rollMutation, LIFE, TRICKS, PLAY, TANKS, setTankTier, CODEX_SETS, APP, SHOW, GADGET, MOOD, SCENES, TREATS, TOYS } from './world.js';
 import { clamp, damp, rnd, pick, uid, TAU } from './util.js';
 import { createTank } from './tank.js';
 import { createFishSystem, SPECIES, stageOf, levelOf, sizeOf } from './fish.js';
@@ -100,6 +100,7 @@ function start() {
     },
     onGrow(f) { sfx.grow(); grewToast(f); goals.bump('grow'); },          // grew while nobody was feeding
     onBubbles(f) { for (let i = 0; i < 3; i++) fx.bubble(f.x + Math.cos(f.heading) * f.len * 0.5, f.y + 0.04, f.z + Math.sin(f.heading) * f.len * 0.5, rnd(0.02, 0.05)); },
+    onToy(f, d, aff) { toyHit(f, d, aff); },                                    // 1.7 鱼和小黄鸭 / 霓虹皮球玩了起来
     onLevel(f, from, to) { goals.bump(to === '挚友' ? 'best' : 'level'); },
     onTrick(f, t) { earn(ECON.TRICK_REWARD); toast(`${f.name} 学会了小把戏：${t.name} · +${ECON.TRICK_REWARD} 金币`); sfx.grow(); logEvent(`${f.name} 学会了小把戏「${t.name}」`, f.id); saveSoon(); },
     onBond(a, b) { sfx.grow(); toast(`${a.name} 和 ${b.name} 成了伙伴`); logEvent(`${a.name} 和 ${b.name} 成了伙伴`, a.id); saveSoon(); },
@@ -182,6 +183,18 @@ function start() {
     if (ray.direction.y < -1e-4) { const t = -ray.origin.y / ray.direction.y; if (t > 0) return _v.copy(ray.origin).addScaledVector(ray.direction, t); }
     return tankEntry(ray);
   }
+  // 1.7 水面拾取：射线和水面（y = T.WATER）的交点，落在缸口附近就用它；打不到水面就退回缸壁处。
+  // 相机比水面低时视线朝上也能看到水面（从下方），所以朝上朝下都算，只看交点是不是在镜头前面。
+  function waterHit(ray) {
+    if (Math.abs(ray.direction.y) > 1e-4) {
+      const t = (T.WATER - ray.origin.y) / ray.direction.y;
+      if (t > 0) {
+        _v.copy(ray.origin).addScaledVector(ray.direction, t);
+        if (Math.abs(_v.x) <= T.HX + 0.4 && Math.abs(_v.z) <= T.HZ + 0.4) return _v;
+      }
+    }
+    return tankEntry(ray);
+  }
   const pxPerUnit = (x, y, z) => window.innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.distanceTo(_v.set(x, y, z)));
   const toScreen = (x, y, z) => { _v.set(x, y, z).project(camera); return [(_v.x * 0.5 + 0.5) * window.innerWidth, (-_v.y * 0.5 + 0.5) * window.innerHeight]; };
   function pickFish(px, py) {
@@ -198,9 +211,10 @@ function start() {
   function pickDecor(px, py) {
     let best = null, bd = 1e9;
     for (const it of decorSys.items) {
-      const ppu = pxPerUnit(it.x, it.h * 0.5, it.z);
+      const base = it.def.surface ? T.WATER : 0;              // 水面上的玩具用它在水面上的位置来点
+      const ppu = pxPerUnit(it.x, base + it.h * 0.5, it.z);
       for (const [y, k] of [[it.h * 0.5, 0.8], [it.h * 0.9, 0.55], [0.1, 0.9]]) {
-        const [sx, sy] = toScreen(it.x, y, it.z);
+        const [sx, sy] = toScreen(it.x, base + y, it.z);
         const d = Math.hypot(sx - px, sy - py);
         if (d < Math.max(18, it.r * k * ppu) && d < bd) { bd = d; best = it; }
       }
@@ -257,7 +271,7 @@ function start() {
           const list = added.length ? added : act;
           toast(`造景共鸣：${list.map((s) => `${s.name} · ${s.tip.replace('全体鱼 ', '')}`).join('、')}`, 3200);
           sfx.grow(); logEvent(`造景共鸣生效：${list.map((s) => s.name).join('、')}`);
-        } else toast('造景共鸣歇下来了（同主题装饰不足 3 件）', 2600);
+        } else toast('造景共鸣歇下来了（同主题装饰不够了）', 2600);
       }
     }
     sceneInit = true;
@@ -296,7 +310,7 @@ function start() {
         petCd: s.petCd, petCdMax: CARE.PET_COOLDOWN, locked: !!s.locked,
       };
     }
-    return { kind: 'decor', buff: `${s.def.effect ? `${effectText(s.def.effect)} · 影响 ${decorReach(s)} 条鱼` : ''}${s.def.unlock ? ` · ${unlockText(s.def.unlock)}` : ''}`, price: decorRefund(s) };
+    return { kind: 'decor', buff: `${s.def.effect ? `${effectText(s.def.effect)} · 影响 ${decorReach(s)} 条鱼` : ''}${s.def.surface ? ' · 只漂在水面' : ''}${s.def.id === 'duck' ? ' · 鱼会来找它玩' : s.def.id === 'ball' ? ' · 鱼会追着顶球' : ''}${s.def.unlock ? ` · ${unlockText(s.def.unlock)}` : ''}`, price: decorRefund(s) };
   }
   function stats() {
     const fs = fishSys.fishes;
@@ -823,10 +837,10 @@ function start() {
     if (decorSys.items.length >= LIMITS.DECOR) { sfx.error(); toast(`装饰太多了（最多 ${LIMITS.DECOR} 件）`); return; }
     const def = DECOR.find((d) => d.id === state.pickDecor) || DECOR[0];
     if (!pay(def.price)) { sfx.error(); toast(`金币不够（${def.name}要 ${def.price} 金币）`); return; }
-    const p = floorHit(rayAt(px, py));
+    const p = def.surface ? waterHit(rayAt(px, py)) : floorHit(rayAt(px, py));     // 1.7 小黄鸭落点按水面算
     const it = decorSys.add(def.id, { x: p.x, z: p.z });
     decorSys.resolve(it);
-    fx.ring(it.x, 0.05, it.z, it.def.palette[it.color], it.r * 1.7, true);
+    fx.ring(it.x, def.surface ? T.WATER + 0.02 : 0.05, it.z, it.def.palette[it.color], it.r * 1.7, true);
     sfx.decor();
     select(it);
     refreshBuffs();
@@ -1248,8 +1262,8 @@ function start() {
     if (!on) return;
     const ray = rayAt(pointer.x, pointer.y);
     if (state.mode === 'decor') {
-      const def = DECOR.find((d) => d.id === state.pickDecor) || DECOR[0], p = floorHit(ray);
-      preview.position.set(p.x, 0.04, p.z);
+      const def = DECOR.find((d) => d.id === state.pickDecor) || DECOR[0], p = def.surface ? waterHit(ray) : floorHit(ray);
+      preview.position.set(p.x, def.surface ? T.WATER + 0.04 : 0.04, p.z);
       preview.rotation.set(-Math.PI / 2, 0, 0);
       preview.scale.setScalar(Math.max(0.3, def.r));
       preview.material.color.set(def.palette[0]);
@@ -1276,6 +1290,7 @@ function start() {
     for (const b of fx.pops) b.dead = true;
     for (const g of fx.digs) g.dead = true;
     resetShow(); resetMoods();
+    duckLogAt = -999; ballLogAt = -999; toyFxAt = -999;
   }
   // 亮泡泡 / 缸底闪光点只由对应的装饰解锁：气泡柱、全息珊瑚、量子传送门会冒亮泡泡；
   // 沉没宝箱、遗迹石柱、电路石板让缸底闪光。它们都出现在那件装饰旁边。
@@ -1312,6 +1327,107 @@ function start() {
         const x = clamp(d.x + Math.cos(a) * r, -IN.X * 0.85, IN.X * 0.85);
         const z = clamp(d.z + Math.sin(a) * r, -IN.Z * 0.78, IN.Z * 0.78);
         fx.spawnDig(x, z, PLAY.DIG_LIFE);
+      }
+    }
+  }
+  // ── 1.7 玩具：小黄鸭漂在水面、霓虹皮球在缸底滚；鱼会自己找它们玩，点一下也有反应
+  let duckLogAt = -999, ballLogAt = -999, toyFxAt = -999;
+  // 给皮球一个初速度（会被 clamp，滚起来不会飞出缸）
+  function kickBall(d, vx, vz) {
+    if (!d || d.def.id !== 'ball') return;
+    d.vx = clamp((d.vx || 0) + vx, -4.5, 4.5);
+    d.vz = clamp((d.vz || 0) + vz, -4.5, 4.5);
+  }
+  // 鱼碰到玩具：小黄鸭晃一下被推开一点，霓虹皮球被顶走；第一次玩会多亲近一点
+  function toyHit(f, d, aff) {
+    if (!d) return;
+    const c = d.def.palette[d.color % d.def.palette.length];
+    if (d.def.id === 'duck') {
+      d.wigT = 1;
+      const dx = d.x - f.x, dz = d.z - f.z, dl = Math.hypot(dx, dz) || 1;
+      d.pushX = clamp((d.pushX || 0) + (dx / dl) * TOYS.DUCK_PUSH, -0.9, 0.9);
+      d.pushZ = clamp((d.pushZ || 0) + (dz / dl) * TOYS.DUCK_PUSH, -0.9, 0.9);
+      if (state.time - toyFxAt > 0.45) {
+        toyFxAt = state.time;
+        tank.ripple(d.x, d.z, 0.6);
+        fx.ring(d.x, T.WATER + 0.02, d.z, c, d.r * 2.3, true, 0.6);
+        for (let i = 0; i < 2; i++) fx.bubble(d.x + rnd(-0.25, 0.25), T.WATER - rnd(0.1, 0.35), d.z + rnd(-0.25, 0.25), rnd(0.02, 0.045));
+      }
+      if (aff > 0) {
+        fishSys.cheer(d.x, T.WATER - 0.55, d.z, 1.5, aff);       // 围在鸭子下面玩的鱼都算在内
+        if (state.time - duckLogAt > TOYS.TOY_LOG_GAP) { duckLogAt = state.time; logEvent('有鱼和小黄鸭玩了起来', f.id); }
+      }
+    } else if (d.def.id === 'ball') {
+      const dx = d.x - f.x, dz = d.z - f.z, dl = Math.hypot(dx, dz) || 1;
+      kickBall(d, (dx / dl) * TOYS.BALL_PUSH * rnd(0.85, 1.15), (dz / dl) * TOYS.BALL_PUSH * rnd(0.85, 1.15));
+      if (state.time - toyFxAt > 0.3) {
+        toyFxAt = state.time;
+        fx.ring(d.x, 0.08, d.z, c, d.r * 2.2, true, 0.5);
+      }
+      if (aff > 0) {
+        fishSys.cheer(d.x, 0.6, d.z, 1.3, aff);                  // 追着球顶的鱼都算在内（长身鱼绕的圈更大）
+        if (state.time - ballLogAt > TOYS.TOY_LOG_GAP) { ballLogAt = state.time; logEvent('鱼把霓虹皮球顶得滚来滚去', f.id); }
+      }
+    }
+  }
+  // 每帧的玩具小物理：小黄鸭自己慢慢漂、被蹭开后滑一小段；皮球滚、撞缸壁和缸底装饰会弹回
+  function updateToys(dt) {
+    const t = state.time;
+    for (const d of decorSys.items) {
+      if (d.def.id === 'duck') {
+        if (d.wigT > 0) d.wigT = Math.max(0, d.wigT - dt * 1.5);
+        if (!d.tx || t >= (d.driftAt || 0)) {
+          const a = rnd(0, TAU), rr = rnd(0.4, TOYS.DUCK_DRIFT_R);
+          const mx0 = Math.max(0, T.HX - d.r - 0.2), mz0 = Math.max(0, T.HZ - d.r - 0.2);
+          d.tx = clamp(d.x + Math.cos(a) * rr, -mx0, mx0);
+          d.tz = clamp(d.z + Math.sin(a) * rr, -mz0, mz0);
+          d.driftAt = t + rnd(TOYS.DUCK_DRIFT_EVERY[0], TOYS.DUCK_DRIFT_EVERY[1]);
+        }
+        const dx = d.tx - d.x, dz = d.tz - d.z, dl = Math.hypot(dx, dz);
+        if (dl > 0.04) {
+          const sp = Math.min(TOYS.DUCK_DRIFT, dl * 0.9);
+          d.x += (dx / dl) * sp * dt; d.z += (dz / dl) * sp * dt;
+        }
+        if (d.pushX || d.pushZ) {
+          d.x += d.pushX * dt; d.z += d.pushZ * dt;
+          const k = Math.exp(-TOYS.DUCK_PUSH_DAMP * dt);
+          d.pushX *= k; d.pushZ *= k;
+          if (Math.abs(d.pushX) + Math.abs(d.pushZ) < 0.02) { d.pushX = 0; d.pushZ = 0; }
+        }
+        // 两只小黄鸭不叠在一起
+        for (const o of decorSys.items) {
+          if (o === d || !o.def.surface) continue;
+          let ox = d.x - o.x, oz = d.z - o.z; const od = Math.hypot(ox, oz), min = (d.r + o.r) * 1.05;
+          if (od < min) { if (od < 1e-3) { ox = 1; oz = 0; } else { ox /= od; oz /= od; } d.x = o.x + ox * min; d.z = o.z + oz * min; }
+        }
+        const mx = Math.max(0, T.HX - d.r - 0.12), mz = Math.max(0, T.HZ - d.r - 0.12);
+        d.x = clamp(d.x, -mx, mx); d.z = clamp(d.z, -mz, mz);
+        d.group.position.x = d.x; d.group.position.z = d.z;
+      } else if (d.def.id === 'ball') {
+        if (dragDecor === d) continue;
+        const vx = d.vx || 0, vz = d.vz || 0;
+        if (!vx && !vz) continue;
+        const mx = Math.max(0, T.HX - d.r - 0.14), mz = Math.max(0, T.HZ - d.r - 0.14);
+        let nx = d.x + vx * dt, nz = d.z + vz * dt;
+        if (nx < -mx) { nx = -mx; d.vx = -vx * TOYS.BALL_BOUNCE; } else if (nx > mx) { nx = mx; d.vx = -vx * TOYS.BALL_BOUNCE; }
+        if (nz < -mz) { nz = -mz; d.vz = -vz * TOYS.BALL_BOUNCE; } else if (nz > mz) { nz = mz; d.vz = -vz * TOYS.BALL_BOUNCE; }
+        for (const o of decorSys.items) {
+          if (o === d || o.def.surface) continue;
+          const min = (d.r + o.r) * 0.92;
+          let ox = nx - o.x, oz = nz - o.z; const od = Math.hypot(ox, oz);
+          if (od >= min) continue;
+          if (od < 1e-3) { ox = 1; oz = 0; } else { ox /= od; oz /= od; }
+          nx = o.x + ox * min; nz = o.z + oz * min;
+          const vn = (d.vx || 0) * ox + (d.vz || 0) * oz;
+          if (vn < 0) { d.vx -= (1 + TOYS.BALL_BOUNCE) * vn * ox; d.vz -= (1 + TOYS.BALL_BOUNCE) * vn * oz; }
+        }
+        const damp = Math.exp(-TOYS.BALL_DAMP * dt);
+        d.vx *= damp; d.vz *= damp;
+        if (Math.hypot(d.vx, d.vz) < 0.02) { d.vx = 0; d.vz = 0; }
+        const roller = d.group.userData.ball, rr = Math.max(0.12, 0.3 * d.scale);
+        if (roller) { roller.rotation.z -= (nx - d.x) / rr; roller.rotation.x += (nz - d.z) / rr; }
+        d.x = nx; d.z = nz;
+        d.group.position.x = d.x; d.group.position.z = d.z;
       }
     }
   }
@@ -1405,6 +1521,9 @@ function start() {
     else if (f.trait.id === 'clingy') opts.push('你来啦，真好');
     else if (f.trait.id === 'lively') opts.push('来追我呀！');
     if (stageOf(f) !== '成鱼') opts.push('我要快快长大');
+    const toy = f.act && f.act.type === 'decor' ? f.act.d : null;          // 1.7 正在和小黄鸭 / 皮球玩的时候
+    if (toy && toy.def.id === 'duck') opts.push('小黄鸭在等我呢', '嘎嘎，一起玩呀');
+    else if (toy && toy.def.id === 'ball') opts.push('皮球滚过来啦', '看我把球顶过去');
     opts.push('今天的灯好漂亮', '谢谢你来看我', '水里暖暖的', '慢慢游呀游', '有点想吐泡泡', '玻璃外面好安静', '游来游去真舒服', '这里的水真清');
     return pickMoodLine(opts);
   }
@@ -1504,6 +1623,22 @@ function start() {
       fx.ring(it.x, h * 0.5, it.z, c, r * 2.8, false, 0.8); fx.burst(it.x, h * 0.55, it.z, c, 12, 0.9, 0.1);
       for (let i = 0; i < 4; i++) fx.bubble(it.x + rnd(-r, r), h * 0.4, it.z + rnd(-r, r), rnd(0.03, 0.06));
       sfx.pop();
+    } else if (id === 'duck') {                        // 1.7 小黄鸭：嘎嘎叫两声，水面荡开涟漪，附近的鱼凑过来
+      it.wigT = 1;
+      tank.ripple(it.x, it.z, 0.7);
+      fx.ring(it.x, T.WATER + 0.02, it.z, c, r * 2.6, true, 0.7);
+      for (let i = 0; i < 5; i++) fx.bubble(it.x + rnd(-0.3, 0.3), T.WATER - rnd(0.08, 0.35), it.z + rnd(-0.3, 0.3), rnd(0.025, 0.05));
+      const n = fishSys.cheer(it.x, T.WATER - 0.55, it.z, GADGET.CHEER_R, GADGET.CHEER_AFF);
+      sfx.quack();
+      toast(n ? `小黄鸭：嘎嘎！${n} 条鱼凑了过来` : '小黄鸭：嘎嘎！', 1800);
+    } else if (id === 'ball') {                        // 1.7 霓虹皮球：被弹开，滚一段再弹回来
+      const a = rnd(0, TAU), v = TOYS.BALL_PUSH * 1.2;
+      kickBall(it, Math.cos(a) * v, Math.sin(a) * v);
+      fx.ring(it.x, 0.06, it.z, c, r * 2.4, true, 0.6);
+      fx.burst(it.x, 0.35, it.z, c, 8, 0.7, 0.1);
+      fishSys.cheer(it.x, 0.5, it.z, GADGET.CHEER_R, GADGET.CHEER_AFF);
+      sfx.boing();
+      toast('皮球弹开啦！', 1600);
     } else {                                           // kelp / slab / ruin：一圈光环和几点光屑
       fx.ring(it.x, 0.07, it.z, c, r * 2.6, true, 0.8); fx.burst(it.x, h * 0.45, it.z, c, 10, 0.8, 0.1);
       sfx.click();
@@ -1568,7 +1703,7 @@ function start() {
         const d = pointer.drop;
         if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 46 || performance.now() - d.t > 280) dropAt(e.clientX, e.clientY, 2);
       } else if (dragDecor) {
-        const p = floorHit(rayAt(e.clientX, e.clientY));
+        const p = dragDecor.def.surface ? waterHit(rayAt(e.clientX, e.clientY)) : floorHit(rayAt(e.clientX, e.clientY));
         decorSys.moveTo(dragDecor, p.x, p.z);
         decorSys.setSelected(dragDecor);
       }
@@ -1706,6 +1841,7 @@ function start() {
     env.leader = state.leader;
     fx.update(dt, state.time, env);
     fishSys.update(dt, state.time, env);
+    updateToys(dt);
     decorSys.update(dt, state.time);
     updateCamera(dt);
     composer.render(dt);
@@ -1777,14 +1913,14 @@ function start() {
     eggs: fishSys.eggs, layEgg: (a, b) => fishSys.layEgg(a, b), breedNow: () => fishSys.breedNow(),
     sellPrice, decorRefund, buyOffer, rollOffers, discover, codexData, shopData, earn, rollMutation,
     buyBack, msToReset, checkCodexSets,
-    buyTreat, treats: TREATS, scenes: SCENES, diaryData, logEvent, sceneList, gadget, startShow,
+    buyTreat, treats: TREATS, scenes: SCENES, diaryData, logEvent, sceneList, gadget, startShow, toyCfg: TOYS, kickBall,
     showInfo: () => ({ until: show.until, cd: show.cd, calls: show.calls, x: show.x, z: show.z }),
     moodLine, mood: (f) => { f = f || fishSys.fishes[0]; return f ? moodNow(f) : ''; },
     moodCfg: MOOD, moodWait: () => moodNext,
     startGuide, skipGuide, finishGuide, guideEvent, guideStep: () => guideI,
     togglePhoto, setPhoto, photoSnap, saveShot, lastShot: () => lastShot, audio: audioInfo,
     previewAll, warmCodexArt, artKeys: () => [...codexArt.keys()], artDone: () => artDone,
-    screenOf: (o) => toScreen(o.x, o.kind === 'fish' ? o.y : o.h * 0.5, o.z),
+    screenOf: (o) => toScreen(o.x, o.kind === 'fish' ? o.y : (o.def && o.def.surface ? T.WATER : 0) + o.h * 0.5, o.z),
     probe: (x, y) => { const r = rayAt(x, y); const entry = tankEntry(r).toArray(); const floor = floorHit(r).toArray(); return { entry, floor }; },
     info: () => ({ ...stats(), food: fx.food.length, mode: state.mode, sel: state.sel ? state.sel.kind : null, time: state.time, follow: !!cam.follow, coins: state.coins, eggs: fishSys.eggs.length, leader: state.leader ? state.leader.id : null, photo: state.photo }),
   };

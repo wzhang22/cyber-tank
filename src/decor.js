@@ -1,5 +1,5 @@
-// Decorations: twelve placeable neon props, each built from code. Items sit on the
-// tank floor, can be dragged, rotated, scaled, recoloured and removed.
+// Decorations: fourteen placeable neon props, each built from code. Items sit on the
+// tank floor (1.7 的小黄鸭漂在水面), can be dragged, rotated, scaled, recoloured and removed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TAU, clamp, rnd, uid, mulberry32 } from './util.js';
@@ -11,7 +11,8 @@ import { COMMON_GLSL } from './glsl.js';
 // grow / aff are bonuses, hunger is a reduction of the hunger rate.
 // unlock: the little game this piece unlocks and hosts in the tank — 'bubble' means bright
 // bubble clusters rise beside it, 'dig' means a sparkle shows up on the floor next to it.
-// grp: the 造景主题 this piece belongs to (see SCENES in world.js); three of one theme resonate.
+// grp: the 造景主题 this piece belongs to (see SCENES in world.js); enough of one theme resonate.
+// surface: 1.7 水面玩具 —— 只能漂在水面上（放置、拖动、选中圈都在水面，不会落到缸底）。
 export const DECOR = [
   { id: 'kelp', name: '霓虹水草', tip: '随水流摇曳的发光水草', r: 0.5, h: 2.5, palette: ['#3dff9a', '#19e6ff', '#c6ff3d', '#ff5fa2'], range: 2.6, effect: { grow: 0.25 }, price: 40, rarity: 0, grp: 'party' },
   { id: 'coral', name: '全息珊瑚', tip: '分形生长的全息珊瑚丛', r: 0.65, h: 1.5, palette: ['#ff5fa2', '#ff9a3d', '#b46bff', '#19e6ff'], range: 2.6, effect: { aff: 0.25 }, price: 80, rarity: 0, unlock: 'bubble', grp: 'holo' },
@@ -25,6 +26,9 @@ export const DECOR = [
   { id: 'treasure', name: '沉没宝箱', tip: '箱盖半开，缝隙里透出金光', r: 0.6, h: 0.7, palette: ['#ffc24a', '#ffb020', '#ffe86a', '#ff5fa2'], range: 2.6, effect: { hunger: 0.2, aff: 0.1 }, price: 220, rarity: 1, unlock: 'dig', grp: 'ruin' },
   { id: 'ufo', name: '迷你飞碟', tip: '悬在缸底的侦察飞碟，底部射出扫描光', r: 0.7, h: 1.1, palette: ['#19e6ff', '#b46bff', '#ff2fd0', '#7bffb2'], range: 2.6, effect: { grow: 0.3 }, price: 260, rarity: 1, grp: 'party' },
   { id: 'portal', name: '量子传送门', tip: '一圈缓缓旋转的光环，鱼儿会从中间穿过', r: 0.9, h: 1.7, palette: ['#ff2fd0', '#19e6ff', '#b46bff', '#3dff9a'], ghost: true, range: 3.0, effect: { grow: 0.2, aff: 0.2, hunger: 0.2 }, price: 600, rarity: 2, unlock: 'bubble', grp: 'holo' },
+  // ── 1.7 玩具（一律追加在末尾，不动已有装饰的下标）
+  { id: 'duck', name: '小黄鸭', tip: '只能漂在水面上的橡皮小黄鸭，鱼会游上来找它玩', r: 0.42, h: 0.46, palette: ['#ffd23f', '#ff8fb3', '#7be0d6', '#ffb163'], range: 2.8, effect: { aff: 0.15 }, price: 60, rarity: 0, grp: 'toy', surface: true },
+  { id: 'ball', name: '霓虹皮球', tip: '会滚的弹力球，鱼喜欢游过来顶它玩', r: 0.34, h: 0.62, palette: ['#ff5fa2', '#19e6ff', '#ffc24a', '#7bffb2'], range: 2.4, effect: { grow: 0.1, aff: 0.1 }, price: 90, rarity: 0, grp: 'toy' },
 ];
 
 // "成长 +25% · 饥饿 -30%" for the palette and the info card
@@ -397,6 +401,48 @@ function portalSparkGeometry() {
   return g;
 }
 
+// ── 1.7 小黄鸭：局部 y=0 是水面，身体有一小半浸在水里，脸朝 +z（对着缸外的人）
+function duckBodyGeometry() {
+  const body = new THREE.SphereGeometry(0.26, 24, 16);
+  body.scale(1.15, 0.85, 1.45);
+  body.translate(0, 0.12, -0.02);
+  const tail = new THREE.ConeGeometry(0.09, 0.2, 12);
+  tail.rotateX(-0.9);
+  tail.translate(0, 0.29, -0.34);
+  const head = new THREE.SphereGeometry(0.19, 24, 16);
+  head.scale(1, 0.95, 1);
+  head.translate(0, 0.43, 0.15);
+  const g = mergeGeometries([body, head, tail]);
+  body.dispose(); head.dispose(); tail.dispose();
+  return g;
+}
+function duckBeakGeometry() {
+  const g = new THREE.SphereGeometry(0.085, 16, 10);
+  g.scale(1.0, 0.42, 1.05);
+  g.translate(0, 0.40, 0.335);
+  return g;
+}
+function duckEyeGeometry() {
+  const parts = [];
+  for (const s of [-1, 1]) { const e = new THREE.SphereGeometry(0.026, 10, 8); e.translate(s * 0.09, 0.48, 0.30); parts.push(e); }
+  const g = mergeGeometries(parts);
+  parts.forEach((p) => p.dispose());
+  return g;
+}
+
+// ── 1.7 霓虹皮球：球面按经度分成亮暗相间的六瓣，滚起来能看出在转；球心在原点（roller 组负责离地 0.3）
+function ballGeometry() {
+  const g = new THREE.SphereGeometry(0.3, 26, 18);
+  const p = g.attributes.position, col = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const a = Math.atan2(p.getZ(i), p.getX(i));
+    const k = Math.floor(((a + Math.PI) / TAU) * 6) % 2 ? 1.0 : 0.42;
+    col[i * 3] = k; col[i * 3 + 1] = k; col[i * 3 + 2] = k;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+
 function build(def, colorIdx, U, seed) {
   const g = new THREE.Group(), mats = [];
   const c1 = def.palette[colorIdx % def.palette.length], c2 = def.palette[(colorIdx + 1) % def.palette.length];
@@ -506,6 +552,31 @@ function build(def, colorIdx, U, seed) {
     g.add(ring, inner, mem, sparks, pad);
     g.userData.tick = (t) => { ring.rotation.z = t * 0.4; inner.rotation.z = -t * 0.75; mem.rotation.z = -t * 0.5; sparks.rotation.z = t * 1.2; };
     recolor = (a, b) => { setHolo(ringMat, a, b); setHolo(innerMat, b, a); setHolo(memMat, a, b); setHolo(sparkMat, b, a); };
+  } else if (def.id === 'duck') {
+    const bodyMat = holo(U, { color: c1, color2: c2, pat: 0, base: 1.25, rim: 0.55 });
+    const beakMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff8a2a').multiplyScalar(1.25) });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#1b1408') });
+    g.add(new THREE.Mesh(duckBodyGeometry(), bodyMat));
+    g.add(new THREE.Mesh(duckBeakGeometry(), beakMat));
+    g.add(new THREE.Mesh(duckEyeGeometry(), eyeMat));
+    mats.push(bodyMat, beakMat, eyeMat);
+    // 漂在水面上：随水波轻轻起伏，被碰到时会晃；换大缸后水位变了也会自己贴回水面
+    g.userData.tick = (t, it) => {
+      const w = it && it.wigT > 0 ? it.wigT : 0;
+      g.position.y = T.WATER + Math.sin(t * 1.7 + (seed || 1) * 0.0017) * 0.028 - 0.02;
+      g.rotation.x = Math.sin(t * 1.15 + (seed || 1) * 0.013) * 0.055;
+      g.rotation.z = Math.sin(t * 1.45 + (seed || 1) * 0.019) * 0.06 + Math.sin(t * 23) * w * 0.26;
+    };
+    recolor = (a, b) => setHolo(bodyMat, a, b);
+  } else if (def.id === 'ball') {
+    const m = holo(U, { color: c1, color2: c2, pat: 0, base: 1.05, rim: 0.85, vertexColors: true });
+    const roller = new THREE.Group();
+    roller.position.y = 0.3;
+    roller.add(new THREE.Mesh(ballGeometry(), m));
+    g.add(roller);
+    g.userData.ball = roller;                    // 滚动时由 main.js 转动这个内层（不会影响装饰的朝向）
+    mats.push(m);
+    recolor = (a, b) => setHolo(m, a, b);
   } else {       // arch
     const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c1).multiplyScalar(1.5) });
     const m2 = new THREE.MeshBasicMaterial({ color: new THREE.Color(c2).multiplyScalar(1.1) });
@@ -533,7 +604,7 @@ export function createDecorSystem(scene, U) {
   scene.add(ring);
 
   function apply(it) {
-    it.group.position.set(it.x, 0, it.z);
+    it.group.position.set(it.x, it.def.surface ? T.WATER : 0, it.z);
     it.group.rotation.y = it.rot;
     it.group.scale.setScalar(it.scale);
     it.r = it.def.r * it.scale; it.h = it.def.h * it.scale;
@@ -575,6 +646,8 @@ export function createDecorSystem(scene, U) {
       let moved = false;
       for (const o of items) {
         if (o === it) continue;
+        // 水面上的玩具只和水面上的互相避让，和缸底的装饰互不相干
+        if (!!o.def.surface !== !!it.def.surface) continue;
         let dx = it.x - o.x, dz = it.z - o.z;
         const min = (it.r + o.r) * 0.9, d = Math.hypot(dx, dz);
         if (d < min) {
@@ -597,7 +670,7 @@ export function createDecorSystem(scene, U) {
     selected = it || null;
     if (selected) for (const m of selected.mats) if (m.uniforms && m.uniforms.uSel) m.uniforms.uSel.value = 1;
     ring.visible = !!selected;
-    if (selected) { ring.position.set(selected.x, 0.035, selected.z); ring.scale.setScalar(selected.r * 1.2); }
+    if (selected) { ring.position.set(selected.x, selected.def.surface ? T.WATER + 0.02 : 0.035, selected.z); ring.scale.setScalar(selected.r * 1.2); }
   }
 
   function recolor(it) {
@@ -617,10 +690,10 @@ export function createDecorSystem(scene, U) {
     if (selected) {
       ring.material.opacity = 0.55 + 0.35 * Math.sin(time * 4);
       ring.material.color.copy(U.uA.value).multiplyScalar(1.6);
-      ring.position.set(selected.x, 0.035, selected.z);
+      ring.position.set(selected.x, selected.def.surface ? T.WATER + 0.02 : 0.035, selected.z);
     }
-    // props that animate themselves (ufo, portal) expose userData.tick
-    for (const it of items) { const tick = it.group.userData.tick; if (tick) tick(time); }
+    // props that animate themselves (ufo, portal, duck) expose userData.tick
+    for (const it of items) { const tick = it.group.userData.tick; if (tick) tick(time, it); }
   }
 
   const serialize = () => items.map((it) => ({ id: it.id, t: it.t, x: +it.x.toFixed(3), z: +it.z.toFixed(3), r: +it.rot.toFixed(3), s: +it.scale.toFixed(3), c: it.color }));

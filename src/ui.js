@@ -19,7 +19,7 @@ const ICON = {
   decor: '<svg viewBox="0 0 24 24"><path d="M12 2l6 7.5L12 22 6 9.5z"/><path d="M6 9.5h12M12 2v20"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/></svg>',
 };
-const GLYPH = { kelp: '♣', coral: '✿', crystal: '◆', server: '▤', slab: '▮', vent: '◎', arch: '∩', shell: '◐', ruin: '▦', treasure: '▣', ufo: '◉', portal: '◯' };
+const GLYPH = { kelp: '♣', coral: '✿', crystal: '◆', server: '▤', slab: '▮', vent: '◎', arch: '∩', shell: '◐', ruin: '▦', treasure: '▣', ufo: '◉', portal: '◯', duck: '🦆', ball: '⬤' };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function createUI(cb) {
@@ -48,7 +48,7 @@ export function createUI(cb) {
     } else if (mode === 'decor') {
       const sc = cb.scenes ? cb.scenes() : [];
       const scenesHtml = sc.length ? `<div class="scenes">${sc.map((s) => `<div class="sc${s.on ? ' on' : ''}" style="--c:${esc(s.color)}" title="${esc(s.tip)}"><i></i><b>${esc(s.name)}</b><em>${s.count}/${s.need}</em><small>${esc(s.tip)}</small></div>`).join('')}</div>` : '';
-      el.innerHTML = '<h4>选择装饰</h4>' + DECOR.map((d) => `<button class="pick${d.id === pickDecor ? ' on' : ''}${coins < d.price ? ' poor' : ''}" data-decor="${d.id}"><i class="sw" style="background:${d.palette[0]}">${GLYPH[d.id] || '◇'}</i><span class="tx"><b>${d.name}</b><small>${d.tip}</small><small class="fx">${effectText(d.effect)}${d.unlock ? ` · ${unlockText(d.unlock)}` : ''}</small></span><span class="coin">${d.price}</span></button>`).join('') + scenesHtml;
+      el.innerHTML = '<h4>选择装饰</h4>' + DECOR.map((d) => `<button class="pick${d.id === pickDecor ? ' on' : ''}${coins < d.price ? ' poor' : ''}" data-decor="${d.id}"><i class="sw" style="background:${d.palette[0]}">${GLYPH[d.id] || '◇'}</i><span class="tx"><b>${d.name}</b><small>${d.tip}</small><small class="fx">${effectText(d.effect)}${d.surface ? ' · 只漂在水面' : ''}${d.unlock ? ` · ${unlockText(d.unlock)}` : ''}</small></span><span class="coin">${d.price}</span></button>`).join('') + scenesHtml;
     }
   }
   $('palette').addEventListener('click', (e) => {
@@ -152,7 +152,7 @@ export function createUI(cb) {
     const tankGrp = tk ? `<div class="grp"><label>鱼缸</label><div class="tankinfo">现在是 <b>${tk.name}</b> · ${tk.size.join(' × ')}<br>最多 ${tk.fish} 条鱼 · ${tk.decor} 件装饰${tk.next ? `<br>下一缸 <b>${tk.next.name}</b> · ${tk.next.size.join(' × ')} · 最多 ${tk.next.fish} 条鱼 / ${tk.next.decor} 件装饰` : '<br>已经是最大的缸了'}</div></div>` : '';
     const upBtn = tk && tk.next ? `<button data-act="upgradeTank" data-confirm="1" data-label="升级鱼缸 · ${tk.next.price}">升级鱼缸 · ${tk.next.price}</button>` : '';
     const kb = sv.size ? (sv.size / 1024).toFixed(1) : '0.0';
-    const about = `<div class="grp"><label>关于</label><div class="tankinfo" id="setAbout">赛博鱼缸 <b>v${esc(sv.version || '1.6')}</b> · 图鉴 鱼 ${sv.spGot ?? 0}/${sv.spTotal ?? 0} · 装饰 ${sv.decorGot ?? 0}/${sv.decorTotal ?? 0} · 变异 ${sv.mutGot ?? 0}/${sv.mutTotal ?? 0}<br>存档 ${kb} KB${sv.backupAt ? ` · 上次备份 ${when}` : ''}<br>1.6 新增：鱼缸剧场、鱼语气泡、装饰机关、鱼店小零食、造景共鸣、鱼缸日报</div></div>`;
+    const about = `<div class="grp"><label>关于</label><div class="tankinfo" id="setAbout">赛博鱼缸 <b>v${esc(sv.version || '1.7')}</b> · 图鉴 鱼 ${sv.spGot ?? 0}/${sv.spTotal ?? 0} · 装饰 ${sv.decorGot ?? 0}/${sv.decorTotal ?? 0} · 变异 ${sv.mutGot ?? 0}/${sv.mutTotal ?? 0}<br>存档 ${kb} KB${sv.backupAt ? ` · 上次备份 ${when}` : ''}<br>1.7 新增：小黄鸭、霓虹皮球、追光小鱼、玩具角落</div></div>`;
     $('settings').innerHTML = `
       <div class="hd"><b>设置</b><button class="x" data-act="closeSet" title="关闭">✕</button></div>
       <div class="grp"><label>主题</label>${seg('theme', Object.entries(THEMES).map(([k, t]) => [k, t.name]))}</div>

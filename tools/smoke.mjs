@@ -58,7 +58,7 @@ check('the fish shop has three daily specials', (await page.evaluate(() => windo
 check('boot veil fades out', (await page.evaluate(() => +getComputedStyle(document.getElementById('veil')).opacity)) < 0.05);
 check('help opens on the first launch', await page.evaluate(() => document.getElementById('help').classList.contains('show')));
 const helpText = await page.evaluate(() => document.getElementById('help').textContent);
-check('the help explains coins, the shop and the codex', /金币/.test(helpText) && /鱼店/.test(helpText) && /图鉴/.test(helpText));
+check('the help explains coins, the shop and the codex', /金币/.test(helpText) && /鱼店/.test(helpText) && /图鉴/.test(helpText) && /玩具角落/.test(helpText) && /小黄鸭/.test(helpText));
 // The window shell is driven through the title bar, so the help overlay must not swallow it:
 // with the panel open, a press on the pin button and on the drag area must still reach #bar.
 // The shell adds body.host (pin/min/close visible), so reproduce that layout for the measurement.
@@ -468,8 +468,8 @@ const cx = await page.evaluate(() => {
   };
 });
 check('the 图鉴 shows cards with a preview picture, a rarity and a description',
-  cx.open && cx.secs === 3 && cx.got === cx.want && cx.total === 54 && cx.cards === 54
-  && cx.thumbs === 54 && cx.imgs === 42 && cx.rars === 54 && cx.tips === 54
+  cx.open && cx.secs === 3 && cx.got === cx.want && cx.total === 56 && cx.cards === 56
+  && cx.thumbs === 56 && cx.imgs === 42 && cx.rars === 56 && cx.tips === 56
   && cx.gotName && cx.gotName !== '？？？' && cx.gotTip && cx.gotTip !== '未发现' && ['普通', '稀有', '史诗'].includes(cx.gotRar)
   && cx.unkName === '？？？' && cx.unkTip === '未发现' && cx.unkImg && cx.epic > 0 && cx.rare > 0,
   JSON.stringify(cx));
@@ -1780,7 +1780,7 @@ const cx0 = await page.evaluate(() => {
 });
 check('1.5 the codex keeps its three groups and gains progress bars, six set rewards and a filter bar',
   cx0.secs === 3 && cx0.pbars === 3 && cx0.sets === 6 && cx0.sets === cx0.wantSets && cx0.setsDone === cx0.wantDone
-  && cx0.filter && cx0.search && cx0.cards === 54 && cx0.got === cx0.wantGot && cx0.got > 0,
+  && cx0.filter && cx0.search && cx0.cards === 56 && cx0.got === cx0.wantGot && cx0.got > 0,
   JSON.stringify(cx0));
 await page.click('#cxFilter [data-cxf="got"]');
 await sleep(200);
@@ -1791,7 +1791,7 @@ const cxUnk = await page.evaluate(() => ({ cards: document.querySelectorAll('#co
 await page.click('#cxFilter [data-cxf="all"]');
 await sleep(150);
 check('1.5 the codex filters to 已发现 and 未发现',
-  cxGot.cards === cx0.got && cxGot.allGot && cxGot.on && cxUnk.cards === 54 - cx0.got && cxUnk.noneGot, JSON.stringify({ cxGot, cxUnk }));
+  cxGot.cards === cx0.got && cxGot.allGot && cxGot.on && cxUnk.cards === 56 - cx0.got && cxUnk.noneGot, JSON.stringify({ cxGot, cxUnk }));
 const gotName = await page.evaluate(() => window.__tank.codexData().sp.find((x) => x.got).name);
 await page.click('#cxSearch');
 await page.type('#cxSearch', gotName.slice(0, 1));
@@ -1802,7 +1802,7 @@ const cxQ = await page.evaluate(() => ({
   names: [...document.querySelectorAll('#codex .cx-card.got b')].map((b) => b.textContent),
 }));
 check('1.5 searching the codex keeps the focus in the box and narrows the cards',
-  cxQ.focus === 'cxSearch' && cxQ.cards >= 1 && cxQ.cards < 54 && cxQ.names.length >= 1, JSON.stringify(cxQ));
+  cxQ.focus === 'cxSearch' && cxQ.cards >= 1 && cxQ.cards < 56 && cxQ.names.length >= 1, JSON.stringify(cxQ));
 await page.evaluate(() => { const el = document.getElementById('cxSearch'); el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(150);
 await page.click('#codex .cx-card.got');
@@ -2036,7 +2036,7 @@ const set0 = await page.evaluate(() => {
 });
 check('1.5 settings gains a volume slider, an ambience switch and an 关于 block',
   set0.hasVol && set0.vol === String(Math.round(set0.settings.soundVol * 100)) && set0.label === set0.vol + '%'
-  && set0.ambient && /v1\.6/.test(set0.about) && /图鉴/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
+  && set0.ambient && /v1\.7/.test(set0.about) && /小黄鸭/.test(set0.about) && /图鉴/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
   JSON.stringify({ ...set0, audio: set0.audio }));
 await page.evaluate(() => { const el = document.getElementById('setVol'); el.value = '35'; el.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(200);
@@ -2464,6 +2464,362 @@ check('1.6 old saves without the new fields still load, and broken log entries a
   && legacy16.bad.log === 2 && legacy16.bad.s1 === '早上的事' && legacy16.bad.s2 === 60
   && legacy16.bad.treats === 'rainbow' && legacy16.bad.days === 2 && /^\d{4}-\d{2}-\d{2}$/.test(legacy16.bad.today),
   JSON.stringify(legacy16));
+
+// ══ 1.7 玩具：小黄鸭漂在水面、霓虹皮球在缸底滚、鱼找它们玩、追光小鱼、玩具角落 ══
+// ── 装饰面板上的两件新玩具和第四个造景主题
+await page.click('#modes [data-mode="decor"]');
+await sleep(200);
+const toyPal = await page.evaluate(() => {
+  const t = window.__tank;
+  const g = (id) => { const b = document.querySelector(`#palette [data-decor="${id}"]`); return b ? { fx: b.querySelector('.fx').textContent, tip: b.querySelector('.tx small').textContent, coin: b.querySelector('.coin').textContent, glyph: b.querySelector('.sw').textContent } : null; };
+  return {
+    n: document.querySelectorAll('#palette [data-decor]').length, duck: g('duck'), ball: g('ball'),
+    scenes: [...document.querySelectorAll('#palette .sc')].map((s) => ({ name: s.querySelector('b').textContent, count: s.querySelector('em').textContent, on: s.classList.contains('on') })),
+    need: t.scenes.map((s) => ({ id: s.id, need: s.need, aff: s.buff.aff || 0 })),
+    cfg: { visit: t.toyCfg.VISIT, duckAff: t.toyCfg.DUCK_AFF, ballAff: t.toyCfg.BALL_AFF, play: t.toyCfg.DUCK_PLAY },
+  };
+});
+await page.click('#modes [data-mode="view"]');
+await sleep(150);
+check('1.7 the palette lists the duck and the neon ball with their surface rule, and the toy corner scene',
+  toyPal.n === 14 && toyPal.duck && /只漂在水面/.test(toyPal.duck.fx) && /亲密 \+15%/.test(toyPal.duck.fx) && /水面/.test(toyPal.duck.tip)
+  && toyPal.ball && /成长 \+10%/.test(toyPal.ball.fx) && !/水面/.test(toyPal.ball.fx)
+  && toyPal.scenes.length === 4 && toyPal.scenes[3].name === '玩具角落' && toyPal.scenes[3].count === '0/2'
+  && toyPal.need.find((s) => s.id === 'toy').need === 2 && near(toyPal.need.find((s) => s.id === 'toy').aff, 0.12)
+  && toyPal.cfg.visit > 0 && toyPal.cfg.duckAff > 0 && toyPal.cfg.ballAff > 0,
+  JSON.stringify(toyPal));
+
+// ── 小黄鸭只能漂在水面：贴着水位、自己漂、被夹在缸里、不和缸底装饰互撞
+const toyWater = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  const out = {};
+  const duck = t.addDecor('duck', { x: 9, z: 0 });                 // 放远远的会被收回缸里
+  const kelp = t.addDecor('kelp', { x: 0, z: 0, r: 0 });
+  const duck2 = t.addDecor('duck', { x: 0, z: 0 });
+  t.decorSys.resolve(duck2);                                       // 水面玩具不和缸底的水草互撞
+  out.duck = { surface: !!duck.def.surface, id: duck.def.id, price: duck.def.price, grp: duck.def.grp, aff: duck.def.effect.aff, x: +duck.x.toFixed(2) };
+  out.resolve = { duckX: +duck2.x.toFixed(3), duckZ: +duck2.z.toFixed(3), kelpX: +kelp.x.toFixed(3), kelpZ: +kelp.z.toFixed(3) };
+  out.y0 = { duck: +duck.group.position.y.toFixed(2), kelp: +kelp.group.position.y.toFixed(2) };
+  const x0 = duck2.x, z0 = duck2.z;
+  const draw = t.composer.render; t.composer.render = () => {};
+  let ymin = 9, ymax = -9;
+  for (let i = 0; i < 120; i++) {
+    t.frame(1 / 30);
+    const y = duck2.group.position.y; ymin = Math.min(ymin, y); ymax = Math.max(ymax, y);
+  }
+  t.composer.render = draw;
+  out.y1 = { min: +ymin.toFixed(2), max: +ymax.toFixed(2) };
+  out.drift = +Math.hypot(duck2.x - x0, duck2.z - z0).toFixed(2);
+  out.inTank = Math.abs(duck2.x) <= 5 - duck2.r && Math.abs(duck2.z) <= 3 - duck2.r;
+  const s = t.screenOf(duck2);
+  out.pick = t.pickDecor(s[0], s[1]) === duck2;
+  out.rot = Math.abs(duck2.group.rotation.x) + Math.abs(duck2.group.rotation.z);
+  const ball = t.addDecor('ball', { x: 1.5, z: -1.5, c: 0 });
+  out.ball = { surface: !!ball.def.surface, y: ball.group.position.y, roller: !!(ball.group.userData.ball), grp: ball.def.grp, grow: ball.def.effect.grow, price: ball.def.price };
+  out.ring = (() => { t.select(duck2); const r = t.state.sel === duck2; t.select(null); return r; })();
+  return out;
+});
+check('1.7 the duck only floats on the water surface: clamped in the tank, bobbing at the waterline, drifting on its own, picked where it floats',
+  toyWater.duck.surface && toyWater.duck.id === 'duck' && toyWater.duck.price === 60 && toyWater.duck.grp === 'toy' && toyWater.duck.aff > 0.1
+  && Math.abs(toyWater.duck.x - (5 - 0.42 - 0.12)) < 0.01
+  && toyWater.resolve.duckX === 0 && toyWater.resolve.duckZ === 0 && toyWater.resolve.kelpX === 0 && toyWater.resolve.kelpZ === 0
+  && toyWater.y0.duck > 5.4 && toyWater.y0.kelp === 0
+  && toyWater.y1.min > 5.4 && toyWater.y1.max < 5.56
+  && toyWater.drift > 0.08 && toyWater.inTank && toyWater.pick && toyWater.rot > 0.001
+  && toyWater.ball.surface === false && toyWater.ball.y === 0 && toyWater.ball.roller && toyWater.ball.grp === 'toy' && toyWater.ball.grow > 0 && toyWater.ball.price === 90
+  && toyWater.ring,
+  JSON.stringify(toyWater));
+
+// ── 真点一下水面：用鼠标在装饰模式放下小黄鸭，落点在水面；再拖一下，仍然贴在水面
+await page.evaluate(() => {
+  const t = window.__tank;
+  const g = t.goals; for (const it of g.describe().items) if (!it.done) g.bump(it.kind, 99);
+});
+await sleep(2200);                                  // 让到点的目标奖励先结清，金币差额只来自这一次购买
+await page.evaluate(() => { const t = window.__tank; t.newGame(); for (const g of t.fish.slice()) t.fishSys.remove(g); t.decorSys.clear(); t.earn(500); t.select(null); });
+await page.click('#modes [data-mode="decor"]');
+await sleep(200);
+await page.click('#palette [data-decor="duck"]');
+await sleep(150);
+const wpt = await page.evaluate(() => {
+  const t = window.__tank, cv = t.renderer.domElement;
+  for (const [wx, wz] of [[0, 0], [-1.5, 0.2], [1.5, 0.2], [-2.5, -0.3], [2.5, -0.3], [0, 0.8], [0, -0.8], [-1.2, -0.8], [1.2, -0.8]]) {
+    const [sx, sy] = t.screenOf({ kind: 'decor', x: wx, z: wz, h: 0, def: { surface: true } });
+    if (sx < 70 || sx > innerWidth - 70 || sy < 90 || sy > innerHeight - 170) continue;
+    if (document.elementFromPoint(sx, sy) !== cv) continue;
+    return [Math.round(sx), Math.round(sy), wx, wz];
+  }
+  return null;
+});
+check('1.7 the test finds a spot on the water surface to click', !!wpt, JSON.stringify(wpt));
+const coinB = (await info()).coins;
+await page.mouse.click(wpt[0], wpt[1]);
+await sleep(350);
+const duckPlaced = await page.evaluate(() => {
+  const t = window.__tank, it = t.state.sel;
+  if (!it || it.kind !== 'decor') return { sel: false };
+  return { sel: true, id: it.def.id, x: +it.x.toFixed(2), z: +it.z.toFixed(2), y: +it.group.position.y.toFixed(2), n: t.decor.length, coins: t.state.coins };
+});
+check('1.7 clicking the water in 装饰 buys and places the duck floating on the surface, not on the floor',
+  duckPlaced.sel && duckPlaced.id === 'duck' && duckPlaced.n === 1 && Math.abs(duckPlaced.y - 5.5) < 0.12
+  && Math.abs(duckPlaced.x - wpt[2]) < 1.5 && Math.abs(duckPlaced.z - wpt[3]) < 1.5
+  && duckPlaced.coins === coinB - 60 + CODEX_DECOR,
+  JSON.stringify({ duckPlaced, wpt, coinB }));
+const dragDuck = await (async () => {
+  const s = await page.evaluate(() => { const t = window.__tank, it = t.state.sel, p = t.screenOf(it); return { sx: Math.round(p[0]), sy: Math.round(p[1]), x: it.x, z: it.z }; });
+  await page.mouse.move(s.sx, s.sy);
+  await page.mouse.down();
+  await page.mouse.move(s.sx - 60, s.sy + 14, { steps: 6 });
+  await page.mouse.move(s.sx - 90, s.sy + 24, { steps: 4 });
+  await page.mouse.up();
+  await sleep(300);
+  const d = await page.evaluate(() => {
+    const t = window.__tank, it = t.state.sel;
+    return { id: it && it.def.id, y: it ? +it.group.position.y.toFixed(2) : -1, x: it ? +it.x.toFixed(2) : 0, z: it ? +it.z.toFixed(2) : 0, n: t.decor.length, coins: t.state.coins };
+  });
+  return { s, d };
+})();
+check('1.7 dragging the duck moves it along the water and it stays on the surface',
+  dragDuck.d.id === 'duck' && dragDuck.d.n === 1 && dragDuck.d.coins === coinB - 60 + CODEX_DECOR
+  && Math.abs(dragDuck.d.y - 5.5) < 0.12 && Math.hypot(dragDuck.d.x - dragDuck.s.x, dragDuck.d.z - dragDuck.s.z) > 0.05,
+  JSON.stringify(dragDuck));
+await page.click('#modes [data-mode="view"]');
+await sleep(150);
+
+// ── 鱼会自己找小黄鸭玩：游到它下面围着蹭、摇曳小黄鸭、第一次玩只加一次亲密，日报有记录，鱼语会念叨它
+const duckPlay = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  const draw = t.composer.render; t.composer.render = () => {};
+  const duck = t.addDecor('duck', { x: 0, z: -0.6 });
+  const f = t.addFish('neon', { instant: true, x: 0.4, y: 4.7, z: -0.4, gr: 100, sat: 95, aff: 30 });
+  const a0 = f.affection, log0 = t.state.log.length;
+  const out = {};
+  out.ok = t.fishSys.startDecorUse(f, duck);
+  out.sub = f.act && f.act.sub; out.dur = f.act ? +f.act.t.toFixed(2) : 0;
+  let duckMood = '';
+  for (let k = 0; k < 80 && !duckMood; k++) { const m = t.mood(f); if (/小黄鸭|嘎嘎/.test(m)) duckMood = m; }
+  out.mood = duckMood;
+  let near = 9, wig = 0, push = 0, aAtGive = 0, aAfter = 0, sumD = 0;
+  for (let i = 0; i < 160; i++) {
+    t.frame(1 / 30);
+    const dd = Math.hypot(f.x - duck.x, f.z - duck.z);
+    near = Math.min(near, dd); if (i >= 130) sumD += dd;
+    wig = Math.max(wig, duck.wigT || 0);
+    push = Math.max(push, Math.hypot(duck.pushX || 0, duck.pushZ || 0));
+    if (i === 90 && out.ok && f.act && f.act.gave) aAfter = f.affection;   // 玩了一会儿之后的亲近
+  }
+  out.near = +near.toFixed(2); out.wig = +wig.toFixed(2); out.push = +push.toFixed(2);
+  out.keep = +(sumD / 30).toFixed(2); out.fy = +f.y.toFixed(2);
+  out.da = +(f.affection - a0).toFixed(2); out.after = +(aAfter - a0).toFixed(2);
+  out.y = +duck.group.position.y.toFixed(2);
+  out.log = t.state.log.slice(log0).map((e) => e.s).join('|');
+  out.gave = !!(f.act && f.act.gave);
+  t.composer.render = draw;
+  return out;
+});
+check('1.7 a fish swims under the duck to nuzzle and play with it: the duck wobbles and gets pushed, the fish grows a little closer once, and the diary notes it',
+  duckPlay.ok === true && duckPlay.sub === 'duck' && duckPlay.dur >= 6 && duckPlay.dur <= 11
+  && duckPlay.near < 1.35 && duckPlay.keep < 1.9 && duckPlay.fy > 4.3 && duckPlay.wig > 0.5 && duckPlay.push > 0.05
+  && duckPlay.da > 0.2 && duckPlay.da < 0.85 && duckPlay.after > 0.2 && duckPlay.y > 5.4
+  && /小黄鸭/.test(duckPlay.log) && /小黄鸭|嘎嘎/.test(duckPlay.mood),
+  JSON.stringify(duckPlay));
+
+// ── 霓虹皮球：鱼追着顶、球滚起来、底栖鱼也能顶；贴底鱼够不到水面上的小黄鸭，水母谁都不找
+const ballPlay = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  const draw = t.composer.render; t.composer.render = () => {};
+  const ball = t.addDecor('ball', { x: 2.0, z: 0 });
+  const duck = t.addDecor('duck', { x: 0, z: 1.2 });
+  const eel = t.addFish('eel', { instant: true, x: 1.7, y: 0.5, z: 0.2, gr: 100, sat: 95, aff: 30 });
+  const out = {};
+  out.eelDuck = t.fishSys.startDecorUse(eel, duck);                // 贴底鱼够不到水面
+  out.eelBall = t.fishSys.startDecorUse(eel, ball);
+  out.sub = eel.act && eel.act.sub; out.dur = eel.act ? +eel.act.t.toFixed(2) : 0;
+  let moved = 0, maxV = 0, rolled = 0;
+  const a0 = eel.affection;
+  for (let i = 0; i < 180; i++) {
+    t.frame(1 / 30);
+    moved = Math.max(moved, Math.hypot(ball.x - 2.0, ball.z));
+    maxV = Math.max(maxV, Math.hypot(ball.vx || 0, ball.vz || 0));
+    const ro = ball.group.userData.ball; rolled = Math.max(rolled, Math.abs(ro.rotation.x) + Math.abs(ro.rotation.z));
+  }
+  out.moved = +moved.toFixed(2); out.maxV = +maxV.toFixed(2); out.rolled = +rolled.toFixed(2);
+  out.da = +(eel.affection - a0).toFixed(2);
+  out.inTank = Math.abs(ball.x) <= 5 - ball.r + 0.001 && Math.abs(ball.z) <= 3 - ball.r + 0.001;
+  out.ballY = ball.group.position.y;
+  out.log = t.state.log.map((e) => e.s).join('|');
+  // 水母浮在水里，不会去找玩具
+  const jelly = t.addFish('jelly', { instant: true, x: 0, y: 3, z: 0, gr: 100, sat: 95 });
+  out.jellyDuck = t.fishSys.startDecorUse(jelly, duck);
+  out.jellyBall = t.fishSys.startDecorUse(jelly, ball);            // 水母不顶球
+  t.composer.render = draw;
+  return out;
+});
+check('1.7 fish chase and headbutt the neon ball around the floor — bottom dwellers too — while the floating duck is out of their reach and jellies ignore toys',
+  ballPlay.eelDuck === false && ballPlay.eelBall === true && ballPlay.sub === 'ball' && ballPlay.dur >= 6 && ballPlay.dur <= 12
+  && ballPlay.moved > 0.4 && ballPlay.maxV > 0.8 && ballPlay.rolled > 0.05
+  && ballPlay.da > 0.2 && ballPlay.da < 0.85 && ballPlay.inTank && ballPlay.ballY === 0
+  && /皮球/.test(ballPlay.log) && ballPlay.jellyDuck === false && ballPlay.jellyBall === false,
+  JSON.stringify(ballPlay));
+
+// ── 追光小鱼：鱼围着迷你飞碟的扫描光打转，越转越起劲
+const ufoPlay = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  const draw = t.composer.render; t.composer.render = () => {};
+  const ufo = t.addDecor('ufo', { x: -2, z: 0 });
+  const f = t.addFish('neon', { instant: true, x: -0.9, y: 1.2, z: 0.5, gr: 100, sat: 95, aff: 30 });
+  const out = {};
+  out.ok = t.fishSys.startDecorUse(f, ufo);
+  out.sub = f.act && f.act.sub;
+  let minR = 9, maxR = 0, maxExc = 0, maxY = 0, minY = 9;
+  for (let i = 0; i < 150; i++) {
+    t.frame(1 / 30);
+    const d = Math.hypot(f.x - ufo.x, f.z - ufo.z);
+    minR = Math.min(minR, d); maxR = Math.max(maxR, d);
+    maxExc = Math.max(maxExc, f.excited); maxY = Math.max(maxY, f.y); minY = Math.min(minY, f.y);
+  }
+  out.minR = +minR.toFixed(2); out.maxR = +maxR.toFixed(2); out.exc = +maxExc.toFixed(2);
+  out.y = [+minY.toFixed(2), +maxY.toFixed(2)]; out.still = !!(f.act && f.act.sub === 'chase');
+  t.composer.render = draw;
+  return out;
+});
+check('1.7 fish circle the little flying saucer’s scan beam without cutting through it, staying around it and getting worked up',
+  ufoPlay.ok === true && ufoPlay.sub === 'chase' && ufoPlay.still && ufoPlay.minR > 0.9 && ufoPlay.minR < 1.9 && ufoPlay.maxR < 2.4
+  && ufoPlay.exc > 0.25 && ufoPlay.y[0] > 0.3 && ufoPlay.y[1] < 2.4,
+  JSON.stringify(ufoPlay));
+
+// ── 点一下玩具：小黄鸭嘎嘎叫并晃起来、皮球被弹开；各 18 秒一次，留影里不触发
+const toyGadget = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  const out = {};
+  const duck = t.addDecor('duck', { x: 0, z: 0 });
+  const f = t.addFish('neon', { instant: true, x: 0.4, y: 4.8, z: 0, gr: 100, sat: 95, aff: 20 });
+  const a0 = f.affection;
+  out.duckR = t.gadget(duck); out.duckToast = document.getElementById('toast').textContent;
+  out.wig = +duck.wigT.toFixed(2); out.da = +(f.affection - a0).toFixed(2);
+  out.duckAgain = t.gadget(duck);                                  // 冷却中
+  t.state.time += 19; out.duckAgain2 = t.gadget(duck);
+  const ball = t.addDecor('ball', { x: 2, z: 0 });
+  out.ballR = t.gadget(ball); out.ballToast = document.getElementById('toast').textContent;
+  out.ballV = +Math.hypot(ball.vx || 0, ball.vz || 0).toFixed(2);
+  t.state.time += 19; t.setPhoto(true); out.photo = t.gadget(ball); t.setPhoto(false);
+  return out;
+});
+check('1.7 clicking the duck quacks and wobbles it, clicking the ball sends it rolling; both wait 18 seconds and stay quiet in 留影',
+  toyGadget.duckR === true && /嘎嘎/.test(toyGadget.duckToast) && toyGadget.wig > 0.9 && toyGadget.da > 0.2
+  && toyGadget.duckAgain === false && toyGadget.duckAgain2 === true
+  && toyGadget.ballR === true && /皮球/.test(toyGadget.ballToast) && toyGadget.ballV > 2 && toyGadget.photo === false,
+  JSON.stringify(toyGadget));
+
+// ── 皮球的物理：滚动、撞缸壁弹回、撞到缸底装饰弹开，最后停在缸里（不会滚出去）
+const ballPhys = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  const draw = t.composer.render; t.composer.render = () => {};
+  const out = {};
+  const ball = t.addDecor('ball', { x: 2, z: 0 });
+  const roller = ball.group.userData.ball, roll0 = roller.rotation.z;
+  t.kickBall(ball, 5, 0);
+  let maxX = -9, minVx = 9;
+  for (let i = 0; i < 300; i++) { t.frame(1 / 30); maxX = Math.max(maxX, ball.x); minVx = Math.min(minVx, ball.vx || 0); }
+  out.wall1 = { maxX: +maxX.toFixed(2), wall: +(5 - ball.r - 0.14).toFixed(2), minVx: +minVx.toFixed(2), x: +ball.x.toFixed(2), stop: +Math.hypot(ball.vx || 0, ball.vz || 0).toFixed(3), rolled: +(roller.rotation.z - roll0).toFixed(2), y: ball.group.position.y };
+  // 撞上水草：弹回并向反方向滚
+  ball.x = 0; ball.z = 0; ball.vx = 0; ball.vz = 0; roller.rotation.set(0, 0, 0);
+  t.addDecor('kelp', { x: 1.2, z: 0 });
+  t.kickBall(ball, 5, 0);
+  let maxX2 = -9, minX2 = 9, minVx2 = 9;
+  for (let i = 0; i < 300; i++) { t.frame(1 / 30); maxX2 = Math.max(maxX2, ball.x); minX2 = Math.min(minX2, ball.x); minVx2 = Math.min(minVx2, ball.vx || 0); }
+  out.kelp = { maxX: +maxX2.toFixed(2), minX: +minX2.toFixed(2), minVx: +minVx2.toFixed(2), x: +ball.x.toFixed(2), y: +ball.group.position.y.toFixed(2) };
+  out.rot0 = +roller.rotation.z.toFixed(2);
+  t.composer.render = draw;
+  return out;
+});
+check('1.7 the ball rolls as it moves, bounces back off the glass wall and off a floor decoration, and comes to rest inside the tank',
+  Math.abs(ballPhys.wall1.maxX - ballPhys.wall1.wall) < 0.02 && ballPhys.wall1.minVx < -0.1 && ballPhys.wall1.x > 3.2 && ballPhys.wall1.x <= ballPhys.wall1.wall + 0.001
+  && ballPhys.wall1.stop === 0 && Math.abs(ballPhys.wall1.rolled) > 2 && ballPhys.wall1.y === 0
+  && ballPhys.kelp.maxX < 0.62 && ballPhys.kelp.minVx < -0.5 && ballPhys.kelp.minX < -0.5 && ballPhys.kelp.y === 0
+  && Math.abs(ballPhys.rot0) > 2,
+  JSON.stringify(ballPhys));
+
+// ── 玩具角落：小黄鸭 + 霓虹皮球两件就共鸣（全体鱼亲密 +12%），少一件就停
+const toyScene = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  const f = t.addFish('neon', { instant: true, x: -3.6, y: 2.6, z: 0, gr: 100, sat: 100, aff: 20 });
+  const out = {};
+  t.refreshBuffs();
+  out.zero = { toy: t.sceneList().find((s) => s.id === 'toy'), scene: t.state.scene, aff: f.buff.aff };
+  const duck = t.addDecor('duck', { x: 0, z: 0 });
+  t.refreshBuffs();
+  out.one = { toy: t.sceneList().find((s) => s.id === 'toy'), scene: t.state.scene, aff: f.buff.aff };
+  t.addDecor('ball', { x: 2, z: 0 });
+  t.refreshBuffs();
+  out.two = {
+    toy: t.sceneList().find((s) => s.id === 'toy'), scene: t.state.scene, aff: f.buff.aff,
+    toast: document.getElementById('toast').textContent, log: (t.state.log[t.state.log.length - 1] || {}).s || '',
+  };
+  t.decorSys.remove(duck);
+  t.refreshBuffs();
+  out.off = { toy: t.sceneList().find((s) => s.id === 'toy'), scene: t.state.scene, aff: f.buff.aff, toast: document.getElementById('toast').textContent };
+  return out;
+});
+check('1.7 the toy corner resonates with just the duck and the ball: every fish gets +12% affection, and it stops when the pair breaks',
+  !toyScene.zero.toy.on && toyScene.zero.scene === '' && toyScene.zero.aff === 0 && toyScene.zero.toy.need === 2
+  && toyScene.one.toy.count === 1 && !toyScene.one.toy.on && toyScene.one.scene === '' && toyScene.one.aff === 0
+  && toyScene.two.toy.count === 2 && toyScene.two.toy.on && toyScene.two.scene === 'toy' && near(toyScene.two.aff, 0.12)
+  && /造景共鸣/.test(toyScene.two.toast) && /玩具角落/.test(toyScene.two.toast) && /造景共鸣生效：玩具角落/.test(toyScene.two.log)
+  && toyScene.off.toy.count === 1 && !toyScene.off.toy.on && toyScene.off.scene === '' && toyScene.off.aff === 0 && /同主题装饰不够了/.test(toyScene.off.toast),
+  JSON.stringify(toyScene));
+
+// ── 玩具随存档保存：重新打开页面，小黄鸭还漂在水面、皮球还在地上
+const toySavePre = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  const duck = t.addDecor('duck', { x: -1, z: 0.5, c: 2 }), ball = t.addDecor('ball', { x: 1.5, z: -0.5, c: 1 });
+  t.decorSys.moveTo(duck, -1.2, 0.6); t.decorSys.moveTo(ball, 1.4, -0.4);
+  t.save();
+  const raw = JSON.parse(localStorage.getItem('cybertank.save.v1') || '{}');
+  return (raw.decor || []).map((d) => ({ t: d.t, x: d.x, z: d.z, c: d.c }));
+});
+await page.reload({ waitUntil: 'load' });
+await ready();
+await sleep(900);
+const toySavePost = await page.evaluate(() => {
+  const t = window.__tank;
+  return {
+    items: t.decor.map((d) => ({ t: d.t, surface: !!d.def.surface, y: +d.group.position.y.toFixed(2), x: +d.x.toFixed(2), z: +d.z.toFixed(2), c: d.color, roller: !!(d.group.userData.ball) })),
+    scene: t.state.scene, n: t.decor.length,
+  };
+});
+const duckSaved = toySavePost.items.find((d) => d.t === 'duck'), ballSaved = toySavePost.items.find((d) => d.t === 'ball');
+check('1.7 the duck and the ball are saved with the tank and come back in the same spots after a reload',
+  toySavePre.length === 2 && toySavePre.some((d) => d.t === 'duck' && d.c === 2) && toySavePre.some((d) => d.t === 'ball' && d.c === 1)
+  && toySavePost.n === 2 && !!duckSaved && !!ballSaved
+  && duckSaved.surface && duckSaved.y > 5.4 && duckSaved.y < 5.56 && duckSaved.c === 2 && Math.abs(duckSaved.x + 1.2) < 0.5 && Math.abs(duckSaved.z - 0.6) < 0.5
+  && !ballSaved.surface && ballSaved.y === 0 && ballSaved.roller && ballSaved.c === 1 && Math.abs(ballSaved.x - 1.4) < 0.05 && Math.abs(ballSaved.z + 0.4) < 0.05
+  && toySavePost.scene === 'toy',
+  JSON.stringify({ toySavePre, toySavePost }));
 
 check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 console.log(results.every(Boolean) ? 'ALL PASS' : 'SOME FAILED');

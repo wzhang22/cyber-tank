@@ -174,6 +174,14 @@ await page.tap('#info [data-act="sellDecor"]');
 await sleep(250);
 a = await info();
 check('卖出 asks for a second tap and then refunds half', midDecor === 1 && a.decor === 0 && a.coins === cSell + 20, `${cSell} -> ${a.coins}`);
+// 1.7 手机上的装饰面板也有小黄鸭和霓虹皮球
+const toyMobile = await page.evaluate(() => {
+  const b = document.querySelector('#palette [data-decor="duck"]'), bl = document.querySelector('#palette [data-decor="ball"]');
+  return { n: document.querySelectorAll('#palette [data-decor]').length, duck: b ? b.querySelector('.fx').textContent : '', ball: !!bl, scenes: document.querySelectorAll('#palette .sc').length };
+});
+check('the phone palette lists the duck and the neon ball and the toy corner', toyMobile.n === 14 && /只漂在水面/.test(toyMobile.duck) && toyMobile.ball && toyMobile.scenes === 4, JSON.stringify(toyMobile));
+await page.tap('#modes [data-mode="view"]');
+await sleep(100);
 
 // ── view: one finger turns, two fingers zoom
 await page.tap('#modes [data-mode="view"]');
@@ -226,6 +234,8 @@ check('逗鱼 attracts while touching and keeps the spot afterwards', during && 
 const pb0 = await page.evaluate(() => {
   const t = window.__tank, cv = t.renderer.domElement;
   t.goals.checkAch({ fish: t.fish.length, decor: t.decor.length });     // 先把到点的里程碑结掉，金币差额才只来自这一下点按
+  // 先把鱼挪到缸的另一边：泡泡在缸底，要是有鱼正好游在前面，点到鱼就不算戳泡泡了（这是对的，所以测试里让开）
+  for (const f of t.fish) { f.x = 3.6; f.y = 4.6; f.z = -1.8; f.gx = 3.6; f.gy = 4.6; f.gz = -1.8; f.retarget = 99; f.act = null; f.target = null; f.greetT = 0; f.cuddleT = 0; }
   const c0 = t.state.coins;
   const id = t.fx.spawnPop(-1.5, 0.5, 3, t.playCfg);
   t.play.cluster = { id, total: 3, popped: 0, x: -1.5, z: 0.5 };
@@ -297,7 +307,7 @@ const codex = await page.evaluate(() => {
   };
 });
 check('the 图鉴 shows card thumbnails, rarities and descriptions and fits the phone screen',
-  bad.length === 0 && codex.secs === 3 && codex.got === codex.want && codex.cards === 54 && codex.imgs === 42 && codex.rars === 54 && codex.over === 0,
+  bad.length === 0 && codex.secs === 3 && codex.got === codex.want && codex.cards === 56 && codex.imgs === 42 && codex.rars === 56 && codex.over === 0,
   `${JSON.stringify(codex)} ${bad.join(' | ')}`);
 // 图鉴的筛选和大图 on the phone
 await page.tap('#cxFilter [data-cxf="got"]');
@@ -426,7 +436,7 @@ const set15 = await page.evaluate(() => {
   const vr = v ? v.getBoundingClientRect() : null, ar = about ? about.getBoundingClientRect() : null;
   return { vol: !!v, volW: vr ? vr.width : 0, about: about ? about.textContent : '', aboutW: ar ? ar.right <= innerWidth + 0.5 && ar.left >= -0.5 : false, W: innerWidth };
 });
-check('settings shows the volume slider and the 关于 block on the phone', set15.vol && set15.volW > 40 && /v1\.6/.test(set15.about) && /图鉴/.test(set15.about) && /存档/.test(set15.about) && set15.aboutW, JSON.stringify(set15));
+check('settings shows the volume slider and the 关于 block on the phone', set15.vol && set15.volW > 40 && /v1\.7/.test(set15.about) && /小黄鸭/.test(set15.about) && /图鉴/.test(set15.about) && /存档/.test(set15.about) && set15.aboutW, JSON.stringify(set15));
 await page.evaluate(() => { const v = document.getElementById('setVol'); v.value = '30'; v.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(150);
 const volPhone = await page.evaluate(() => ({ vol: window.__tank.audio().vol, label: document.getElementById('setVolV').textContent }));
@@ -499,7 +509,7 @@ const landCodex = await land.evaluate(() => ({
   imgs: document.querySelectorAll('#codex .cx-card .thumb img').length,
   over: [...document.querySelectorAll('#codex .cx-card')].filter((c) => c.getBoundingClientRect().right > innerWidth + 0.5).length,
 }));
-check('the 图鉴 cards fit the landscape screen', bad.length === 0 && landCodex.secs === 3 && landCodex.cards === 54 && landCodex.imgs === 42 && landCodex.over === 0, `${JSON.stringify(landCodex)} ${bad.join(' | ')}`);
+check('the 图鉴 cards fit the landscape screen', bad.length === 0 && landCodex.secs === 3 && landCodex.cards === 56 && landCodex.imgs === 42 && landCodex.over === 0, `${JSON.stringify(landCodex)} ${bad.join(' | ')}`);
 await land.tap('#codex .cx-card.got');
 await sleep(250);
 bad = await fits(land);
