@@ -72,13 +72,34 @@ export const CARE = {
 // glass, follow scales how tightly it trails the cursor in 逗鱼, full is the satiety above which
 // it ignores food. The rest are the small bonuses that make each personality worth having;
 // every one of them only ever helps.
+// 2.1：性格之间的差别拉大了，并新增「好奇」「淘气」两种（一共 7 种）。speed 只做小幅修正
+// （0.88～1.10），让鱼种自己的游速档位保持清晰；toy / decor / music / lure / cuddle / nap /
+// trick / bond 分别是挑新目标时对玩具、装饰、八音盒、光点、贴贴、打盹、小把戏、结伴同游的
+// 兴趣倍率，chase 是追食时的速度倍率。每种鱼的性格按它的习性加权抽取（见 fish.js 的
+// HABIT_TRAITS），所以同一鱼种的性格也各有偏向。
 export const TRAITS = [
-  { id: 'glutton', name: '贪吃', tip: '看到食物就冲，吃到 100% 才停，每口多长 20%', speed: 1.05, beg: 0.9, follow: 1, full: 100, biteGrow: 1.2 },
-  { id: 'shy', name: '害羞', tip: '怕生，逗鱼时离得远一些，混熟了才肯靠近；抚摸多给 50% 亲密', speed: 0.95, beg: 0.25, follow: 0.45, full: 96, shy: true, petAff: 1.5 },
-  { id: 'lively', name: '活泼', tip: '游得快、到处串，最爱跟着光标跑；逗它玩会慢慢变亲近', speed: 1.3, beg: 0.6, follow: 1.3, full: 96, playAff: true },
-  { id: 'clingy', name: '粘人', tip: '总想待在你身边，讨食也最勤；抚摸多给 25% 亲密', speed: 1, beg: 0.85, follow: 1.5, full: 96, petAff: 1.25 },
-  { id: 'lazy', name: '慵懒', tip: '慢吞吞，喜欢贴着缸底歇着，饿得也比别人慢', speed: 0.7, beg: 0.4, follow: 0.6, full: 96, bottom: true, hunger: 0.85 },
+  { id: 'glutton', name: '贪吃', tip: '看到食物就冲，吃到 100% 才停，每口多长 20%，追食时游得特别急', speed: 1.0, beg: 0.9, follow: 1, full: 100, biteGrow: 1.2, chase: 1.1, toy: 0.9, decor: 0.9, music: 0.9, lure: 0.9, cuddle: 0.9, nap: 0.9, trick: 0.9, bond: 0.9 },
+  { id: 'shy', name: '害羞', tip: '怕生：逗鱼时离得远，不爱凑热闹，混熟了才肯靠近；抚摸多给 50% 亲密', speed: 0.96, beg: 0.25, follow: 0.45, full: 96, shy: true, petAff: 1.5, toy: 0.8, decor: 0.85, music: 0.8, lure: 0.8, cuddle: 0.55, nap: 1.0, trick: 0.8, bond: 0.8 },
+  { id: 'lively', name: '活泼', tip: '游得比同类快一截，最爱跟着光标跑和表演小把戏；逗它玩会慢慢变亲近', speed: 1.1, beg: 0.6, follow: 1.3, full: 96, playAff: true, toy: 1.2, decor: 1.05, music: 1.15, lure: 1.15, cuddle: 1.05, nap: 0.75, trick: 1.45, bond: 1.1 },
+  { id: 'clingy', name: '粘人', tip: '总想待在你身边，讨食勤、爱贴着前玻璃；抚摸多给 25% 亲密', speed: 1.02, beg: 0.85, follow: 1.5, full: 96, petAff: 1.25, toy: 1.0, decor: 1.0, music: 1.05, lure: 1.05, cuddle: 1.5, nap: 0.95, trick: 0.95, bond: 1.2 },
+  { id: 'lazy', name: '慵懒', tip: '慢吞吞，喜欢贴着缸底歇着，饿得慢、爱打盹，对玩的不太上心', speed: 0.88, beg: 0.4, follow: 0.6, full: 96, bottom: true, hunger: 0.85, toy: 0.6, decor: 0.85, music: 0.85, lure: 0.6, cuddle: 1.1, nap: 1.9, trick: 0.55, bond: 0.9 },
+  { id: 'curious', name: '好奇', tip: '看到光点、玩具和装饰就想凑过去看看，好奇心最重', speed: 1.02, beg: 0.5, follow: 1.05, full: 96, toy: 1.5, decor: 1.45, music: 1.3, lure: 1.55, cuddle: 0.95, nap: 0.8, trick: 1.0, bond: 1.0 },
+  { id: 'playful', name: '淘气', tip: '最爱上蹿下跳：爱表演小把戏，也爱追着别的鱼打闹', speed: 1.05, beg: 0.7, follow: 0.95, full: 96, toy: 1.3, decor: 1.15, music: 1.2, lure: 1.1, cuddle: 0.9, nap: 0.7, trick: 1.6, bond: 1.35, chase: 1.08 },
 ];
+
+// ── 2.1 鱼的习性：每种鱼都有一种生活原型，决定它平时怎么逛、爱不爱凑热闹。
+// toy / decor / music / lure / cuddle / nap / trick / bond 是各行为兴趣的倍率；
+// roam 是闲逛范围（1 = 全缸，小一点就绕着自己的地盘转）；pace 是两次挑目标之间的时间倍率
+// （小一点 = 更爱换地方）；y 是它喜欢待的高度带（占鱼种 depth 区间的哪一段比例，默认整段）。
+export const HABITS = {
+  school: { name: '群游', tip: '爱成群结队，跟着鱼群一起绕缸巡游', toy: 0.9, decor: 0.9, music: 1.0, lure: 1.0, cuddle: 0.9, nap: 0.8, trick: 0.9, bond: 0.9, roam: 0.85, pace: 1.0, y: [0, 1] },
+  roam: { name: '巡游', tip: '喜欢绕着整个鱼缸兜大圈，目标挑得又远又稳', toy: 1.0, decor: 0.9, music: 0.9, lure: 0.95, cuddle: 1.0, nap: 0.8, trick: 1.05, bond: 1.0, roam: 1.15, pace: 1.1, y: [0, 1] },
+  hunt: { name: '猎手', tip: '游得飞快，时不时直线冲刺，很少停下来玩', toy: 0.55, decor: 0.5, music: 0.65, lure: 1.15, cuddle: 0.7, nap: 0.55, trick: 0.75, bond: 0.7, roam: 1.05, pace: 0.85, y: [0.35, 1] },
+  play: { name: '贪玩', tip: '最爱找玩具和装饰玩，听到音乐也会凑过去摇摆', toy: 1.65, decor: 1.45, music: 1.4, lure: 1.25, cuddle: 1.05, nap: 0.85, trick: 1.2, bond: 1.15, roam: 0.95, pace: 0.9, y: [0, 0.85] },
+  calm: { name: '悠闲', tip: '慢条斯理地游，喜欢打盹和贴着前玻璃发呆', toy: 0.8, decor: 1.0, music: 1.1, lure: 0.75, cuddle: 1.45, nap: 1.7, trick: 0.9, bond: 0.95, roam: 0.8, pace: 1.2, y: [0, 0.7] },
+  bottom: { name: '底栖', tip: '贴着缸底爬来爬去，喜欢钻到装饰旁边', toy: 0.95, decor: 1.35, music: 1.0, lure: 0.55, cuddle: 0.85, nap: 1.0, trick: 0.9, bond: 0.95, roam: 0.9, pace: 1.0, y: [0, 1] },
+  drift: { name: '漂浮', tip: '顺着水流慢慢漂，上下起伏，不爱凑热闹', toy: 0, decor: 0.9, music: 0.9, lure: 0, cuddle: 0.65, nap: 0.6, trick: 0.7, bond: 0.5, roam: 0.85, pace: 1.15, y: [0.15, 1] },
+};
 
 // Two fish that stay close for a while become 伙伴; a pair of adult fish that like each other
 // and are close together lay an egg.
@@ -121,7 +142,7 @@ export const CODEX_SETS = [
   { id: 'all', kind: 'all', name: '全图鉴', reward: 300 },
 ];
 
-export const APP = { version: '2.0' };
+export const APP = { version: '2.1' };
 
 // Rare individuals. A mutation changes the look (and the price), never the behaviour.
 // rarity: 0 普通, 1 稀有, 2 史诗 (shown on the codex card and used to weight the roll).
@@ -162,33 +183,40 @@ export const THEMES = {
 // The small behaviours that make the fish feel like they live in the tank: rubbing the front
 // glass, dozing off, playing with each other and using the decorations. None of them can hurt a
 // fish or cost anything; at most they keep it busy for a few seconds.
+// 2.1：这些随缘的小互动整体调低了频率（打盹、贴贴、鱼之间玩耍、装饰互动、小把戏都更少见），
+// 让鱼缸更像安安静静过日子，偶尔才有一点小惊喜。
 export const LIFE = {
   CUDDLE_MIN_AFF: 20,          // from 熟悉 on, a fish may come to the front glass for a cuddle
-  CUDDLE_CHANCE: 0.1,          // chance per new wander goal
+  CUDDLE_CHANCE: 0.06,         // chance per new wander goal (was 0.1)
   CUDDLE_SECS: [4, 7],
   IDLE_STILL: 1.2,             // seconds the pointer has to rest over the tank …
   IDLE_MIN_AFF: 50,            // … before fish at 亲近 or above drift over to it
   IDLE_RANGE: 5,
-  NAP_CHANCE: 0.05,
-  NAP_LAZY_CHANCE: 0.16,       // a 慵懒 fish dozes off more often
+  NAP_CHANCE: 0.03,            // was 0.05
+  NAP_LAZY_CHANCE: 0.10,       // a 慵懒 fish dozes off more often (was 0.16)
   NAP_SECS: [12, 22],
   NAP_MIN_SATIETY: 45,
-  NAP_COOLDOWN: [45, 90],
-  SOCIAL_EVERY: [4, 9],        // seconds between attempts to get two fish playing together
+  NAP_COOLDOWN: [70, 140],     // was [45, 90]
+  SOCIAL_EVERY: [9, 20],       // seconds between attempts to get two fish playing together (was [4, 9])
   SOCIAL_MAX: 2,               // pairs playing at once
   SOCIAL_RANGE: 3.2,
-  DECOR_CHANCE: 0.22,          // chance that a new wander goal is "go and use that decoration"
+  DECOR_CHANCE: 0.14,          // chance that a new wander goal is "go and use that decoration" (was 0.22)
   BACK_MIN: 300,               // seconds away before the tank says 回来啦
   // 灵性小互动：成鱼混到「亲近」以后会学一个小把戏，自己想起来就表演，伙伴跟着一起做；
   // 走到哪都爱和伙伴结伴；点空白水面「敲缸」，附近的鱼会游过来看看。
   TRICK_MIN_AFF: 50,           // 成鱼 + 亲近（50）才学会小把戏
-  TRICK_CHANCE: 0.14,          // chance per new wander goal to show off
-  TRICK_COOLDOWN: [25, 55],    // seconds between two performances
+  TRICK_CHANCE: 0.08,          // chance per new wander goal to show off (was 0.14)
+  TRICK_COOLDOWN: [45, 95],    // seconds between two performances (was [25, 55])
   TRICK_PARTNER_RANGE: 3.2,    // a 伙伴 this close joins in
-  BOND_TRAVEL: 0.45,           // a wandering fish picks its goal next to its 伙伴 this often
+  BOND_TRAVEL: 0.32,           // a wandering fish picks its goal next to its 伙伴 this often (was 0.45)
   POKE_SECS: 2.6,              // how long fish come to look after a tap on the glass
   POKE_MIN_AFF: 50,            // 亲近 and above come over
   POKE_RANGE: 6,
+  // 2.1：鱼种招牌动作（剑鱼冲刺、旗鱼跃水）也放慢节奏，不再隔十来秒就来一次
+  DASH_FIRST: [14, 26],        // seconds until a swordfish's first dash
+  DASH_COOLDOWN: [18, 34],     // seconds between two dashes (was [10, 18])
+  JUMP_FIRST: [14, 26],
+  JUMP_COOLDOWN: [18, 38],     // seconds between two jumps (was [10, 22])
 };
 
 // 小把戏：成鱼混到亲近后学会其中随机一个，表演时完全不动存档里的位置状态，只是几个动作。
@@ -203,8 +231,9 @@ export const TRICKS = [
 // 亮泡泡和缸底闪光点都要先在缸里摆上对应的装饰才会解锁（见 DECOR 的 unlock 字段）：
 // 气泡柱 / 全息珊瑚 / 量子传送门 → 亮泡泡；沉没宝箱 / 遗迹石柱 / 电路石板 → 缸底闪光点。
 // 没解锁时计时器停在 0，一摆上对应的装饰，过一会儿就会在它附近冒出来。
+// 2.1：亮泡泡和缸底闪光更稀罕了（间隔差不多翻倍，缸底一次只闪一个），点一下的奖励不变。
 export const PLAY = {
-  BUBBLE_EVERY: [45, 95],      // seconds between two clusters of pop-able bubbles
+  BUBBLE_EVERY: [90, 180],     // seconds between two clusters of pop-able bubbles (was [45, 95])
   BUBBLE_COUNT: [3, 4],
   BUBBLE_R: [0.13, 0.19],
   BUBBLE_SPEED: [0.2, 0.38],   // they rise slowly, so there is plenty of time to poke them
@@ -212,8 +241,8 @@ export const PLAY = {
   BUBBLE_BONUS: 4,             // extra coins when a whole cluster is popped
   BUBBLE_CHEER_R: 3.2,         // fish this close to a pop get happy
   BUBBLE_ALL_AFF: 1,           // affection for fish nearby when a whole cluster is popped (was 2)
-  DIG_EVERY: [75, 140],        // seconds between two sparkles on the floor
-  DIG_MAX: 2,
+  DIG_EVERY: [150, 280],       // seconds between two sparkles on the floor (was [75, 140])
+  DIG_MAX: 1,                  // was 2
   DIG_LIFE: 26,                // seconds before a sparkle fades away on its own
   DIG_COIN: [4, 9],
   DIG_CHEER_R: 3,
@@ -224,26 +253,26 @@ export const PLAY = {
 // 冒出来的亮泡泡只是彩蛋（照常能戳，飘走也不扣任何东西）。
 export const SHOW = {
   SECS: 14,                    // 一场演出多久
-  EVERY: 0.55,                 // 每隔多久请下一条鱼上台
-  COOLDOWN: 90,                // 两场之间歇多久
-  BUBBLE_EVERY: [2.6, 3.6],
+  EVERY: 0.65,                 // 每隔多久请下一条鱼上台（was 0.55）
+  COOLDOWN: 150,               // 两场之间歇多久（was 90）
+  BUBBLE_EVERY: [3.4, 4.8],    // was [2.6, 3.6]
   BUBBLE_COUNT: 2,
   ARCH: ['arch', 'portal'],    // 能当舞台的装饰
 };
 
 // 1.6 装饰机关：在观赏或逗鱼里点一下装饰的小反应（拱门 / 传送门开剧场，见 SHOW）。
-export const GADGET = { COOLDOWN: 18, SHELL_COINS: 1, TREASURE_COINS: 2, CHEER_R: 2.6, CHEER_AFF: 0.5 };
+export const GADGET = { COOLDOWN: 30, SHELL_COINS: 1, TREASURE_COINS: 2, CHEER_R: 2.6, CHEER_AFF: 0.5 };  // 2.1：冷却 18 → 30 秒
 
 // 1.6 鱼语：鱼偶尔冒一句心里话，只显示在鱼头顶，不改任何数值。
-// 频率很低：整缸共用同一个间隔（GAP 秒），隔几分钟才有一条鱼说一句；最近说过的话会记住，
-// 尽量不重复（RECENT 是记住的条数）。
-export const MOOD = { GAP: [150, 360], SECS: 4.0, MAX: 2, FIRST: [45, 120], RECENT: 12 };
+// 频率很低：整缸共用同一个间隔（GAP 秒），隔好几分钟才有一条鱼说一句；最近说过的话会记住，
+// 尽量不重复（RECENT 是记住的条数）。2.1：间隔再拉长（FIRST 90～210 秒、GAP 260～560 秒）。
+export const MOOD = { GAP: [260, 560], SECS: 3.6, MAX: 2, FIRST: [90, 210], RECENT: 12 };
 
 // 1.7 玩具：小黄鸭只能漂在水面，霓虹皮球在缸底滚来滚去；鱼会自己找它们玩（只增不减，
 // 也不会打扰你）。VISIT 是挑新目标时想起玩具的概率，第一次碰到玩具的鱼会多亲近一点。
 export const TOYS = {
   // 小黄鸭
-  VISIT: 0.28,                    // 鱼挑新目标时想去找玩具的概率
+  VISIT: 0.18,                    // 鱼挑新目标时想去找玩具的概率（2.1：0.28 → 0.18）
   DUCK_AFF: 0.4,                  // 和小黄鸭玩一次加的亲密（每次玩耍只加一次）
   DUCK_PLAY: [6, 11],             // 一次陪小黄鸭玩多久（秒）
   DUCK_NUDGE: [2.2, 3.4],         // 隔多久蹭一下小黄鸭
@@ -252,7 +281,7 @@ export const TOYS = {
   DUCK_DRIFT_R: 1.8,              // 漂移落点离当前位置最远多少
   DUCK_PUSH: 0.55,                // 被鱼蹭一下，小黄鸭被推开的初速度
   DUCK_PUSH_DAMP: 2.6,            // 推开的滑行速度消散得多快
-  TOY_LOG_GAP: 120,               // 日报里「鱼和玩具玩」的记录至少隔多久一条
+  TOY_LOG_GAP: 240,               // 日报里「鱼和玩具玩」的记录至少隔多久一条（2.1：120 → 240）
   // 霓虹皮球
   BALL_AFF: 0.4,                  // 顶球玩一次加的亲密（每次玩耍只加一次）
   BALL_PLAY: [6, 12],
@@ -264,20 +293,20 @@ export const TOYS = {
 
 // 1.8 逗鱼光点笔：观赏或逗鱼里按住拖动的一粒霓虹光点，鱼会追着它打转（只增不减，没有消耗）
 export const LURE = {
-  CHANCE: 0.6,                    // 光点亮着时，鱼挑新目标来追光的概率
+  CHANCE: 0.42,                   // 光点亮着时，鱼挑新目标来追光的概率（2.1：0.6 → 0.42）
   AFF: 0.35,                      // 追到光点一次加的亲密（同一条鱼要隔 AFF_GAP 秒才算下一次）
   AFF_GAP: 25,
   PLAY: [4, 8],                   // 一次追光多久（秒）
   LINGER: 2.2,                    // 松手后光点还会停留多久（秒）
   NUDGE: [0.7, 1.4],              // 追上后隔多久「扑」一下光点
   REACH: 0.28,                    // 扑到的距离（另加鱼的体长）
-  LOG_GAP: 120,                   // 日报里「鱼追光点」的记录至少隔多久一条
+  LOG_GAP: 240,                   // 日报里「鱼追光点」的记录至少隔多久一条（2.1：120 → 240）
 };
 
 // 1.8 八音盒：点一下奏一小段旋律，正在响的时候附近的鱼会凑过来跟着摇摆
 export const MUSIC = {
   SECS: 10,                       // 一段旋律响多久（秒）
-  CHANCE: 0.5,                    // 鱼挑新目标时去八音盒旁边摇摆的概率
+  CHANCE: 0.34,                   // 鱼挑新目标时去八音盒旁边摇摆的概率（2.1：0.5 → 0.34）
   PLAY: [6, 9],                   // 一次摇摆多久（秒）
 };
 
@@ -296,8 +325,8 @@ export const COMBOS = [
   { id: 'crystalruin', name: '晶石遗迹', a: 'crystal', b: 'ruin', r: 2.6, color: '#7d8cff', fx: 'rune', tip: '能量晶体和遗迹石柱摆在一起：石柱上的铭文跟着晶体一呼一吸' },
   { id: 'archmusic', name: '游园音乐台', a: 'arch', b: 'music', r: 2.8, color: '#ff8fb3', fx: 'stage', tip: '霓虹拱门和八音盒摆在一起：八音盒响起时，拱门的灯会跟着节拍闪' },
 ];
-// 生效中的组合多久触发一次小彩蛋（秒）
-export const COMBO = { EVERY: [5, 11] };
+// 生效中的组合多久触发一次小彩蛋（秒）；2.1：[5, 11] → [12, 26]
+export const COMBO = { EVERY: [12, 26] };
 
 // 1.6 造景共鸣：同主题的装饰摆够 need 件，全体鱼就得到一次该主题的加成（每个主题各算一次、
 // 摆多少件都只算一次；卖掉一件后不够了就会停下）。装饰上的 grp 字段对应这里的 id。
@@ -357,7 +386,8 @@ export const BAND = {
 };
 
 // ── 2.0 神秘漂流瓶：水面偶尔漂来一个瓶子，点开是金币，或者孵出一条彩蛋鱼；不点也会自己漂走。
-export const BOTTLE = { EVERY: [150, 300], LIFE: 55, COIN: [10, 26], EGG_CHANCE: 0.4, MUT_CHANCE: 0.5, RARITY: [0.12, 0.38] };
+// 2.1：漂来的间隔拉长（[150, 300] → [260, 500] 秒），停留 55 秒不变，看到了有足够时间点。
+export const BOTTLE = { EVERY: [260, 500], LIFE: 55, COIN: [10, 26], EGG_CHANCE: 0.4, MUT_CHANCE: 0.5, RARITY: [0.12, 0.38] };
 
 // ── 2.0 鱼缸访客：隔一阵会有一位访客进来逛一圈，夸夸鱼、留份小礼物再离开；只增不减。
 export const VISITORS = [
@@ -366,7 +396,8 @@ export const VISITORS = [
   { id: 'turtle', name: '海龟邮差', glyph: '🐢', tip: '慢悠悠地来，慢悠悠地走', lines: ['慢慢游，不着急～', '给你带来一片小海草', '这里的风景真不错'] },
   { id: 'octo', name: '小章鱼', glyph: '🐙', tip: '八只手都想和鱼击掌', lines: ['嗨！嗨！嗨！', '好多新朋友呀', '可以摸摸你们吗'] },
 ];
-export const VISIT = { EVERY: [130, 260], FIRST: [45, 80], STAY: 17, GIFT: [6, 14], SAY_EVERY: 3.6, SPEED: 0.9 };
+// 2.1：访客更少来（首次 [70, 130] 秒、之后 [230, 450] 秒），说话间隔也稍长一点。
+export const VISIT = { EVERY: [230, 450], FIRST: [70, 130], STAY: 17, GIFT: [6, 14], SAY_EVERY: 4.2, SPEED: 0.9 };
 
 // ── 2.0 留影：相框、贴纸和一行字（只在保存的照片上生效，不改鱼缸画面）。
 export const PHOTO = {

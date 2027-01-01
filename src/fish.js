@@ -3,7 +3,7 @@
 // "care" stats: satiety, affection and growth. Fish never die.
 import * as THREE from 'three';
 import { TAU, clamp, lerp, smoothstep, angleDiff, damp, easeOutBack, uid, rnd, pick } from './util.js';
-import { IN, T, HUNGER_PER_SEC, CARE, TRAITS, BOND, BREED, LIMITS, MUTATIONS, rollMutation, ECON, LIFE, TRICKS, TOYS, LURE, MUSIC, FAV, ACCESSORIES } from './world.js';
+import { IN, T, HUNGER_PER_SEC, CARE, TRAITS, HABITS, BOND, BREED, LIMITS, MUTATIONS, rollMutation, ECON, LIFE, TRICKS, TOYS, LURE, MUSIC, FAV, ACCESSORIES } from './world.js';
 import { COMMON_GLSL } from './glsl.js';
 
 // kind: 0 = fish, 1 = ray, 2 = jellyfish, 3 = puffer, 4 = seahorse, 5 = anglerfish.
@@ -52,7 +52,18 @@ export const SPECIES = [
   { id: 'phoenix', name: '烈焰凤凰鱼', tip: '尾鳍像凤凰的尾羽一样拖得很长，游动时像一团流动的火', len: [0.9, 1.15], h: 0.44, w: 0.16, ped: 0.06, sM: 0.4, pect: 2.0, tail: { len: 0.66, spread: 0.5, fork: 0.12 }, dorsal: [0.18, 0.86, 0.46], speed: 0.6, depth: [1.0, 3.6], turn: 1.8, pat: 29, kind: 0, cols: ['#ff7a1a', '#ff2fd0', '#2a0a14'], decay: 1.0, growMax: 55, price: 760, rarity: 2 },
   { id: 'aurora', name: '极光燕鱼', tip: '高挑的燕鱼，身上的极光像帘子一样缓缓流动', len: [0.75, 0.95], h: 0.68, w: 0.12, ped: 0.06, sM: 0.4, pect: 1.8, tail: { len: 0.55, spread: 0.4, fork: 0.3 }, dorsal: [0.2, 0.82, 0.5], speed: 0.5, depth: [1.4, 4.4], turn: 1.7, pat: 30, kind: 0, cols: ['#3dffb0', '#b46bff', '#0a1030'], decay: 0.9, growMax: 50, price: 820, rarity: 2 },
 ];
-SPECIES.forEach((s, i) => { s.seed = i * 1.7 + 0.4; s.growMax = s.growMax || 40; s.baseDepth = s.depth.slice(); });
+// ── 2.1 习性：给每种鱼指定一种生活原型（定义见 world.js 的 HABITS）。不改动 SPECIES 的
+// 顺序（下标还决定着摆尾节奏），只在这里按 id 补上 habit 字段。
+const HABIT_OF = {
+  neon: 'school', guppy: 'school', candy: 'school',
+  koi: 'roam', ray: 'roam', flying: 'roam', dragon: 'roam', oar: 'roam', whale: 'roam', 'mech-drone': 'roam',
+  shark: 'hunt', angler: 'hunt', sword: 'hunt', sail: 'hunt', pike: 'hunt',
+  gold: 'play', betta: 'play', clown: 'play', mandarin: 'play', phoenix: 'play', 'mech-octopus': 'play',
+  puffer: 'calm', angel: 'calm', seahorse: 'calm', 'mech-turtle': 'calm', disc: 'calm', lion: 'calm', aurora: 'calm',
+  eel: 'bottom', catfish: 'bottom', salamander: 'bottom', 'mech-crab': 'bottom', goby: 'bottom',
+  jelly: 'drift', 'mech-jelly': 'drift',
+};
+SPECIES.forEach((s, i) => { s.seed = i * 1.7 + 0.4; s.growMax = s.growMax || 40; s.baseDepth = s.depth.slice(); s.habit = HABITS[HABIT_OF[s.id]] ? HABIT_OF[s.id] : 'roam'; });
 
 // A taller tank gives the fish a taller band to swim in: every species keeps its own shape of
 // band, only stretched with the water column. The base band is kept so this can be called again.
@@ -72,10 +83,36 @@ export const sizeOf = (f) => 0.6 + 0.4 * smoothstep(0, f.sp.growMax, f.growth);
 // 漂浮型：真正的水母（半透明、跟着水母的钟罩脉动）和机械水母（金属罩、上下漂）共用同一套漂动逻辑
 const floats = (k) => !!(k.jelly || k.float);
 
-// 速度差距放大：以 0.75 为基准做幂次拉伸（指数 1.35）。原来的 0.2～1.35 只差两三倍，
-// 放在一个缸里几乎看不出谁快谁慢；拉伸后水母只有 0.13、慢鱼 0.38～0.45，旗鱼能到 1.7 左右，
-// 快慢一眼就分得出来（最低的那些也留了够用的速度，不会饿到追不上食物）。
-const speedOf = (k) => 0.75 * Math.pow(Math.max(0.05, k.speed) / 0.75, 1.35);
+// 速度差距放大：以 0.75 为基准做幂次拉伸（2.1 起指数 1.45，原来 1.35）。
+// 现在旗鱼能到 1.76、飞鱼 1.57、剑鱼 1.40，金鱼 0.42、海马 0.25、水母 0.11；再配合性格只做
+// ±12% 的小修正后，不同鱼种的游速档位不会被随机性格抹平，快慢一眼就分得出来。
+const speedOf = (k) => 0.75 * Math.pow(Math.max(0.05, k.speed) / 0.75, 1.45);
+
+// 2.1 习性：查出一只鱼的生活原型；某个倍率没写就当 1（兴趣倍率）或 0（范围等）。
+const habitOf = (k) => HABITS[k && k.habit] || HABITS.roam;
+// 某个行为兴趣的综合倍率：习性 × 性格（任一没写就乘 1）
+const hmul = (tr, hb, key) => (tr && tr[key] != null ? tr[key] : 1) * (hb && hb[key] != null ? hb[key] : 1);
+
+// 2.1 性格按习性加权抽取：群游的鱼多活泼好奇，猎手多贪吃好动，贪玩的鱼多淘气好奇，
+// 悠闲和底栖的鱼多慵懒害羞。抽一次仍然只消耗一个 Math.random()。
+const HABIT_TRAITS = {
+  school: { lively: 3, curious: 2, playful: 1.5, clingy: 2, glutton: 1.2, shy: 1, lazy: 0.5 },
+  roam: { lively: 2, curious: 1.5, glutton: 1.5, playful: 1.2, clingy: 1, shy: 0.8, lazy: 1 },
+  hunt: { glutton: 2, lively: 2.2, playful: 1.5, curious: 1, clingy: 0.8, shy: 0.5, lazy: 0.4 },
+  play: { playful: 2.8, curious: 2.4, lively: 2.2, clingy: 1.4, glutton: 1, shy: 0.6, lazy: 0.4 },
+  calm: { lazy: 2.8, shy: 1.8, clingy: 1.8, glutton: 1, curious: 0.7, playful: 0.5, lively: 0.5 },
+  bottom: { lazy: 2, glutton: 2, shy: 1.4, clingy: 1, curious: 1, playful: 0.8, lively: 0.7 },
+  drift: { lazy: 2, shy: 1.5, curious: 1, clingy: 1, glutton: 1, playful: 0.4, lively: 0.4 },
+};
+function pickTrait(sp) {
+  const w = HABIT_TRAITS[sp && sp.habit];
+  if (!w) return pick(TRAITS);
+  let total = 0;
+  for (const t of TRAITS) total += w[t.id] || 1;
+  let r = Math.random() * total;
+  for (const t of TRAITS) { r -= w[t.id] || 1; if (r < 0) return t; }
+  return TRAITS[0];
+}
 
 // 机械章鱼会在几套霓虹配色之间慢慢切换
 const OCTO_PALETTES = [
@@ -1141,7 +1178,7 @@ export function createFishSystem(scene, U, hooks) {
       buff: { grow: 0, aff: 0, hunger: 0 },          // decoration aura, refreshed by main.js
       ox: rnd(-0.9, 0.9), oy: rnd(-0.6, 0.6), oz: rnd(-0.7, 0.7),
       // personality, generation, inherited colours and the relationship fields
-      trait: TRAITS.find((t) => t.id === o.tr) || pick(TRAITS),
+      trait: TRAITS.find((t) => t.id === o.tr) || pickTrait(sp),
       gen: o.gen || 1, baseCols, cols: mutCols(baseCols, mut), mut,
       bond: o.bond || null, partner: null, bondCand: null, bondT: 0,
       bondLv: clamp(Math.floor(o.bl) || 0, 0, CARE.BOND_LEVEL_MAX), bondSecs: 0,          // 默契, earned by time together
@@ -1153,8 +1190,8 @@ export function createFishSystem(scene, U, hooks) {
       cuddleT: 0, cx: 0, cy: 0, napT: 0, napCd: rnd(20, 70), greetT: 0, greetX: 0, greetY: 0,
       act: null, scootT: 0, scootH: 0, heartAt: 0,
       // 每种鱼自己的招牌动作：冲刺（剑鱼）、跃出水面（旗鱼）、环形巡逻（无人机）
-      dashT: 0, dashCd: rnd(6, 14), dashH: 0,
-      jumpT: 0, jumpCd: rnd(6, 14), jumpVy: 0,
+      dashT: 0, dashCd: rnd(LIFE.DASH_FIRST[0], LIFE.DASH_FIRST[1]), dashH: 0,
+      jumpT: 0, jumpCd: rnd(LIFE.JUMP_FIRST[0], LIFE.JUMP_FIRST[1]), jumpVy: 0,
       patrolA: rnd(0, TAU), patrolSet: false, pCx: 0, pCy: 0, pCz: 0, pR: 1.4,
       octoT: rnd(0, 12),
       // 灵性小互动：亲近后学会的小把戏（存档里记成 tk），表演时只改动作不改位置
@@ -1389,7 +1426,9 @@ export function createFishSystem(scene, U, hooks) {
     for (const o of cand) { if (o === a) continue; const d = Math.hypot(o.x - a.x, o.y - a.y, o.z - a.z); if (d < bd) { bd = d; b = o; } }
     if (!b) return;
     const mates = a.partner === b;
-    const type = pick(mates ? ['circle', 'circle', 'greet', 'nap'] : ['circle', 'chase', 'greet', 'greet']);
+    // 2.1 习性：贪玩的鱼凑在一起时更爱追逐打闹，别的鱼照旧绕圈、打招呼或一起打盹
+    const playful = a.sp.habit === 'play' || b.sp.habit === 'play';
+    const type = pick(mates ? ['circle', 'circle', 'greet', 'nap'] : playful ? ['chase', 'chase', 'circle', 'greet'] : ['circle', 'chase', 'greet', 'greet']);
     if (type === 'nap') { if (startNap(a, true)) startNap(b, true); return; }
     const pair = {}, t = type === 'circle' ? rnd(6, 9) : type === 'chase' ? rnd(5, 8) : rnd(3.5, 5);
     const dir = Math.random() < 0.5 ? 1 : -1, th = rnd(0, TAU), r = rnd(0.55, 0.8), w = rnd(0.9, 1.3);
@@ -1411,14 +1450,15 @@ export function createFishSystem(scene, U, hooks) {
   }
 
   function pickGoal(f, hunger, env) {
-    const k = f.sp, tr = f.trait;
+    const k = f.sp, tr = f.trait, hb = habitOf(k);
     const decor = env && env.decor ? env.decor : [];
     const now = env && Number.isFinite(env.time) ? env.time : 0;
     // 1.7 玩具（小黄鸭 / 霓虹皮球 / 追光飞碟）：没有这些的时候 toys 为空，不消耗任何随机数
     const toys = decor.filter((d) => { const u = USE[d.def.id]; return u === 'chase' || (u === 'ball' && !floats(k)) || (u === 'duck' && !floats(k) && canToy(k, 'duck')); });
     // 1.8 心头好：缸里摆着它最喜欢的那件时，更想去找它玩（挑哪件由时间和种子决定，不额外消耗随机数）
     const favToy = f.fav ? toys.filter((d) => d.def.id === f.fav) : [];
-    const visit = TOYS.VISIT + (favToy.length ? FAV.TOY_BONUS : 0);
+    // 2.1：对玩具、装饰、音乐、光点、贴贴、打盹、小把戏、结伴的兴趣 = 基础概率 × 习性 × 性格
+    const visit = (TOYS.VISIT + (favToy.length ? FAV.TOY_BONUS : 0)) * hmul(tr, hb, 'toy');
     const useDecos = f.fav ? decor.filter((d) => USE[d.def.id] === 'through' || USE[d.def.id] === 'perch' || USE[d.def.id] === 'hide') : [];
     const favUse = f.fav ? useDecos.filter((d) => d.def.id === f.fav) : [];
     // 1.8 追光点：光点亮着的时候才可能去追（短路掉，不碰随机数）
@@ -1428,11 +1468,11 @@ export function createFishSystem(scene, U, hooks) {
     if (hunger && Math.random() < (tr ? tr.beg : 0.6)) {       // beg at the front glass, just under the surface
       f.gx = rnd(-IN.X * 0.8, IN.X * 0.8); f.gy = T.WATER - rnd(0.45, 0.9); f.gz = IN.Z - 0.3;
       f.retarget = rnd(4, 8);
-    } else if (lureOn && Math.random() < LURE.CHANCE && startLure(f)) {
+    } else if (lureOn && Math.random() < LURE.CHANCE * hmul(tr, hb, 'lure') && startLure(f)) {
       f.retarget = 99;                                          // 追着光点打转
     } else if (toys.length && Math.random() < visit && startDecorUse(f, favToy.length && Math.sin(f.seed * 97.1 + now * 0.61) > -0.2 ? pick(favToy) : pick(toys))) {
       f.retarget = 99;                                          // 自己跑去找玩具玩
-    } else if (music.length && Math.random() < MUSIC.CHANCE && startDecorUse(f, pick(music))) {
+    } else if (music.length && Math.random() < MUSIC.CHANCE * hmul(tr, hb, 'music') && startDecorUse(f, pick(music))) {
       f.retarget = 99;                                          // 去八音盒旁边跟着旋律摇摆
     } else if (k.perch && decor.length && Math.random() < 0.5) {
       // a seahorse hangs beside the nearest decoration (水面上的玩具挂不住，跳过)
@@ -1444,28 +1484,32 @@ export function createFishSystem(scene, U, hooks) {
         f.gy = clamp(best.h + 0.3, k.depth[0], k.depth[1]);
         f.retarget = rnd(6, 12);
       } else {
-        f.gx = rnd(-IN.X, IN.X); f.gz = rnd(-IN.Z, IN.Z); f.gy = rnd(k.depth[0], k.depth[1]); f.retarget = rnd(5, 11);
+        f.gx = rnd(-IN.X, IN.X); f.gz = rnd(-IN.Z, IN.Z); f.gy = rnd(k.depth[0], k.depth[1]); f.retarget = rnd(5, 11) * (hb.pace || 1);
       }
-    } else if (decor.length && Math.random() < LIFE.DECOR_CHANCE + (favUse.length ? FAV.DECOR_BONUS : 0) && startDecorUse(f, favUse.length && Math.sin(f.seed * 83.3 + now * 0.59) > -0.2 ? pick(favUse) : pick(decor.filter((d) => USE[d.def.id] === 'through' || USE[d.def.id] === 'perch' || USE[d.def.id] === 'hide')))) {
+    } else if (decor.length && Math.random() < (LIFE.DECOR_CHANCE + (favUse.length ? FAV.DECOR_BONUS : 0)) * hmul(tr, hb, 'decor') && startDecorUse(f, favUse.length && Math.sin(f.seed * 83.3 + now * 0.59) > -0.2 ? pick(favUse) : pick(decor.filter((d) => USE[d.def.id] === 'through' || USE[d.def.id] === 'perch' || USE[d.def.id] === 'hide')))) {
       f.retarget = 99;                                          // the activity steers; this only keeps wander from taking over
-    } else if (f.trick && f.trickCd <= 0 && Math.random() < LIFE.TRICK_CHANCE && startTrick(f)) {
+    } else if (f.trick && f.trickCd <= 0 && Math.random() < LIFE.TRICK_CHANCE * hmul(tr, hb, 'trick') && startTrick(f)) {
       f.retarget = 99;                                          // 自己想起来就表演一个小把戏
-    } else if (f.affection >= LIFE.CUDDLE_MIN_AFF && Math.random() < LIFE.CUDDLE_CHANCE && startCuddle(f)) {
+    } else if (f.affection >= LIFE.CUDDLE_MIN_AFF && Math.random() < LIFE.CUDDLE_CHANCE * hmul(tr, hb, 'cuddle') && startCuddle(f)) {
       f.retarget = 99;
-    } else if (f.napCd <= 0 && !hunger && Math.random() < (tr && tr.bottom ? LIFE.NAP_LAZY_CHANCE : LIFE.NAP_CHANCE) && startNap(f)) {
+    } else if (f.napCd <= 0 && !hunger && Math.random() < (tr && tr.bottom ? LIFE.NAP_LAZY_CHANCE : LIFE.NAP_CHANCE) * hmul(tr, hb, 'nap') && startNap(f)) {
       f.retarget = 99;
     } else {
-      const p = f.partner;
-      if (p && sane(p) && !p.target && !busy(p) && Math.random() < LIFE.BOND_TRAVEL) {
+      const p = f.partner, pace = hb.pace || 1;
+      if (p && sane(p) && !p.target && !busy(p) && Math.random() < LIFE.BOND_TRAVEL * hmul(tr, hb, 'bond')) {
         // 结伴同行：往伙伴身边挑个位置，两条鱼常常一路一起游
         f.gx = clamp(p.x + rnd(-0.9, 0.9), -IN.X, IN.X); f.gz = clamp(p.z + rnd(-0.7, 0.7), -IN.Z, IN.Z);
         const bLo = k.bottom ? IN.Y0 * 0.45 + 0.2 : k.depth[0], bHi = k.bottom ? IN.Y0 * 0.45 + 0.45 : k.depth[1];
-        f.gy = clamp(p.y + rnd(-0.4, 0.4), bLo, bHi); f.retarget = rnd(4, 8);
+        f.gy = clamp(p.y + rnd(-0.4, 0.4), bLo, bHi); f.retarget = rnd(4, 8) * pace;
       } else {
-        f.gx = rnd(-IN.X, IN.X); f.gz = rnd(-IN.Z, IN.Z);
-        // 贴底鱼只挑缸底的位置；慵懒的鱼也待在下层；其余的按鱼种的高度带挑
-        f.gy = k.bottom ? IN.Y0 * 0.45 + 0.3 : tr && tr.bottom ? rnd(k.depth[0], k.depth[0] + 0.35) : rnd(k.depth[0], k.depth[1]);
-        f.retarget = rnd(5, 11);
+        // 2.1 习性决定闲逛的范围、速度和高度带：巡游的兜大圈换得慢，猎手换得勤，悠闲的守着自己那一小片
+        const rx = IN.X * (hb.roam || 1), rz = IN.Z * (hb.roam || 1);
+        f.gx = clamp(f.x + rnd(-rx, rx), -IN.X, IN.X); f.gz = clamp(f.z + rnd(-rz, rz), -IN.Z, IN.Z);
+        const yr = hb.y || [0, 1], span = k.depth[1] - k.depth[0];
+        const yLo = k.depth[0] + span * clamp(yr[0], 0, 1), yHi = k.depth[0] + span * clamp(yr[1], 0, 1);
+        // 贴底鱼只挑缸底的位置；慵懒的鱼也待在下层；其余的按鱼种的高度带 + 习性挑
+        f.gy = k.bottom ? IN.Y0 * 0.45 + 0.3 : tr && tr.bottom ? rnd(k.depth[0], k.depth[0] + 0.35) : rnd(yLo, Math.max(yLo, yHi));
+        f.retarget = rnd(5, 11) * pace;
       }
     }
   }
@@ -1562,7 +1606,7 @@ export function createFishSystem(scene, U, hooks) {
       f.cuddleT = 0; f.greetT = 0; wake(f); endAct(f);
       gx = p.x; gy = p.y; gz = p.z; arrive = 0;
       f.excited = Math.min(1, f.excited + dt * 1.5);
-      want = ks * (1.2 + 1.3 * f.excited) * clamp(d / 0.8, 0.45, 1.2);
+      want = ks * (1.2 + 1.3 * f.excited) * clamp(d / 0.8, 0.45, 1.2) * (tr && tr.chase ? tr.chase : 1);
       if (d < 0.14 + L * 0.3) { eat(f, p); }
     } else {
       const at = env.attractor, follow = !!(at && at.active);
@@ -1574,12 +1618,12 @@ export function createFishSystem(scene, U, hooks) {
       if (k.dash) {
         f.dashCd -= dt;
         if (f.dashT > 0) f.dashT -= dt;
-        else if (f.dashCd <= 0 && !follow && !busy(f)) { f.dashCd = rnd(10, 18); f.dashT = 1.5; f.dashH = f.heading + rnd(-0.5, 0.5); }
+        else if (f.dashCd <= 0 && !follow && !busy(f)) { f.dashCd = rnd(LIFE.DASH_COOLDOWN[0], LIFE.DASH_COOLDOWN[1]); f.dashT = 1.5; f.dashH = f.heading + rnd(-0.5, 0.5); }
       }
       if (k.jump) {
         f.jumpCd -= dt;
         if (f.jumpCd <= 0 && !follow && !busy(f) && f.y > T.WATER - 1.7) {
-          f.jumpCd = rnd(10, 22); f.jumpT = 1.4; f.jumpVy = 5.0;
+          f.jumpCd = rnd(LIFE.JUMP_COOLDOWN[0], LIFE.JUMP_COOLDOWN[1]); f.jumpT = 1.4; f.jumpVy = 5.0;
           splash(f.x, f.z);                           // 水面上一圈水花
           hooks.onBubbles?.(f);                      // 溅起的水滴
         }
@@ -2105,5 +2149,5 @@ export function createFishSystem(scene, U, hooks) {
     return { sp, mesh, mat, mut: mid };
   }
 
-  return { fishes, eggs, add, remove, clear, update, pet, serialize, load, serializeEggs, loadEggs, layEgg, breedNow, canBreed, canLead, showSprite, offline, anyHungry, greet, trySocial, startCuddle, startNap, startDecorUse, startLure, startTrick, cheer, previewMesh, speedOf, setAccessory, rescues: () => rescued, mended: () => mended, setTankHeight };
+  return { fishes, eggs, add, remove, clear, update, pet, serialize, load, serializeEggs, loadEggs, layEgg, breedNow, canBreed, canLead, showSprite, offline, anyHungry, greet, trySocial, startCuddle, startNap, startDecorUse, startLure, startTrick, cheer, previewMesh, speedOf, pickTrait, setAccessory, rescues: () => rescued, mended: () => mended, setTankHeight };
 }

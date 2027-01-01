@@ -6,7 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { T, IN, THEMES, MODES, LIMITS, CARE, ECON, BREED, MUTATIONS, rollMutation, LIFE, TRICKS, PLAY, TANKS, setTankTier, CODEX_SETS, APP, SHOW, GADGET, MOOD, SCENES, TREATS, TOYS, LURE, MUSIC, FAV, COMBOS, COMBO, ACCESSORIES, HUNT, BAND, BOTTLE, VISITORS, VISIT, PHOTO } from './world.js';
+import { T, IN, THEMES, MODES, LIMITS, CARE, ECON, BREED, MUTATIONS, rollMutation, LIFE, TRAITS, HABITS, TRICKS, PLAY, TANKS, setTankTier, CODEX_SETS, APP, SHOW, GADGET, MOOD, SCENES, TREATS, TOYS, LURE, MUSIC, FAV, COMBOS, COMBO, ACCESSORIES, HUNT, BAND, BOTTLE, VISITORS, VISIT, PHOTO } from './world.js';
 import { clamp, damp, rnd, pick, uid, TAU, lerp } from './util.js';
 import { createTank } from './tank.js';
 import { createFishSystem, SPECIES, stageOf, levelOf, sizeOf } from './fish.js';
@@ -300,17 +300,32 @@ function start() {
     return p.join(' · ');
   };
 
+  // 2.1 游速分档：按鱼种的基准速度（fishSys.speedOf）分成五档，性格只在这个档位里小幅浮动
+  const SPEED_TIERS = [
+    [1.3, '飞快', '一窜就没影，是缸里最快的一档'],
+    [0.85, '轻快', '干脆利落，喜欢绕着鱼缸转'],
+    [0.58, '中等', '不快不慢，从容地游来游去'],
+    [0.33, '慢悠悠', '不慌不忙，慢慢晃'],
+    [0, '慢吞吞', '慢得像在水里散步'],
+  ];
+  const speedInfo = (f) => {
+    const v = fishSys.speedOf(f.sp);
+    for (const [min, name, tip] of SPEED_TIERS) if (v >= min) return { name, tip };
+    return { name: '慢吞吞', tip: '慢得像在水里散步' };
+  };
   function infoData(s) {
     if (!s) return null;
     if (s.kind === 'fish') {
       const lead = s.led ? ` · 跟领航鱼 +${Math.round(CARE.LEADER_BONUS * 100)}%` : '';
       const pack = state.leader === s && s.leadN ? ` · 带 ${s.leadN} 条小鱼 亲密 +${Math.round(s.leadBonus * 100)}%` : '';
       const favDef = s.fav ? DECOR.find((x) => x.id === s.fav) : null;
+      const hb = HABITS[s.sp.habit] || HABITS.roam, spd = speedInfo(s);
       return {
         kind: 'fish', spName: s.sp.name, stage: stageOf(s), sat: s.satiety, aff: s.affection,
         gr: clamp((s.growth / s.sp.growMax) * 100, 0, 100), level: levelOf(s),
         buff: buffText(s.buff || NO_BUFF) + lead + pack, follow: cam.follow === s,
         trait: s.trait.name, traitTip: s.trait.tip, gen: s.gen || 1, mut: s.mut ? mutName(s.mut) : '',
+        habit: hb.name, habitTip: hb.tip, speed: spd.name, speedTip: spd.tip,
         bond: s.partner ? s.partner.name : '', bondLv: s.partner ? Math.min(s.bondLv, s.partner.bondLv) : 0,
         parents: s.gen > 1 && s.parents ? s.parents : null,
         fav: favDef ? favDef.name : '', favHere: !!(favDef && decorSys.items.some((d) => d.t === favDef.id)),
@@ -632,7 +647,7 @@ function start() {
     : s.rarity === 1 ? '稀有鱼种：只出现在鱼店的今日特供里' : '史诗鱼种：鱼店今日特供里偶尔会出现';
   const decorName = (id) => (DECOR.find((x) => x.id === id) || {}).name || id;
   const codexData = () => {
-    const sp = SPECIES.map((s) => ({ id: s.id, name: s.name, tip: s.tip, rarity: s.rarity, got: !!state.codex.sp[s.id], img: codexArt.get('sp:' + s.id) || '', hint: spHint(s) }));
+    const sp = SPECIES.map((s) => ({ id: s.id, name: s.name, tip: s.tip, rarity: s.rarity, habit: (HABITS[s.habit] || {}).name || '', got: !!state.codex.sp[s.id], img: codexArt.get('sp:' + s.id) || '', hint: spHint(s) }));
     const decor = DECOR.map((d) => ({ id: d.id, name: d.name, tip: d.tip, rarity: d.rarity || 0, got: !!state.codex.decor[d.id], color: d.palette[0], hint: '全部装饰都能在「装饰」的列表里直接买到' }));
     const mut = MUTATIONS.map((m) => ({ id: m.id, name: m.name, tip: m.tip, rarity: m.rarity || 0, got: !!state.codex.mut[m.id], img: codexArt.get('mut:' + m.id) || '', hint: `小鱼孵化时有 ${Math.round(ECON.HATCH_MUTATION * 100)}% 概率变异；鱼店今日特供也可能是变异个体` }));
     // 1.8 装饰组合：两张装饰摆在一起才会触发的小彩蛋，发现过就记进图鉴
@@ -1770,6 +1785,8 @@ function start() {
     else if (f.trait.id === 'lazy') opts.push('想再睡一会儿…');
     else if (f.trait.id === 'clingy') opts.push('你来啦，真好');
     else if (f.trait.id === 'lively') opts.push('来追我呀！');
+    else if (f.trait.id === 'curious') opts.push('咦，那边好像有好玩的', '我想过去看看');
+    else if (f.trait.id === 'playful') opts.push('嘿嘿，抓不到我', '再玩一会儿嘛');
     if (stageOf(f) !== '成鱼') opts.push('我要快快长大');
     const toy = f.act && f.act.type === 'decor' ? f.act.d : null;          // 1.7 正在和小黄鸭 / 皮球 / 八音盒玩的时候
     if (f.act && f.act.type === 'lure') opts.push('光点别跑！', '追到光点啦！');           // 1.8 追着逗鱼光点
@@ -2406,14 +2423,14 @@ function start() {
   })();
   const meteorSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: meteorTex, transparent: true, opacity: 0, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));
   meteorSp.renderOrder = 20; meteorSp.visible = false; scene.add(meteorSp);
-  const meteor = { active: false, t: 0, dur: 1.25, next: rnd(14, 34), x0: 0, y0: 0, x1: 0, y1: 0 };
+  const meteor = { active: false, t: 0, dur: 1.25, next: rnd(30, 70), x0: 0, y0: 0, x1: 0, y1: 0 };   // 2.1：流星更少见（14～34 → 30～70 秒）
   function updateMeteor(dt) {
     if (!meteor.active) {
       meteorSp.visible = false;
       if ((U.uNight.value || 0) < 0.55) return;
       meteor.next -= dt;
       if (meteor.next > 0) return;
-      meteor.next = rnd(14, 34);
+      meteor.next = rnd(30, 70);
       meteor.active = true; meteor.t = 0;
       meteor.x0 = rnd(-0.75, -0.25); meteor.y0 = rnd(0.3, 0.72);
       meteor.x1 = meteor.x0 + rnd(0.35, 0.6); meteor.y1 = meteor.y0 - rnd(0.25, 0.45);
@@ -2431,7 +2448,7 @@ function start() {
     meteorSp.material.rotation = Math.atan2((meteor.y1 - meteor.y0), (meteor.x1 - meteor.x0) * camera.aspect);
     meteorSp.visible = true;
   }
-  function resetMeteor() { meteor.active = false; meteor.next = rnd(14, 34); meteorSp.visible = false; }
+  function resetMeteor() { meteor.active = false; meteor.next = rnd(30, 70); meteorSp.visible = false; }
 
   canvas.addEventListener('pointerenter', (e) => { pointer.over = true; if (e.pointerType === 'mouse') pointer.mouse = true; });
   // a finger never "leaves": keep the attractor on the last touched spot so 逗鱼 still works
@@ -2730,6 +2747,7 @@ function start() {
   // hooks for the automated tests (tools/*.mjs)
   window.__tank = {
     ready: true, state, cam, U, renderer, scene, camera, composer, bloom, cyber, attractor, idle, preview, species: SPECIES, life: LIFE,
+    traitCfg: TRAITS, habitCfg: HABITS,
     addFish: (sp, o) => fishSys.add(sp, o), addDecor: (t, o) => decorSys.add(t, o),
     feed: (x, z, n) => fx.dropFood(x, z, n), frame, save, snapshot, seedDefault, newGame, applySave, applyOffline, restoreBackup,
     applyTank, upgradeTank, tankState, tanks: TANKS,
@@ -2747,6 +2765,7 @@ function start() {
     comboState: () => [...comboState.entries()].map(([id, s]) => ({ id, next: s.next, at: s.at, n: s.n })),
     comboBurst: (id) => { const cb = COMBOS.find((c) => c.id === id); const ps = cb ? comboPairs(cb) : []; if (ps.length) comboBurst(cb, ps[0][0], ps[0][1]); return ps.length; },
     showInfo: () => ({ until: show.until, cd: show.cd, calls: show.calls, x: show.x, z: show.z }),
+    showCfg: SHOW, gadgetCfg: GADGET,
     moodLine, mood: (f) => { f = f || fishSys.fishes[0]; return f ? moodNow(f) : ''; },
     moodCfg: MOOD, moodWait: () => moodNext,
     startGuide, skipGuide, finishGuide, guideEvent, guideStep: () => guideI,

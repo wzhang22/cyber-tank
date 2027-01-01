@@ -165,7 +165,7 @@ const steps = [
       t.setPhoto(true);
       t.photoFrame('polaroid'); t.photoSticker('heart'); t.photoStampSticker(800, 150);
       t.photoSticker('star'); t.photoStampSticker(135, 125);
-      t.photoSticker(''); t.photoCaption('赛博鱼缸 2.0');
+      t.photoSticker(''); t.photoCaption('赛博鱼缸 2.1');
     });
     await warm(120);
     await quiet();

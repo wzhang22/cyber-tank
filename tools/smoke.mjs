@@ -1583,7 +1583,7 @@ check('a sparkle on the floor pays a few coins with a real click',
   dig1.coins >= 4 && dig1.coins <= 9 && dig1.left === 0, JSON.stringify(dig1));
 
 // ── 随缘出现：要先摆上对应的装饰才会冒；出现的位置就在那件装饰旁边；飘走的泡泡不扣任何东西；
-// 频率也调低了（BUBBLE_EVERY 45～95 秒、DIG_EVERY 75～140 秒）
+// 频率也调低了（2.1：BUBBLE_EVERY 90～180 秒、DIG_EVERY 150～280 秒，缸底一次只闪一个）
 const auto = await page.evaluate(() => {
   const t = window.__tank;
   t.resetPlay();
@@ -1624,7 +1624,7 @@ check('bubbles and floor sparkles need their decoration first, then show up besi
   && auto.kelpOnly.pops === 0 && auto.kelpOnly.digs === 0
   && auto.p1 >= 3 && auto.p1 <= auto.count[1] && auto.total === auto.p1 && auto.g1 === 1 && auto.popD < 1.9 && auto.digD < 2.0
   && auto.afterEscape === auto.p1 - 1 && auto.cluster === 0 && auto.coins === 0
-  && auto.every[0] >= 45 && auto.every[1] >= 90 && auto.every[2] >= 75 && auto.every[3] >= 130 && auto.clean.pops === 0 && auto.clean.digs === 0 && auto.clean.decor === 0,
+  && auto.every[0] >= 90 && auto.every[1] >= 180 && auto.every[2] >= 150 && auto.every[3] >= 280 && auto.clean.pops === 0 && auto.clean.digs === 0 && auto.clean.decor === 0,
   JSON.stringify(auto));
 
 // ── 1.5：鱼种速度差距、贴底鱼始终贴底、小把戏要成鱼才能学会
@@ -2043,7 +2043,7 @@ const set0 = await page.evaluate(() => {
 });
 check('1.5 settings gains a volume slider, an ambience switch and an 关于 block',
   set0.hasVol && set0.vol === String(Math.round(set0.settings.soundVol * 100)) && set0.label === set0.vol + '%'
-  && set0.ambient && /v2\.0/.test(set0.about) && /浮游光尘/.test(set0.about) && /八音盒/.test(set0.about) && /图鉴/.test(set0.about) && /组合 \d+\/8/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
+  && set0.ambient && /v2\.1/.test(set0.about) && /2\.1 调优/.test(set0.about) && /习性/.test(set0.about) && /浮游光尘/.test(set0.about) && /八音盒/.test(set0.about) && /图鉴/.test(set0.about) && /组合 \d+\/8/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
   JSON.stringify({ ...set0, audio: set0.audio }));
 await page.evaluate(() => { const el = document.getElementById('setVol'); el.value = '35'; el.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(200);
@@ -2155,9 +2155,9 @@ const moodRes = await page.evaluate(() => {
   return out;
 });
 check('1.6 fish mumble rarely and freshly above their heads, at most two at once, hidden in 留影',
-  moodRes.cfg.gap[0] >= 150 && moodRes.cfg.gap[1] >= 360 && moodRes.cfg.max <= 2 && moodRes.cfg.recent >= 12
-  && moodRes.wait0 > 44 && moodRes.wait0 <= 120 && moodRes.early === 0 && moodRes.waitAfter >= 150 && moodRes.waitAfter <= 360
-  && moodRes.one === 1 && moodRes.after120wait > 20
+  moodRes.cfg.gap[0] >= 260 && moodRes.cfg.gap[1] >= 560 && moodRes.cfg.first[0] >= 90 && moodRes.cfg.first[1] >= 210 && moodRes.cfg.max <= 2 && moodRes.cfg.recent >= 12
+  && moodRes.wait0 > 89 && moodRes.wait0 <= 210 && moodRes.early === 0 && moodRes.waitAfter >= 260 && moodRes.waitAfter <= 560
+  && moodRes.one === 1 && moodRes.after120wait > 100
   && moodRes.distinct === 4 && moodRes.line.length > 0 && moodRes.text.length > 0 && !moodRes.seq.includes(moodRes.line) && moodRes.line !== moodRes.text
   && moodRes.dom === moodRes.text && moodRes.op === '1' && /px$/.test(moodRes.left)
   && moodRes.count >= 1 && moodRes.count <= moodRes.cfg.max && moodRes.photoDom === 0 && moodRes.photoText === '',
@@ -2203,7 +2203,7 @@ const showRes = await page.evaluate(() => {
 });
 check('1.6 the arch and the portal start the fish theatre once tricks are learned, with a cooldown and egg bubbles',
   showRes.noTrick === false && /还没有鱼学会小把戏/.test(showRes.noTrickToast) && showRes.until0 === 0
-  && showRes.start === true && showRes.until > 12 && showRes.until <= 14 && showRes.cd > 90 && /鱼缸剧场开演啦/.test(showRes.startToast)
+  && showRes.start === true && showRes.until > 12 && showRes.until <= 14 && showRes.cd > 150 && /鱼缸剧场开演啦/.test(showRes.startToast)
   && showRes.calls >= 1 && showRes.midUntil > 0 && showRes.pops >= 2 && showRes.during === false
   && showRes.endUntil <= 0 && /演出结束/.test(showRes.endToast)
   && showRes.cdTry === false && /歇 \d+ 秒再开演/.test(showRes.cdToast)
@@ -2220,7 +2220,7 @@ const gadgetRes = await page.evaluate(() => {
   const c0 = t.state.coins;
   const r1 = t.gadget(shell), r2 = t.gadget(shell);
   out.shell = { r1, r2, coins: t.state.coins - c0 };
-  t.state.time += 19;
+  t.state.time += 31;
   out.shell.again = t.gadget(shell); out.shell.coins2 = t.state.coins - c0;
   const chest = t.addDecor('treasure', { x: 2, z: 0 });
   const c1 = t.state.coins; out.chestR = t.gadget(chest);
@@ -2238,7 +2238,7 @@ const gadgetRes = await page.evaluate(() => {
   t.setPhoto(false);
   return out;
 });
-check('1.6 clicking a decoration pokes its little gadget — coins, a log line, a happy fish — once per 18 seconds',
+check('1.6 clicking a decoration pokes its little gadget — coins, a log line, a happy fish — once per 30 seconds',
   gadgetRes.shell.r1 === true && gadgetRes.shell.r2 === false && gadgetRes.shell.coins === 1
   && gadgetRes.shell.again === true && gadgetRes.shell.coins2 === 2
   && gadgetRes.chestR === true && gadgetRes.chest === 2
@@ -2712,7 +2712,7 @@ check('1.7 fish circle the little flying saucer’s scan beam without cutting th
   && ufoPlay.exc > 0.25 && ufoPlay.y[0] > 0.3 && ufoPlay.y[1] < 2.4,
   JSON.stringify(ufoPlay));
 
-// ── 点一下玩具：小黄鸭嘎嘎叫并晃起来、皮球被弹开；各 18 秒一次，留影里不触发
+// ── 点一下玩具：小黄鸭嘎嘎叫并晃起来、皮球被弹开；各 30 秒一次（2.1 起），留影里不触发
 const toyGadget = await page.evaluate(() => {
   const t = window.__tank;
   t.newGame();
@@ -2725,14 +2725,14 @@ const toyGadget = await page.evaluate(() => {
   out.duckR = t.gadget(duck); out.duckToast = document.getElementById('toast').textContent;
   out.wig = +duck.wigT.toFixed(2); out.da = +(f.affection - a0).toFixed(2);
   out.duckAgain = t.gadget(duck);                                  // 冷却中
-  t.state.time += 19; out.duckAgain2 = t.gadget(duck);
+  t.state.time += 31; out.duckAgain2 = t.gadget(duck);
   const ball = t.addDecor('ball', { x: 2, z: 0 });
   out.ballR = t.gadget(ball); out.ballToast = document.getElementById('toast').textContent;
   out.ballV = +Math.hypot(ball.vx || 0, ball.vz || 0).toFixed(2);
-  t.state.time += 19; t.setPhoto(true); out.photo = t.gadget(ball); t.setPhoto(false);
+  t.state.time += 31; t.setPhoto(true); out.photo = t.gadget(ball); t.setPhoto(false);
   return out;
 });
-check('1.7 clicking the duck quacks and wobbles it, clicking the ball sends it rolling; both wait 18 seconds and stay quiet in 留影',
+check('1.7 clicking the duck quacks and wobbles it, clicking the ball sends it rolling; both wait 30 seconds and stay quiet in 留影',
   toyGadget.duckR === true && /嘎嘎/.test(toyGadget.duckToast) && toyGadget.wig > 0.9 && toyGadget.da > 0.2
   && toyGadget.duckAgain === false && toyGadget.duckAgain2 === true
   && toyGadget.ballR === true && /皮球/.test(toyGadget.ballToast) && toyGadget.ballV > 2 && toyGadget.photo === false,
@@ -3040,7 +3040,7 @@ const comboLive = await page.evaluate(() => {
   const out = {};
   const duck = t.addDecor('duck', { x: 0, z: 0 });
   const ball = t.addDecor('ball', { x: 3.0, z: 0 });          // 3.0 > 2.6：还够不着
-  duck.tx = duck.x; duck.tz = duck.z; duck.driftAt = 1e9;      // 这一场测试里让鸭子别乱漂
+  duck.tx = duck.x + 1e-3; duck.tz = duck.z; duck.driftAt = 1e9;   // 这一场测试里让鸭子别乱漂（tx 非 0 才不会被重新挑落点）
   t.refreshCombos();
   out.none = { active: t.comboActive().length, got: t.state.combos.length };
   t.decorSys.moveTo(ball, 1.4, 0.2);
@@ -3048,7 +3048,11 @@ const comboLive = await page.evaluate(() => {
   t.frame(0.5); t.frame(0.5); t.frame(0.2);                   // 慢速 tick 走过 1 秒：发现组合
   out.on = { active: t.comboActive(), got: t.state.combos.slice(), toast: document.getElementById('toast').textContent, log: (t.state.log[t.state.log.length - 1] || {}).s || '' };
   out.st0 = t.comboState().find((x) => x.id === 'duckball') || null;
-  for (let i = 0; i < 190; i++) t.frame(1 / 30);
+  for (let i = 0; i < 1000; i++) {                            // 2.1：组合彩蛋间隔 12～26 秒，多等一会儿；一触发就停
+    t.frame(1 / 30);
+    const st = t.comboState().find((x) => x.id === 'duckball');
+    if (st && st.at > -999) break;
+  }
   t.composer.render = draw;
   out.st1 = t.comboState().find((x) => x.id === 'duckball') || null;
   t.decorSys.moveTo(ball, 4.0, 0);
@@ -3498,12 +3502,12 @@ const bottleTest = await page.evaluate(() => {
   return out;
 });
 check('2.0 a drifting bottle floats in on a timer and leaves quietly if ignored; opening it gives coins or a surprise fish from the rarer pools with a mutation, and the count is saved',
-  bottleTest.b0.on === false && bottleTest.b0.next >= 150 && bottleTest.b0.next <= 300
+  bottleTest.b0.on === false && bottleTest.b0.next >= 260 && bottleTest.b0.next <= 500
   && bottleTest.spawn === true && bottleTest.b1.on && bottleTest.b1.life === 55 && /小瓶子|漂流瓶/.test(bottleTest.b1.toast) && /漂来一个漂流瓶/.test(bottleTest.b1.log)
   && bottleTest.expire.on === false && bottleTest.expire.coins === 0
   && bottleTest.openCoin === true && bottleTest.coin.gain === 26 && bottleTest.coin.bottles === 1 && !bottleTest.coin.on && /漂流瓶里装着金币/.test(bottleTest.coin.toast) && /打开漂流瓶，得到 26 金币/.test(bottleTest.coin.log) && bottleTest.coin.again === false
   && bottleTest.openEgg === true && bottleTest.egg.added === 1 && bottleTest.egg.rarity === 2 && !!bottleTest.egg.mut && bottleTest.egg.sel && bottleTest.egg.bottles === 1 && /漂流瓶里游出一条/.test(bottleTest.egg.toast) && /打开漂流瓶，游出一条/.test(bottleTest.egg.log)
-  && bottleTest.snap.bottles === 2 && bottleTest.loaded === 7 && bottleTest.bad === 0 && !bottleTest.cleared.on && bottleTest.cleared.next >= 150 && bottleTest.cleared.next <= 300,
+  && bottleTest.snap.bottles === 2 && bottleTest.loaded === 7 && bottleTest.bad === 0 && !bottleTest.cleared.on && bottleTest.cleared.next >= 260 && bottleTest.cleared.next <= 500,
   JSON.stringify(bottleTest));
 
 // ── 鱼缸访客：隔一阵来一位，夸夸鱼、留份 6–14 金币的小礼物就走；日报里有访客手册；存档记住来过谁
@@ -3551,10 +3555,10 @@ const visTest = await page.evaluate(() => {
 });
 check('2.0 a visitor swims in on a timer, says a friendly line above their head, leaves a 6–14 coin gift, waves goodbye, and is kept in the diary visitor book and the save',
   visTest.defs.length === 4 && visTest.defs.every((d) => d.id && d.name && d.glyph && d.lines >= 2) && visTest.stay === 17 && visTest.gift[0] === 6 && visTest.gift[1] === 14 && visTest.say > 0
-  && !visTest.before.on && visTest.before.next >= 45 && visTest.before.next <= 80
+  && !visTest.before.on && visTest.before.next >= 70 && visTest.before.next <= 130
   && visTest.started === true && visTest.on.on && visTest.on.recorded && /鱼缸来了位访客/.test(visTest.on.toast) && /鱼缸来了位访客/.test(visTest.on.log) && visTest.again === false
   && visTest.giftOut.n >= 6 && visTest.giftOut.n <= 14 && visTest.giftOut.log && visTest.giftOut.praised
-  && !visTest.after.on && visTest.after.def === null && /游走了/.test(visTest.after.toast) && visTest.after.next >= 130 && visTest.after.next <= 260
+  && !visTest.after.on && visTest.after.def === null && /游走了/.test(visTest.after.toast) && visTest.after.next >= 230 && visTest.after.next <= 450
   && visTest.mood.saw && visTest.mood.text.length > 0 && visTest.mood.inLines
   && visTest.diary.panel && visTest.diary.title && visTest.diary.n === 4 && visTest.diary.got === 1 && visTest.diary.names[0] === visTest.on.name && visTest.diary.dataGot.join() === visTest.on.id
   && visTest.snap.visitors.join() === visTest.on.id && visTest.loaded.length === 1 && visTest.loaded[0] === visTest.on.id && !visTest.cleared.on,
@@ -3791,6 +3795,116 @@ check('2.0 the settings panel gains a 夜晚 switch (自动 / 开 / 关) and thr
   JSON.stringify({ themeUi, themeUi1, themeUi2, themeUi3, themeUi4 }));
 
 await page.evaluate(() => { window.__tank.newGame(); window.__tank.ui.closePanels(); });
+
+// ════════════════════════════════════════════════════════════════════════════
+// 2.1：鱼的习性、游泳速度与性格区隔化；各类随缘事件进一步降频
+// ════════════════════════════════════════════════════════════════════════════
+
+// ── 习性、游速档位、性格加权与行为差异
+const diver21 = await page.evaluate(() => {
+  const t = window.__tank, out = {};
+  const habits = t.habitCfg, species = t.species, traits = t.traitCfg;
+  out.badHabit = species.filter((s) => !habits[s.habit] || !habits[s.habit].name || !habits[s.habit].tip).map((s) => s.id);
+  const count = {}; for (const s of species) count[s.habit] = (count[s.habit] || 0) + 1;
+  out.count = count;
+  out.newTraits = traits.filter((x) => x.id === 'curious' || x.id === 'playful').map((x) => `${x.name}:${!!x.tip && x.tip.length > 0}`);
+  const sp = traits.map((x) => x.speed || 1);
+  out.traitSpeed = { max: Math.max(...sp), min: Math.min(...sp) };
+  const so = (id) => t.fishSys.speedOf(species.find((s) => s.id === id));
+  out.speed = { sail: +so('sail').toFixed(3), flying: +so('flying').toFixed(3), sword: +so('sword').toFixed(3), pike: +so('pike').toFixed(3), candy: +so('candy').toFixed(3), neon: +so('neon').toFixed(3), shark: +so('shark').toFixed(3), koi: +so('koi').toFixed(3), oar: +so('oar').toFixed(3), ray: +so('ray').toFixed(3), betta: +so('betta').toFixed(3), gold: +so('gold').toFixed(3), angel: +so('angel').toFixed(3), seahorse: +so('seahorse').toFixed(3), jelly: +so('jelly').toFixed(3) };
+  // 性格按习性加权抽取：固定伪随机序列抽 300 次，比较不同习性的鱼种
+  const real = Math.random;
+  let sd = 12345;
+  Math.random = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+  const sample = (id, n) => { const s = species.find((x) => x.id === id), c = {}; for (let i = 0; i < n; i++) { const k = t.fishSys.pickTrait(s).id; c[k] = (c[k] || 0) + 1; } return c; };
+  const calm = sample('puffer', 300), hunt = sample('sword', 300), play = sample('gold', 300), school = sample('neon', 300);
+  Math.random = real;
+  const frac = (o, ids) => +(ids.reduce((sum, k) => sum + (o[k] || 0), 0) / 300).toFixed(2);
+  out.dist = {
+    calmLazyShy: frac(calm, ['lazy', 'shy']), calmLivelyPlayful: frac(calm, ['lively', 'playful']),
+    huntFast: frac(hunt, ['lively', 'glutton', 'playful']), huntLazyShy: frac(hunt, ['lazy', 'shy']),
+    playPlayfulCurious: frac(play, ['playful', 'curious']), schoolLivelyCurious: frac(school, ['lively', 'curious']),
+  };
+  // 同样的随机数、同样的性格：贪玩的鱼会跑去找皮球玩，悠闲的鱼不会
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  const ball = t.addDecor('ball', { x: 1.5, z: 0 });
+  const env = { food: [], decor: [ball], attractor: { active: false }, chasers: 0, leader: null, camera: t.camera };
+  const pl = t.addFish('gold', { instant: true, gr: 999, aff: 0, sat: 90, x: 0, y: 2.4, z: 0, tr: 'lively' });
+  const ca = t.addFish('angel', { instant: true, gr: 999, aff: 0, sat: 90, x: 0, y: 2.4, z: 0, tr: 'lively' });
+  pl.napCd = ca.napCd = 999; pl.trickCd = ca.trickCd = 999; pl.retarget = ca.retarget = 0;
+  t.fish.length = 0; t.fish.push(pl, ca);
+  Math.random = () => 0.25;       // 贪玩：0.18×1.65×1.2≈0.356 > 0.25 ✓；悠闲：0.18×0.8×1.2≈0.173 < 0.25 ✗
+  t.fishSys.update(1 / 30, 0, env);
+  Math.random = real;
+  out.habitAct = { play: pl.act ? (pl.act.sub || pl.act.type) : null, calm: ca.act ? (ca.act.sub || ca.act.type) : null, playHabit: pl.sp.habit, calmHabit: ca.sp.habit };
+  t.fishSys.remove(pl); t.fishSys.remove(ca); t.decorSys.remove(ball);
+  // 信息卡与图鉴都能看到习性 / 游速
+  const sword = t.addFish('sword', { instant: true, gr: 999, aff: 20, sat: 80, x: 0, y: 2.5, z: 0 });
+  const draw = t.composer.render; t.composer.render = () => {};
+  t.select(sword); t.frame(0.25);
+  out.card = (document.getElementById('iTrait') || {}).textContent || '';
+  out.rows = document.querySelectorAll('#iTrait .tl').length;
+  t.select(null);
+  t.composer.render = draw;
+  out.codex = { sword: (t.codexData().sp.find((x) => x.id === 'sword') || {}).habit || '', gold: (t.codexData().sp.find((x) => x.id === 'gold') || {}).habit || '', neon: (t.codexData().sp.find((x) => x.id === 'neon') || {}).habit || '' };
+  t.fishSys.remove(sword);
+  return out;
+});
+check('2.1 every species has a habit, speed falls into clear tiers that a personality can only nudge, and 好奇 / 淘气 join the weighted personalities',
+  diver21.badHabit.length === 0 && Object.keys(diver21.count).length === 7
+  && diver21.count.calm >= 6 && diver21.count.play >= 5 && diver21.count.roam >= 6 && diver21.count.hunt >= 4 && diver21.count.school === 3 && diver21.count.drift === 2 && diver21.count.bottom === 5
+  && diver21.newTraits.join() === '好奇:true,淘气:true'
+  && diver21.traitSpeed.max <= 1.1 && diver21.traitSpeed.max / diver21.traitSpeed.min <= 1.3
+  && diver21.speed.sail > 1.7 && diver21.speed.flying > 1.5 && diver21.speed.sword > 1.35 && diver21.speed.pike > 1.28 && diver21.speed.candy > 1.2 && diver21.speed.neon > 1.1
+  && diver21.speed.shark < 0.92 && diver21.speed.koi < 0.8 && Math.abs(diver21.speed.koi - 0.75) < 0.02 && diver21.speed.gold < 0.44 && diver21.speed.gold > 0.4
+  && diver21.speed.angel < 0.38 && diver21.speed.seahorse < 0.27 && diver21.speed.jelly < 0.13
+  && diver21.speed.sail / diver21.speed.gold > 4 && diver21.speed.sail / diver21.speed.jelly > 14
+  && diver21.dist.calmLazyShy > 0.42 && diver21.dist.calmLivelyPlayful < 0.18
+  && diver21.dist.huntFast > 0.58 && diver21.dist.huntLazyShy < 0.18
+  && diver21.dist.playPlayfulCurious > 0.4 && diver21.dist.schoolLivelyCurious > 0.38
+  && diver21.habitAct.playHabit === 'play' && diver21.habitAct.calmHabit === 'calm' && diver21.habitAct.play === 'ball' && diver21.habitAct.calm === null
+  && /性格/.test(diver21.card) && /习性/.test(diver21.card) && /猎手/.test(diver21.card) && /游速/.test(diver21.card) && /飞快/.test(diver21.card) && diver21.rows >= 5
+  && diver21.codex.sword === '猎手' && diver21.codex.gold === '贪玩' && diver21.codex.neon === '群游',
+  JSON.stringify({ count: diver21.count, traitSpeed: diver21.traitSpeed, speed: diver21.speed, dist: diver21.dist, habitAct: diver21.habitAct, codex: diver21.codex, rows: diver21.rows, badHabit: diver21.badHabit }));
+
+// ── 各类随缘事件进一步降频，帮助与关于文案同步
+const freq21 = await page.evaluate(() => {
+  const t = window.__tank, h = document.getElementById('help').textContent || '';
+  const tr = (id) => t.traitCfg.find((x) => x.id === id) || {};
+  t.resetMeteor();
+  return {
+    life: { cuddle: t.life.CUDDLE_CHANCE, nap: t.life.NAP_CHANCE, napLazy: t.life.NAP_LAZY_CHANCE, napCd: t.life.NAP_COOLDOWN.slice(), social: t.life.SOCIAL_EVERY.slice(), decor: t.life.DECOR_CHANCE, trick: t.life.TRICK_CHANCE, trickCd: t.life.TRICK_COOLDOWN.slice(), bond: t.life.BOND_TRAVEL, dash: t.life.DASH_COOLDOWN.slice(), dashFirst: t.life.DASH_FIRST.slice(), jump: t.life.JUMP_COOLDOWN.slice(), jumpFirst: t.life.JUMP_FIRST.slice() },
+    play: { bub: t.playCfg.BUBBLE_EVERY.slice(), dig: t.playCfg.DIG_EVERY.slice(), digMax: t.playCfg.DIG_MAX },
+    mood: { gap: t.moodCfg.GAP.slice(), first: t.moodCfg.FIRST.slice() },
+    toys: { visit: t.toyCfg.VISIT, log: t.toyCfg.TOY_LOG_GAP },
+    lure: { chance: t.lureCfg.CHANCE, log: t.lureCfg.LOG_GAP },
+    music: t.musicCfg.CHANCE,
+    combo: t.comboCfg.EVERY.slice(),
+    bottle: t.bottleCfg.EVERY.slice(),
+    visit: { every: t.visCfg.EVERY.slice(), first: t.visCfg.FIRST.slice(), say: t.visCfg.SAY_EVERY },
+    gadget: t.gadgetCfg.COOLDOWN,
+    show: { cd: t.showCfg.COOLDOWN, every: t.showCfg.EVERY, bub: t.showCfg.BUBBLE_EVERY.slice() },
+    meteor: +t.meteor.next.toFixed(2),
+    traits: { curious: tr('curious'), playful: tr('playful') },
+    help: { habit: /习性/.test(h) && /群游/.test(h) && /猎手/.test(h) && /贪玩/.test(h) && /底栖/.test(h) && /漂浮/.test(h), traits: /好奇/.test(h) && /淘气/.test(h), freq: /30 秒/.test(h) && /12～26 秒/.test(h) && /2\.1 习性/.test(h) },
+  };
+});
+check('2.1 every special little event is noticeably rarer, and the help explains the seven habits and the two new personalities',
+  freq21.life.cuddle <= 0.06 && freq21.life.nap <= 0.03 && freq21.life.napLazy <= 0.1 && freq21.life.napCd[0] >= 70
+  && freq21.life.social[0] >= 9 && freq21.life.decor <= 0.14 && freq21.life.trick <= 0.08 && freq21.life.trickCd[0] >= 45 && freq21.life.bond < 0.4
+  && freq21.life.dash[0] >= 18 && freq21.life.dashFirst[0] >= 14 && freq21.life.jump[0] >= 18 && freq21.life.jumpFirst[0] >= 14
+  && freq21.play.bub[0] >= 90 && freq21.play.bub[1] >= 180 && freq21.play.dig[0] >= 150 && freq21.play.digMax === 1
+  && freq21.mood.gap[0] >= 260 && freq21.mood.first[0] >= 90
+  && freq21.toys.visit <= 0.2 && freq21.toys.log >= 200 && freq21.lure.chance <= 0.45 && freq21.lure.log >= 200 && freq21.music <= 0.36
+  && freq21.combo[0] >= 12 && freq21.bottle[0] >= 260 && freq21.visit.every[0] >= 230 && freq21.visit.first[0] >= 70 && freq21.visit.say >= 4
+  && freq21.gadget >= 30 && freq21.show.cd >= 150 && freq21.show.every >= 0.6 && freq21.show.bub[0] >= 3.4
+  && freq21.meteor >= 30 && freq21.meteor <= 70
+  && freq21.traits.curious.lure > 1.3 && freq21.traits.curious.toy > 1.3 && freq21.traits.curious.decor > 1.3
+  && freq21.traits.playful.trick > 1.4 && freq21.traits.playful.bond > 1.2
+  && freq21.help.habit && freq21.help.traits && freq21.help.freq,
+  JSON.stringify(freq21));
 
 check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 console.log(results.every(Boolean) ? 'ALL PASS' : 'SOME FAILED');
