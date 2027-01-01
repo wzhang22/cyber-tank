@@ -165,7 +165,7 @@ const steps = [
       t.setPhoto(true);
       t.photoFrame('polaroid'); t.photoSticker('heart'); t.photoStampSticker(800, 150);
       t.photoSticker('star'); t.photoStampSticker(135, 125);
-      t.photoSticker(''); t.photoCaption('赛博鱼缸 2.3');
+      t.photoSticker(''); t.photoCaption('赛博鱼缸 2.4');
     });
     await warm(120);
     await quiet();
@@ -199,6 +199,21 @@ const steps = [
     const started = await page.evaluate(() => { const b = document.getElementById('goalsHunt'); if (b) b.click(); const t = window.__tank; return !!t.hunt(); });
     if (!started) await page.evaluate(() => window.__tank.huntStart());
     await warm(45);
+  }],
+  // 2.4: 重新建模的 3D 访客（正常大小，游到鱼缸中间、头顶冒出夸夸话）
+  ['25-visitor', async () => {
+    await page.evaluate(() => {
+      const t = window.__tank;
+      t.ui.closePanels(); t.huntStop(true); t.ui.setCoach(null);
+      t.visitorClear(); t.visitorStart();
+      const v = t.visitor;
+      v.def = t.visitorsCfg.find((x) => x.id === 'diver');
+      v.stay = 80; v.t = 80 * 0.32; v.side = -1; v.y = 3.2; v.z = 0.5; v.zc = 0.7; v.gave = true; v.sayT = 0.1;
+      t.visitorRig.show('diver');
+      t.cam.lookAt = [0, 2.7, 0]; t.cam.tAz = 0.2; t.cam.tEl = 0.08; t.cam.tZoom = 0.8;
+    });
+    await warm(40);
+    await quiet();
   }],
 ];
 for (const [name, run] of steps) { await run(); await snap(name); }

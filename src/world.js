@@ -192,7 +192,7 @@ export const CODEX_SETS = [
   { id: 'all', kind: 'all', name: '全图鉴', reward: 300 },
 ];
 
-export const APP = { version: '2.3' };
+export const APP = { version: '2.4' };
 
 // Rare individuals. A mutation changes the look (and the price), never the behaviour.
 // rarity: 0 普通, 1 稀有, 2 史诗 (shown on the codex card and used to weight the roll).
@@ -427,15 +427,15 @@ export const BAND = {
 // 2.1：漂来的间隔拉长（[150, 300] → [260, 500] 秒），停留 55 秒不变，看到了有足够时间点。
 export const BOTTLE = { EVERY: [260, 500], LIFE: 55, COIN: [10, 26], EGG_CHANCE: 0.4, MUT_CHANCE: 0.5, RARITY: [0.12, 0.38] };
 
-// ── 2.0 鱼缸访客：隔一阵会有一位访客进来逛一圈，夸夸鱼、留份小礼物再离开；只增不减。
+// ── 2.0 鱼缸访客：隔好久会有一位访客进来逛一圈，夸夸鱼、留份小礼物再离开；只增不减。2.4 起是 3D 模型。
 export const VISITORS = [
   { id: 'diver', name: '小潜水员', glyph: '🤿', tip: '穿着蓝色潜水服，喜欢看鱼打转', lines: ['哇，这条鱼真神气！', '这里的水好清亮呀', '你们游得真好看'] },
   { id: 'bot', name: '巡逻小机器人', glyph: '🤖', tip: '说话总带着一点电音', lines: ['扫描完成：鱼群状态良好', '发现一条可爱的小鱼', '鱼缸温度：刚刚好'] },
   { id: 'turtle', name: '海龟邮差', glyph: '🐢', tip: '慢悠悠地来，慢悠悠地走', lines: ['慢慢游，不着急～', '给你带来一片小海草', '这里的风景真不错'] },
   { id: 'octo', name: '小章鱼', glyph: '🐙', tip: '八只手都想和鱼击掌', lines: ['嗨！嗨！嗨！', '好多新朋友呀', '可以摸摸你们吗'] },
 ];
-// 2.1：访客更少来（首次 [70, 130] 秒、之后 [230, 450] 秒），说话间隔也稍长一点。
-export const VISIT = { EVERY: [230, 450], FIRST: [70, 130], STAY: 17, GIFT: [6, 14], SAY_EVERY: 4.2, SPEED: 0.9 };
+// 2.4：访客来得更少了（首次 3～5 分钟、之后 12～20 分钟）——好久不见，才更像一位稀客。
+export const VISIT = { EVERY: [720, 1200], FIRST: [180, 300], STAY: 17, GIFT: [6, 14], SAY_EVERY: 4.2, SPEED: 0.9 };
 
 // ── 2.0 留影：相框、贴纸和一行字（只在保存的照片上生效，不改鱼缸画面）。
 export const PHOTO = {

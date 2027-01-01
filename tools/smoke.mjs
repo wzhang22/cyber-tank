@@ -2044,7 +2044,7 @@ const set0 = await page.evaluate(() => {
 });
 check('1.5 settings gains a volume slider, an ambience switch and an 关于 block',
   set0.hasVol && set0.vol === String(Math.round(set0.settings.soundVol * 100)) && set0.label === set0.vol + '%'
-  && set0.ambient && /v2\.3/.test(set0.about) && /2\.3 调整/.test(set0.about) && /2\.2 新增/.test(set0.about) && /孟德尔/.test(set0.about) && /2\.1 调优/.test(set0.about) && /习性/.test(set0.about) && /浮游光尘/.test(set0.about) && /八音盒/.test(set0.about) && /图鉴/.test(set0.about) && /组合 \d+\/8/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
+  && set0.ambient && /v2\.4/.test(set0.about) && /2\.4 新增/.test(set0.about) && /3D 模型/.test(set0.about) && /2\.3 调整/.test(set0.about) && /2\.2 新增/.test(set0.about) && /孟德尔/.test(set0.about) && /2\.1 调优/.test(set0.about) && /习性/.test(set0.about) && /浮游光尘/.test(set0.about) && /八音盒/.test(set0.about) && /图鉴/.test(set0.about) && /组合 \d+\/8/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
   JSON.stringify({ ...set0, audio: set0.audio }));
 await page.evaluate(() => { const el = document.getElementById('setVol'); el.value = '35'; el.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(200);
@@ -3512,7 +3512,7 @@ const visTest = await page.evaluate(() => {
   out.before = { on: t.visitor.on, next: +t.visitor.next.toFixed(2) };
   out.started = t.visitorStart();
   const v = t.visitor, def = v.def, id = def.id, lines = def.lines.slice();
-  out.on = { on: v.on, id, name: def.name, recorded: t.state.visitors[id] === 1, toast: document.getElementById('toast').textContent, log: t.state.log.map((e) => e.s).join('|') };
+  out.on = { on: v.on, id, name: def.name, recorded: t.state.visitors[id] === 1, toast: document.getElementById('toast').textContent, log: t.state.log.map((e) => e.s).join('|'), rig: t.visitorRig.visible, model: t.visitorRig.current === id && t.visitorRig.models[id].group.visible };
   out.again = t.visitorStart();
   const draw = t.composer.render; t.composer.render = () => {};
   let sawMood = false, moodText = '', maxSay = 0;
@@ -3527,7 +3527,7 @@ const visTest = await page.evaluate(() => {
   const logStr = t.state.log.map((e) => e.s).join('|');
   const gm = /留下了 (\d+) 金币/.exec(logStr);
   out.giftOut = { n: gm ? +gm[1] : -1, log: /留下了 \d+ 金币/.test(logStr), praised: logStr.includes(def.name) };
-  out.after = { on: t.visitor.on, def: t.visitor.def, toast: document.getElementById('toast').textContent, next: +t.visitor.next.toFixed(2) };
+  out.after = { on: t.visitor.on, def: t.visitor.def, toast: document.getElementById('toast').textContent, next: +t.visitor.next.toFixed(2), rig: t.visitorRig.visible, cur: t.visitorRig.current };
   out.mood = { saw: sawMood, text: moodText, inLines: lines.includes(moodText), maxSay };
   t.ui.showDiary(true);
   const visEls = [...document.querySelectorAll('#diary .vis')], gotEls = [...document.querySelectorAll('#diary .vis.got')];
@@ -3538,20 +3538,94 @@ const visTest = await page.evaluate(() => {
   t.applySave({ ...base, visitors: { ...base.visitors, bogus: 1 } });
   out.loaded = Object.keys(t.state.visitors);
   t.visitorClear();
-  out.cleared = { on: t.visitor.on };
+  out.cleared = { on: t.visitor.on, visible: t.visitorRig.visible, cur: t.visitorRig.current };
   t.newGame();
   return out;
 });
 check('2.0 a visitor swims in on a timer, says a friendly line above their head, leaves a 6–14 coin gift, waves goodbye, and is kept in the diary visitor book and the save',
   visTest.defs.length === 4 && visTest.defs.every((d) => d.id && d.name && d.glyph && d.lines >= 2) && visTest.stay === 17 && visTest.gift[0] === 6 && visTest.gift[1] === 14 && visTest.say > 0
-  && !visTest.before.on && visTest.before.next >= 70 && visTest.before.next <= 130
-  && visTest.started === true && visTest.on.on && visTest.on.recorded && /鱼缸来了位访客/.test(visTest.on.toast) && /鱼缸来了位访客/.test(visTest.on.log) && visTest.again === false
+  && !visTest.before.on && visTest.before.next >= 180 && visTest.before.next <= 300
+  && visTest.started === true && visTest.on.on && visTest.on.recorded && visTest.on.rig && visTest.on.model && /鱼缸来了位访客/.test(visTest.on.toast) && /鱼缸来了位访客/.test(visTest.on.log) && visTest.again === false
   && visTest.giftOut.n >= 6 && visTest.giftOut.n <= 14 && visTest.giftOut.log && visTest.giftOut.praised
-  && !visTest.after.on && visTest.after.def === null && /游走了/.test(visTest.after.toast) && visTest.after.next >= 228 && visTest.after.next <= 450
+  && !visTest.after.on && visTest.after.def === null && !visTest.after.rig && visTest.after.cur === '' && /游走了/.test(visTest.after.toast) && visTest.after.next >= 720 && visTest.after.next <= 1200
   && visTest.mood.saw && visTest.mood.text.length > 0 && visTest.mood.inLines
   && visTest.diary.panel && visTest.diary.title && visTest.diary.n === 4 && visTest.diary.got === 1 && visTest.diary.names[0] === visTest.on.name && visTest.diary.dataGot.join() === visTest.on.id
-  && visTest.snap.visitors.join() === visTest.on.id && visTest.loaded.length === 1 && visTest.loaded[0] === visTest.on.id && !visTest.cleared.on,
+  && visTest.snap.visitors.join() === visTest.on.id && visTest.loaded.length === 1 && visTest.loaded[0] === visTest.on.id && !visTest.cleared.on && !visTest.cleared.visible && visTest.cleared.cur === '',
   JSON.stringify(visTest));
+
+// ── 2.4 访客：来得更少（首次 3～5 分钟、之后 12～20 分钟），而且四位访客都是有体积、会动的 3D 模型
+const vis3dTest = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  t.addFish('neon', { name: '看客鱼', instant: true, x: 0, y: 2.2, z: 0, gr: 50, sat: 90, aff: 20 });
+  t.visitorClear();
+  const out = {};
+  out.cfg = { first: t.visCfg.FIRST.slice(), every: t.visCfg.EVERY.slice(), stay: t.visCfg.STAY };
+  out.before = { next: +t.visitor.next.toFixed(2), visible: t.visitorRig.visible, current: t.visitorRig.current };
+  out.models = t.visitorModels();
+  out.ids = Object.keys(t.visitorRig.models);
+  out.allHidden = out.ids.every((x) => t.visitorRig.models[x].group.visible === false);
+  let sprites = 0, meshes = 0;
+  t.visitorRig.root.traverse((o) => { if (o.isSprite) sprites++; if (o.isMesh) meshes++; });
+  out.rootSprites = sprites; out.rootMeshes = meshes;
+  const draw = t.composer.render; t.composer.render = () => {};
+  // 让访客改成从左边进场、快进到鱼缸中间附近，观察模型、朝向、淡入、位置和动作
+  t.visitorStart();
+  const v = t.visitor;
+  out.id = v.def.id;
+  v.side = -1; v.stay = 60; v.t = 28; v.z = 0; v.zc = 0; v.y = 2.9; v.gave = true; v.sayT = 999; v.say = 0;
+  for (let i = 0; i < 12; i++) t.frame(1 / 30);
+  const hash = () => {
+    const g = t.visitorRig.models[out.id].group; let h = 0;
+    g.traverse((o) => {
+      if (o === g) return;
+      h = (h * 31 + Math.round(o.position.x * 1000) + Math.round(o.position.y * 1000) * 7 + Math.round(o.position.z * 1000) * 13
+        + Math.round(o.rotation.x * 100) * 17 + Math.round(o.rotation.y * 100) * 19 + Math.round(o.rotation.z * 100) * 23) % 1000000007;
+    });
+    return h;
+  };
+  const h1 = hash();
+  const p1 = { x: +v.x.toFixed(3), py: +v.py.toFixed(3), rin: +t.visitorRig.root.position.x.toFixed(3), riny: +t.visitorRig.root.position.y.toFixed(3), yaw: +t.visitorRig.root.rotation.y.toFixed(3), fade: +v.fade.toFixed(3) };
+  for (let i = 0; i < 12; i++) t.frame(1 / 30);
+  const h2 = hash();
+  const p2 = { x: +v.x.toFixed(3), rin: +t.visitorRig.root.position.x.toFixed(3), fade: +v.fade.toFixed(3) };
+  out.walk = {
+    current: t.visitorRig.current, shown: t.visitorRig.visible, active: t.visitorRig.models[out.id].group.visible,
+    othersHidden: out.ids.filter((x) => x !== out.id).every((x) => !t.visitorRig.models[x].group.visible),
+    p1, p2, anim: h1 !== h2, h1, h2,
+  };
+  // 四位访客都能换上来、各自显示
+  out.switch = {};
+  for (const cid of out.ids) {
+    t.visitorRig.show(cid); t.frame(0.1);
+    out.switch[cid] = t.visitorRig.current === cid && t.visitorRig.visible && t.visitorRig.models[cid].group.visible;
+  }
+  // 快进到访客离开：模型收起，下一次按新的长间隔计时
+  t.visitorRig.show(out.id);
+  v.stay = v.t + 0.4;
+  for (let i = 0; i < 12 && t.visitor.on; i++) t.frame(0.2);
+  out.gone = { on: t.visitor.on, visible: t.visitorRig.visible, current: t.visitorRig.current, fade: t.visitor.fade, next: +t.visitor.next.toFixed(2) };
+  t.visitorClear();
+  out.cleared = { visible: t.visitorRig.visible, current: t.visitorRig.current };
+  t.composer.render = draw;
+  t.newGame();
+  return out;
+});
+check('2.4 visitors come far less often (3–5 minutes at first, then 12–20 minutes) and all four are real animated 3D models instead of an emoji sprite',
+  vis3dTest.cfg.first[0] === 180 && vis3dTest.cfg.first[1] === 300 && vis3dTest.cfg.every[0] === 720 && vis3dTest.cfg.every[1] === 1200 && vis3dTest.cfg.stay === 17
+  && vis3dTest.before.next >= 180 && vis3dTest.before.next <= 300 && !vis3dTest.before.visible && vis3dTest.before.current === ''
+  && vis3dTest.ids.join() === 'diver,bot,turtle,octo' && vis3dTest.rootSprites === 0 && vis3dTest.rootMeshes >= 80 && vis3dTest.allHidden
+  && Object.values(vis3dTest.models).every((m) => m.sprites === 0 && m.meshes >= 10 && m.tris >= 1500 && m.w >= 0.5 && m.w <= 2.2 && m.h >= 0.5 && m.h <= 2.2 && m.d >= 0.4 && m.top > 0.3)
+  && vis3dTest.walk.current === vis3dTest.id && vis3dTest.walk.shown && vis3dTest.walk.active && vis3dTest.walk.othersHidden
+  && Math.abs(vis3dTest.walk.p1.rin - vis3dTest.walk.p1.x) < 0.02 && Math.abs(vis3dTest.walk.p1.riny - vis3dTest.walk.p1.py) < 0.01 && vis3dTest.walk.p1.yaw > 0.2 && vis3dTest.walk.p1.fade > 0.5 && vis3dTest.walk.anim
+  && vis3dTest.walk.p2.rin > vis3dTest.walk.p1.rin && Math.abs(vis3dTest.walk.p2.fade - vis3dTest.walk.p1.fade) < 0.15,
+  JSON.stringify(vis3dTest));
+check('2.4 the 3D visitor rig swaps between the four models, hides when the visit ends and keeps the longer timer',
+  vis3dTest.ids.every((id) => vis3dTest.switch[id]) && !vis3dTest.gone.on && !vis3dTest.gone.visible && vis3dTest.gone.current === ''
+  && vis3dTest.gone.next >= 720 && vis3dTest.gone.next <= 1200 && !vis3dTest.cleared.visible && vis3dTest.cleared.current === '',
+  JSON.stringify({ switch: vis3dTest.switch, gone: vis3dTest.gone, cleared: vis3dTest.cleared }));
 
 // ── 家谱、跟屁虫与节目单，以及这些字段随存档来回
 const familyTest = await page.evaluate(() => {
@@ -4078,7 +4152,7 @@ check('2.2 the fish card shows 外观 and 基因 rows, and a bonded pair gets a 
 
 const help22 = await page.evaluate(() => {
   const h = document.getElementById('help').textContent || '';
-  return { help: /2\.3 调整/.test(h) && /2\.2 外观与孟德尔遗传/.test(h) && /波点/.test(h) && /环带/.test(h) && /斜纹/.test(h) && /星点/.test(h) && /渐变/.test(h) && /换彩/.test(h) && /小公鱼/.test(h) && /小母鱼/.test(h) && /孟德尔/.test(h) && /不完全显性/.test(h) };
+  return { help: /2\.4 新增/.test(h) && /3D 模型/.test(h) && /2\.3 调整/.test(h) && /2\.2 外观与孟德尔遗传/.test(h) && /波点/.test(h) && /环带/.test(h) && /斜纹/.test(h) && /星点/.test(h) && /渐变/.test(h) && /换彩/.test(h) && /小公鱼/.test(h) && /小母鱼/.test(h) && /孟德尔/.test(h) && /不完全显性/.test(h) };
 });
 check('2.2 the help explains the appearance genes and Mendel breeding', help22.help, JSON.stringify(help22));
 

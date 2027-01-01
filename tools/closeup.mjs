@@ -1,6 +1,6 @@
-// Model close-ups: one adult of each species / one of each decoration, centred and
-// enlarged. Used to check the procedural models and shaders.
-//   node tools/closeup.mjs [--only shark,kelp] [--zoom 0.5] [--out shots]
+// Model close-ups: one adult of each species / one of each decoration / each 2.4 visitor,
+// centred and enlarged. Used to check the procedural models and shaders.
+//   node tools/closeup.mjs [--only shark,kelp,diver] [--zoom 0.5] [--out shots]
 import puppeteer from 'puppeteer-core';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -78,6 +78,25 @@ for (const id of decor) {
     for (let i = 0; i < 40; i++) t.frame(1 / 30);
   }, id);
   await snap(id);
+}
+// 2.4 访客的 3D 模型近景（--only diver / bot / turtle / octo）
+const visitors = ['diver', 'bot', 'turtle', 'octo'];
+for (const id of visitors) {
+  if (only.length && !only.includes(id)) continue;
+  await page.evaluate((id) => {
+    const t = window.__tank;
+    t.fishSys.clear(); t.decorSys.clear();
+    t.visitorClear();
+    t.visitorStart();
+    const v = t.visitor, dur = 400;
+    v.def = t.visitorsCfg.find((x) => x.id === id);
+    v.stay = dur; v.t = dur * 0.5; v.y = 2.5; v.z = 0; v.zc = 0; v.gave = true; v.sayT = 999; v.say = 0;
+    t.visitorRig.show(id);
+    t.cam.lookAt = [0, 2.5, 0]; t.cam.tAz = 0; t.cam.tEl = 0.03; t.cam.tZoom = 0.34;
+    t.cam.az = t.cam.tAz; t.cam.el = t.cam.tEl; t.cam.zoom = t.cam.tZoom;
+    for (let i = 0; i < 24; i++) t.frame(1 / 30);
+  }, id);
+  await snap(`visitor-${id}`);
 }
 if (errors.length) console.log('--- console ---\n' + [...new Set(errors)].slice(0, 30).join('\n'));
 await Promise.race([browser.close(), new Promise((r) => setTimeout(r, 3000))]);

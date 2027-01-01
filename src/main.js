@@ -11,6 +11,7 @@ import { clamp, damp, rnd, pick, uid, TAU, lerp } from './util.js';
 import { createTank } from './tank.js';
 import { createFishSystem, SPECIES, stageOf, levelOf, sizeOf } from './fish.js';
 import { createDecorSystem, effectText, unlockText, DECOR } from './decor.js';
+import { createVisitorRig } from './visitor.js';
 import { createFx } from './fx.js';
 import { createUI, IS_TOUCH, IS_APP } from './ui.js';
 import { createGoals } from './goals.js';
@@ -1825,7 +1826,7 @@ function start() {
     }
     // 2.0 访客的夸夸话：挂在访客头顶
     if (!state.photo && visitor.on && visitor.say > 0 && visitor.sayText) {
-      const [sx, sy] = toScreen(visitor.x, visitorSp.position.y + 0.62, visitor.z);
+      const [sx, sy] = toScreen(visitor.x, visitor.py + visitorRig.top + 0.12, visitor.z);
       if (sx >= -60 && sx <= window.innerWidth + 60 && sy >= 16 && sy <= window.innerHeight - 12) {
         out.push({ id: 'visitor', text: visitor.sayText, x: sx, y: sy, a: clamp(visitor.say / 0.7, 0, 1), c: '#ffe9a8' });
       }
@@ -2207,39 +2208,28 @@ function start() {
     return true;
   }
 
-  // ── 鱼缸访客：隔一阵来一位，夸夸鱼、留份小礼物再走；只增不减
-  const visitorTex = new Map();
-  function visitorTexture(glyph) {
-    let t = visitorTex.get(glyph);
-    if (t) return t;
-    const c = document.createElement('canvas'); c.width = c.height = 128;
-    const g = c.getContext('2d');
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = `96px ${EMOJI_FONT}`;
-    g.fillText(glyph, 64, 70);
-    t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    visitorTex.set(glyph, t);
-    return t;
-  }
-  const visitor = { on: false, def: null, x: 0, z: 0, zc: 0, y: 2.8, side: -1, t: 0, stay: VISIT.STAY, sayT: 0, say: 0, sayText: '', gave: false, next: rnd(VISIT.FIRST[0], VISIT.FIRST[1]) };
-  const visitorSp = new THREE.Sprite(new THREE.SpriteMaterial({ map: visitorTexture(VISITORS[0].glyph), transparent: true, depthWrite: false, depthTest: false, opacity: 0 }));
-  visitorSp.renderOrder = 13; visitorSp.visible = false; visitorSp.scale.setScalar(0.95); scene.add(visitorSp);
+  // ── 2.4 鱼缸访客：隔好久来一位，夸夸鱼、留份小礼物再走；只增不减。访客是立体的 3D 模型
+  const visitorRig = createVisitorRig(scene, U);
+  const visitor = { on: false, def: null, x: 0, z: 0, zc: 0, y: 2.8, py: 2.8, side: -1, t: 0, stay: VISIT.STAY, sayT: 0, say: 0, sayText: '', gave: false, fade: 0, next: rnd(VISIT.FIRST[0], VISIT.FIRST[1]) };
   function visitorClear() {
-    visitor.on = false; visitor.def = null; visitor.t = 0; visitor.say = 0; visitor.sayText = ''; visitor.gave = false;
+    visitor.on = false; visitor.def = null; visitor.t = 0; visitor.say = 0; visitor.sayText = ''; visitor.gave = false; visitor.fade = 0;
     visitor.next = rnd(VISIT.FIRST[0], VISIT.FIRST[1]);
-    visitorSp.visible = false; visitorSp.material.opacity = 0;
+    visitorRig.hide(); visitorRig.setFade(0);
   }
   function visitorStart() {
     if (visitor.on || state.photo) return false;
     const v = pick(VISITORS);
-    visitor.on = true; visitor.def = v; visitor.t = 0; visitor.gave = false; visitor.say = 0; visitor.sayText = '';
+    visitor.on = true; visitor.def = v; visitor.t = 0; visitor.gave = false; visitor.say = 0; visitor.sayText = ''; visitor.fade = 0;
     visitor.side = Math.random() < 0.5 ? -1 : 1;
     visitor.x = visitor.side * (T.HX - 0.5); visitor.z = rnd(-T.HZ * 0.4, T.HZ * 0.4);
     visitor.zc = clamp(visitor.z + rnd(-1.2, 1.2), -T.HZ * 0.5, T.HZ * 0.5);
-    visitor.y = rnd(2.4, 3.6);
+    visitor.y = rnd(2.4, 3.6); visitor.py = visitor.y;
     visitor.stay = VISIT.STAY; visitor.sayT = 0.6;
-    visitorSp.material.map = visitorTexture(v.glyph); visitorSp.material.needsUpdate = true;
-    visitorSp.visible = true; visitorSp.material.opacity = 0;
+    visitorRig.show(v.id); visitorRig.setFade(0);
+    visitorRig.root.position.set(visitor.x, visitor.y, visitor.z);
+    visitorRig.root.rotation.set(0, -visitor.side * 0.5, visitor.side * 0.06);
+    visitorRig.root.scale.setScalar(0.92);
+    visitorRig.update(state.time);
     const first = !state.visitors[v.id];
     state.visitors[v.id] = 1;
     sfx.visitor();
@@ -2250,7 +2240,7 @@ function start() {
   }
   function updateVisitor(dt) {
     if (!visitor.on) {
-      visitorSp.visible = false;
+      if (visitorRig.visible) { visitorRig.hide(); visitorRig.setFade(0); visitor.fade = 0; }
       if (state.photo) return;
       visitor.next -= dt;
       if (visitor.next <= 0) { if (!visitorStart()) visitor.next = 20; }
@@ -2262,8 +2252,15 @@ function start() {
     const sx = visitor.side * (T.HX - 0.4), ex = -visitor.side * (T.HX - 0.4), wob = Math.sin(k * Math.PI);
     visitor.x = lerp(sx, ex, k * k * (3 - 2 * k));
     visitor.z = lerp(visitor.z, visitor.zc, wob);
-    visitorSp.position.set(visitor.x, visitor.y + Math.sin(state.time * 1.3) * 0.18, visitor.z);
-    visitorSp.material.opacity = damp(visitorSp.material.opacity, Math.min(1, visitor.t * 2, (dur - visitor.t) * 1.5), 6, dt);
+    visitor.py = visitor.y + Math.sin(state.time * 1.3) * 0.14;
+    const dir = -visitor.side;
+    visitorRig.root.position.set(visitor.x, visitor.py, visitor.z);
+    visitorRig.root.rotation.y = damp(visitorRig.root.rotation.y, dir * 0.5, 5, dt);
+    visitorRig.root.rotation.z = damp(visitorRig.root.rotation.z, -dir * 0.06, 4, dt);
+    visitor.fade = damp(visitor.fade, clamp(Math.min(1, visitor.t * 2, (dur - visitor.t) * 1.5), 0, 1), 6, dt);
+    visitorRig.setFade(visitor.fade);
+    visitorRig.root.scale.setScalar(0.92 + 0.08 * clamp(visitor.fade, 0, 1));
+    visitorRig.update(state.time);
     // 隔一会儿夸夸鱼
     visitor.say = Math.max(0, visitor.say - dt);
     visitor.sayT -= dt;
@@ -2280,7 +2277,8 @@ function start() {
     }
     if (k >= 1) {
       const nm = v.name;
-      visitor.on = false; visitor.def = null; visitorSp.visible = false;
+      visitor.on = false; visitor.def = null; visitor.fade = 0;
+      visitorRig.hide(); visitorRig.setFade(0);
       visitor.next = rnd(VISIT.EVERY[0], VISIT.EVERY[1]);
       toast(`${nm}挥挥手，游走了～`, 2000);
       saveSoon();
@@ -2690,7 +2688,7 @@ function start() {
     photoFx, photoStampSticker, photoToolState, photoOverlayData, composePhoto,
     photoFrame: (id) => photoFrameSet(id), photoSticker: (id) => photoStickerPick(id), photoCaption: (t) => photoCaptionSet(t), photoClear: () => photoClearAll(),
     bottle, bottleNow: () => { if (!bottle.on) bottleSpawn(); return bottle; }, bottleSpawn, openBottle, updateBottle, bottleClear,
-    visitor, visitorStart, visitorClear, updateVisitor,
+    visitor, visitorStart, visitorClear, updateVisitor, visitorRig, visitorModels: () => visitorRig.info(),
     night: () => U.uNight.value, nightTarget, updateNight, meteor, updateMeteor, resetMeteor,
     showList: () => state.showList, toggleStage,
     probe: (x, y) => { const r = rayAt(x, y); const entry = tankEntry(r).toArray(); const floor = floorHit(r).toArray(); return { entry, floor }; },
