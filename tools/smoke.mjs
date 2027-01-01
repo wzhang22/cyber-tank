@@ -1292,6 +1292,8 @@ const ten2 = await page.evaluate(() => {
     try {
       // sat 29：让这一对不参加按真实时钟触发的「鱼和鱼一起玩」（那件事由会话时钟决定，没法用种子复现），
       // 这里只比较：群游的孔雀鱼 vs 各游各的金鱼。
+      // 计时器本身仍会被 update 扣减（到点会吞掉两个随机数），先用固定种子把它重置一遍，结果才可复现。
+      only([]); t.fishSys.loadEggs([]); t.fishSys.update(10, 0, env);
       const a = mk('guppy', { x: -1.2, y: 3, z: 0, sat: 29 }), b = mk('guppy', { x: 1.2, y: 3, z: 0, sat: 29 });
       const c = mk('gold', { x: -1.2, y: 3, z: 0, sat: 29 }), d = mk('gold', { x: 1.2, y: 3, z: 0, sat: 29 });
       only([a, b]);
@@ -1640,13 +1642,18 @@ const feel = await page.evaluate(() => {
   const realRnd = Math.random;
   let kr = 0; const seqR = [0.11, 0.53, 0.87, 0.29, 0.71, 0.05, 0.61, 0.39];   // 固定随机，免得随机性格让结果飘
   Math.random = () => seqR[kr++ % seqR.length];
+  // 清掉之前留下的鱼卵，并把「鱼和鱼一起玩」的计时器用固定序列重置：
+  // 否则它会带着真实时间里剩下的秒数进入这里，吞掉几个随机数，让每轮结果不一样。
+  t.fishSys.loadEggs([]); only([]); t.fishSys.update(10, 0, env);
   for (const id of ['goby', 'mech-crab', 'catfish', 'salamander', 'eel', 'gold']) {
-    const f = add(id, { gr: 999, aff: 0, x: -3, y: 1.0, z: 0 });
+    // 固定性格：随机到「慵懒」时普通鱼也会贴着缸底，金鱼就测不出「普通鱼会游上去」了
+    const f = add(id, { gr: 999, aff: 0, x: -3, y: 1.0, z: 0, tr: 'glutton' });
     f.trickCd = 999; f.napCd = 999; f.retarget = 0;
     only([f]);
     let lo = 9, hi = -9, moved = 0, px = f.x, pz = f.z;
+    env.attractor.active = true;                                // 每条鱼都从「跟着高处的光标」开始（上一条鱼把光标关掉了）
     for (let i = 0; i < 360; i++) {
-      if (i === 120) env.attractor.active = false;              // 之后不再跟着光标，只剩敲缸和自由游动
+      if (i === 180) env.attractor.active = false;              // 之后不再跟着光标，只剩敲缸和自由游动（给慢吞吞的金鱼留够 6 秒游上去）
       t.fishSys.update(1 / 30, i / 30, env);
       if (i >= 30) { lo = Math.min(lo, f.y); hi = Math.max(hi, f.y); moved += Math.hypot(f.x - px, f.z - pz); }
       px = f.x; pz = f.z;
@@ -2036,7 +2043,7 @@ const set0 = await page.evaluate(() => {
 });
 check('1.5 settings gains a volume slider, an ambience switch and an 关于 block',
   set0.hasVol && set0.vol === String(Math.round(set0.settings.soundVol * 100)) && set0.label === set0.vol + '%'
-  && set0.ambient && /v1\.8/.test(set0.about) && /八音盒/.test(set0.about) && /图鉴/.test(set0.about) && /组合 \d+\/8/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
+  && set0.ambient && /v1\.9/.test(set0.about) && /浮游光尘/.test(set0.about) && /八音盒/.test(set0.about) && /图鉴/.test(set0.about) && /组合 \d+\/8/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
   JSON.stringify({ ...set0, audio: set0.audio }));
 await page.evaluate(() => { const el = document.getElementById('setVol'); el.value = '35'; el.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(200);
@@ -2679,6 +2686,8 @@ const ufoPlay = await page.evaluate(() => {
   for (const g of t.fish.slice()) t.fishSys.remove(g);
   t.decorSys.clear();
   const draw = t.composer.render; t.composer.render = () => {};
+  // 固定随机序列，免得鱼临时起意去做别的事，绕着飞碟的最近距离每次不一样
+  const realRnd = Math.random; let k = 11; Math.random = () => { k = (Math.imul(k, 1664525) + 1013904223) >>> 0; return k / 4294967296; };
   const ufo = t.addDecor('ufo', { x: -2, z: 0 });
   const f = t.addFish('neon', { instant: true, x: -0.9, y: 1.2, z: 0.5, gr: 100, sat: 95, aff: 30 });
   const out = {};
@@ -2693,6 +2702,7 @@ const ufoPlay = await page.evaluate(() => {
   }
   out.minR = +minR.toFixed(2); out.maxR = +maxR.toFixed(2); out.exc = +maxExc.toFixed(2);
   out.y = [+minY.toFixed(2), +maxY.toFixed(2)]; out.still = !!(f.act && f.act.sub === 'chase');
+  Math.random = realRnd;
   t.composer.render = draw;
   return out;
 });

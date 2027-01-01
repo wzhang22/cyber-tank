@@ -11,13 +11,22 @@ html,body{margin:0;height:100%;overflow:hidden;background:#03050c;color:var(--tx
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
 button{font:inherit;color:inherit;cursor:pointer}
 /* soft panels: rounded, blurred, no corner brackets */
-.panel{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 10px 30px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.05)}
+.panel{position:relative;background:linear-gradient(180deg,color-mix(in srgb,var(--a) 5%,var(--panel)),var(--panel) 46%);border:1px solid var(--line);border-radius:var(--r);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 10px 30px rgba(0,0,0,.32),inset 0 1px 0 rgba(255,255,255,.07)}
+/* 1.9 small interface touches: thin themed scrollbars, smooth transitions and focus rings */
+.panel::-webkit-scrollbar,#dlg .box::-webkit-scrollbar,#help .box::-webkit-scrollbar,#help ul::-webkit-scrollbar{width:7px;height:7px}
+.panel::-webkit-scrollbar-thumb,#dlg .box::-webkit-scrollbar-thumb,#help .box::-webkit-scrollbar-thumb,#help ul::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--a) 30%,transparent);border-radius:999px}
+.panel::-webkit-scrollbar-thumb:hover,#dlg .box::-webkit-scrollbar-thumb:hover,#help .box::-webkit-scrollbar-thumb:hover,#help ul::-webkit-scrollbar-thumb:hover{background:color-mix(in srgb,var(--a) 55%,transparent)}
+.panel::-webkit-scrollbar-track,#dlg .box::-webkit-scrollbar-track,#help .box::-webkit-scrollbar-track,#help ul::-webkit-scrollbar-track{background:transparent}
+button:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.pick,.offer,.rrow,.cx-card,.btns button,.win button,#modes button,.seg button{transition:background .16s,border-color .16s,color .16s,box-shadow .16s,transform .16s}
+.pick:hover{border-color:color-mix(in srgb,var(--a) 24%,transparent)}
+.cx-card.got:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(0,0,0,.3),0 0 14px color-mix(in srgb,var(--a) 18%,transparent)}
 
 #bar{position:fixed;left:0;right:0;top:0;height:40px;display:flex;align-items:center;gap:14px;padding:0 6px 0 14px;background:linear-gradient(180deg,rgba(5,8,20,.92),rgba(5,8,20,.55));z-index:20}
 #bar::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,var(--line) 20%,var(--line) 80%,transparent);pointer-events:none}
 #bar .brand{display:flex;align-items:center;gap:8px;white-space:nowrap;flex:0 1 auto;min-width:0;overflow:hidden}
 #bar .brand i{width:11px;height:11px;flex:none;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,var(--a) 62%);box-shadow:0 0 12px var(--a)}
-#bar .brand b{font-size:14px;letter-spacing:2px}
+#bar .brand b{font-size:14px;letter-spacing:2px;color:var(--a);background:linear-gradient(90deg,#fff 12%,var(--a));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 #bar .brand span{font-size:10px;letter-spacing:3px;color:var(--dim)}
 #stat{flex:1;display:flex;align-items:center;gap:14px;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden}
 #stat b{color:var(--txt);font-weight:600}
@@ -54,7 +63,7 @@ body.host #grips i{display:block}
 #modes button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #modes button kbd{position:absolute;right:7px;top:4px;font:10px Consolas,monospace;color:var(--dim);opacity:.7}
 #modes button:hover{color:var(--txt);background:rgba(255,255,255,.05)}
-#modes button.on{color:var(--a);background:color-mix(in srgb,var(--a) 14%,transparent);text-shadow:0 0 8px var(--a)}
+#modes button.on{color:var(--a);background:color-mix(in srgb,var(--a) 14%,transparent);text-shadow:0 0 8px var(--a);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--a) 26%,transparent)}
 #modes button.on::after{content:"";position:absolute;left:20px;right:20px;bottom:5px;height:3px;border-radius:3px;background:var(--a);box-shadow:0 0 8px var(--a)}
 #hint{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);padding:4px 16px;font-size:12px;color:var(--dim);white-space:nowrap;z-index:14;pointer-events:none;border-radius:999px}
 
@@ -106,7 +115,7 @@ body.host #grips i{display:block}
 .row span{width:40px;text-align:right;font:11px Consolas,monospace}
 .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .btns button{flex:1;min-width:52px;padding:5px 4px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-size:12px;border-radius:var(--r2)}
-.btns button:hover{border-color:var(--a);color:var(--a)}
+.btns button:hover{border-color:var(--a);color:var(--a);box-shadow:0 0 10px color-mix(in srgb,var(--a) 16%,transparent)}
 .btns button.warn:hover,.btns button.armed{border-color:#ff5a5a;color:#ff8080}
 .btns button.armed{background:rgba(255,90,90,.12)}
 .btns button:disabled{opacity:.6;cursor:default}
@@ -195,7 +204,7 @@ body.has-panel #palette{display:none}
 #settings .btns{margin-top:12px}
 #settings .btns button{min-width:74px;white-space:nowrap}
 
-#toast{position:fixed;left:50%;top:52px;transform:translateX(-50%);padding:6px 18px;font-size:12px;z-index:55;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;border-radius:999px}
+#toast{position:fixed;left:50%;top:52px;transform:translateX(-50%);padding:6px 18px;font-size:12px;z-index:55;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap;border:1px solid var(--line);border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,255,255,.06)}
 #toast.show{opacity:1}
 
 /* 回来啦: what happened while the tank was closed; it never blocks the tank */

@@ -25,7 +25,10 @@ void main(){
   float pulse = 0.5 + 0.5 * sin(length(p) * 1.3 - uTime * 1.5);
   float c1 = vnoise(vec3(p * 1.3, uTime * 0.25)), c2 = vnoise(vec3(p * 2.7 + 4.0, uTime * 0.33));
   float caust = pow(smoothstep(0.35, 0.95, c1 * 0.6 + c2 * 0.5), 2.0);
-  vec3 col = vec3(0.008, 0.013, 0.034) + uA * (line * (0.025 + 0.1 * pulse) + big * 0.16) + uB * caust * 0.15;
+  // 1.9 a slow web of refracted light over the caustics (fine veins, mostly theme colour A so it never muddies)
+  float w1 = vnoise(vec3(p * 1.6 + 11.0, uTime * 0.22 + 3.0)), w2 = vnoise(vec3(p * 3.1 - 7.0, uTime * 0.3));
+  float web = pow(clamp(1.0 - abs(w1 - w2) * 3.6, 0.0, 1.0), 5.0);
+  vec3 col = vec3(0.008, 0.013, 0.034) + uA * (line * (0.025 + 0.1 * pulse) + big * 0.16) + uB * caust * 0.15 + mix(uA, uB, 0.3) * web * 0.07;
   // a soft pool of light in the middle of the floor, breathing slowly
   vec2 q = p * vec2(0.55, 0.8);
   col += mix(uA, uB, 0.5) * exp(-dot(q, q) * 0.35) * 0.045 * (0.85 + 0.15 * sin(uTime * 0.6));
@@ -41,7 +44,10 @@ void main(){
   vec2 p = vP;
   float n = vnoise(vec3(p * 0.9, uTime * 0.35)), n2 = vnoise(vec3(p * 2.3 + 7.0, uTime * 0.5));
   float w = n * 0.6 + n2 * 0.4;
-  vec3 col = mix(uA, uB, smoothstep(0.45, 0.8, w)) * (0.012 + 0.07 * w * w);
+  // 1.9 caustic veins drifting across the surface so it reads as water from above
+  float w1 = vnoise(vec3(p * 0.7 + 2.0, uTime * 0.3)), w2 = vnoise(vec3(p * 1.45 - 5.0, uTime * 0.38));
+  float web = pow(clamp(1.0 - abs(w1 - w2) * 3.0, 0.0, 1.0), 5.0);
+  vec3 col = mix(uA, uB, smoothstep(0.45, 0.8, w)) * (0.016 + 0.085 * w * w) + mix(uA, vec3(1.0), 0.3) * web * 0.14;
   for (int i = 0; i < 6; i++) {
     float age = uTime - uRip[i].z;
     if (age > 0.0 && age < 2.6) {
@@ -73,8 +79,39 @@ void main(){
   gl_FragColor = vec4(col, 1.0);
 }`;
 
+// 1.9 plankton motes: tiny drifting lights inside the water, twinkling with the theme colours.
+// aSeed = (phase, speed); aSize is the world-space diameter (scaled by uPx so it stays crisp).
+const MOTE_VS = /* glsl */ `
+attribute vec2 aSeed; attribute float aSize;
+uniform float uTime, uPx;
+varying float vTw; varying float vMix;
+void main(){
+  vec3 p = position;
+  float ph = aSeed.x * 6.2831, sp = 0.55 + aSeed.y * 0.9;
+  p.x += sin(uTime * 0.13 * sp + ph) * 0.36 + sin(uTime * 0.05 + ph * 2.1) * 0.12;
+  p.y += sin(uTime * 0.18 * sp + ph * 1.7) * 0.2;
+  p.z += cos(uTime * 0.11 * sp + ph * 0.6) * 0.32;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+  float tw = 0.55 + 0.45 * sin(uTime * (1.1 + aSeed.y * 2.4) + ph * 3.0);
+  vTw = tw * tw;
+  vMix = fract(aSeed.x * 7.31 + aSeed.y * 3.17);
+  gl_PointSize = clamp(aSize * uPx * (0.7 + 0.3 * tw) / max(0.2, -mv.z), 1.5, 30.0);
+}`;
+
+const MOTE_FS = /* glsl */ `
+uniform vec3 uA, uB;
+varying float vTw; varying float vMix;
+void main(){
+  vec2 q = gl_PointCoord - 0.5;
+  float r = length(q) * 2.0;
+  float core = exp(-r * r * 7.0);
+  float halo = pow(max(0.0, 1.0 - r), 2.4) * 0.32;
+  gl_FragColor = vec4(mix(uA, uB, vMix) * (core + halo) * vTw * 0.55, 1.0);
+}`;
+
 const GLASS_FS = /* glsl */ `
-uniform float uTime; uniform vec3 uA; uniform vec2 uSize;
+uniform float uTime, uWater; uniform vec3 uA; uniform vec2 uSize;
 varying vec2 vUv; varying vec3 vW; varying vec3 vN;
 ${COMMON_GLSL}
 void main(){
@@ -83,11 +120,16 @@ void main(){
   vec2 e = min(vUv, 1.0 - vUv) * uSize;
   float edge = 1.0 - ss(0.0, 0.1, min(e.x, e.y));
   float streak = smoothstep(0.9, 1.0, sin((vUv.x * uSize.x + vUv.y * uSize.y * 0.7) * 2.2 + uTime * 0.08));
-  gl_FragColor = vec4(uA * (0.005 + 0.12 * f + 0.3 * edge + 0.012 * streak), 1.0);
+  // 1.9 the waterline: a shimmering bright edge where the water meets the glass, with a faint glow below it
+  float shimmer = 0.75 + 0.25 * sin(vW.x * 2.3 + vW.z * 1.9 + uTime * 0.9);
+  float dy = vUv.y - uWater;
+  float wline = (1.0 - ss(0.0, 0.011, abs(dy))) * shimmer;
+  float wglow = dy < 0.0 ? exp(dy * 11.0) : 0.0;
+  gl_FragColor = vec4(uA * (0.005 + 0.12 * f + 0.3 * edge + 0.012 * streak + 0.24 * wline + 0.04 * wglow * (0.5 + 0.5 * f)), 1.0);
 }`;
 
 const WATER_FS = /* glsl */ `
-uniform vec3 uA; uniform vec2 uSize; uniform float uBack;
+uniform float uTime; uniform vec3 uA, uB; uniform vec2 uSize; uniform float uBack;
 varying vec2 vUv;
 ${COMMON_GLSL}
 void main(){
@@ -97,6 +139,11 @@ void main(){
     vec2 f = abs(fract(vUv * uSize * 0.5) - 0.5);
     col += uA * smoothstep(0.47, 0.5, max(f.x, f.y)) * 0.02;
     col += uA * 0.008 * (1.0 - vUv.y);
+    // 1.9 faint refracted light on the back wall, strongest near the surface
+    vec2 p = vUv * uSize;
+    float c1 = vnoise(vec3(p * 0.9, uTime * 0.18)), c2 = vnoise(vec3(p * 1.8 + 3.0, uTime * 0.22));
+    float web = pow(clamp(1.0 - abs(c1 - c2) * 3.2, 0.0, 1.0), 5.0);
+    col += mix(uA, uB, 0.35) * web * 0.045 * smoothstep(0.15, 0.95, vUv.y);
   }
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -216,14 +263,41 @@ export function createTank(scene, U) {
     rays.forEach((g) => g.dispose());
     tank.add(rayMesh);
 
+    // 1.9 plankton motes: a floating layer of tiny lights. Positions come from a fixed LCG so the
+    // tank looks the same every time it is built (no Math.random here).
+    {
+      let s = 0x9e3779b9 >>> 0;
+      const r01 = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+      const N = Math.min(240, Math.round((W * H * D) / 2.0));
+      const pos = new Float32Array(N * 3), seed = new Float32Array(N * 2), size = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        pos[i * 3] = (r01() * 2 - 1) * Math.max(0.2, HX - 0.75);
+        pos[i * 3 + 1] = 0.45 + r01() * Math.max(0.2, WATER - 0.95);
+        pos[i * 3 + 2] = (r01() * 2 - 1) * Math.max(0.2, HZ - 0.75);
+        seed[i * 2] = r01(); seed[i * 2 + 1] = r01();
+        size[i] = 0.026 + Math.pow(r01(), 2.4) * 0.07;
+      }
+      const mg = new THREE.BufferGeometry();
+      mg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      mg.setAttribute('aSeed', new THREE.BufferAttribute(seed, 2));
+      mg.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+      const moteMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: U.uTime, uA: U.uA, uB: U.uB, uPx: U.uPx }, vertexShader: MOTE_VS, fragmentShader: MOTE_FS,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      });
+      const motes = new THREE.Points(mg, moteMat);
+      motes.renderOrder = 2; motes.frustumCulled = false;
+      tank.add(motes);
+    }
+
     // glass panes and the tinted water body just inside them
     const pane = (w, h, x, z, ry, mat, order) => {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat(w, h));
       m.position.set(x, H / 2, z); m.rotation.y = ry; m.renderOrder = order;
       tank.add(m);
     };
-    const glass = (w, h) => new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uA: U.uA, uSize: { value: new THREE.Vector2(w, h) } }, vertexShader: WORLD_VS, fragmentShader: GLASS_FS, ...add });
-    const water = (back) => (w, h) => new THREE.ShaderMaterial({ uniforms: { uA: U.uA, uSize: { value: new THREE.Vector2(w, h) }, uBack: { value: back ? 1 : 0 } }, vertexShader: UV_VS, fragmentShader: WATER_FS, ...add });
+    const glass = (w, h) => new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uA: U.uA, uSize: { value: new THREE.Vector2(w, h) }, uWater: { value: WATER / H } }, vertexShader: WORLD_VS, fragmentShader: GLASS_FS, ...add });
+    const water = (back) => (w, h) => new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uA: U.uA, uB: U.uB, uSize: { value: new THREE.Vector2(w, h) }, uBack: { value: back ? 1 : 0 } }, vertexShader: UV_VS, fragmentShader: WATER_FS, ...add });
     const I = 0.02;
     pane(W - I, H - I, 0, -HZ + I, 0, water(true), 0);
     pane(W - I, H - I, 0, HZ - I, 0, water(false), 0);

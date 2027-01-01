@@ -1015,15 +1015,31 @@ function makeFishMaterial(sp, U, cols, mut, seed) {
   });
 }
 
-function textTexture(text, color) {
+function textTexture(text, color, bubble) {
   const c = document.createElement('canvas');
-  c.width = c.height = 96;
+  c.width = c.height = bubble ? 128 : 96;
   const g = c.getContext('2d');
-  g.font = 'bold 62px "Microsoft YaHei UI", "Segoe UI Symbol", sans-serif';
   g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.shadowColor = color; g.shadowBlur = 12;
-  g.fillStyle = color;
-  g.fillText(text, 48, 50);
+  if (bubble) {
+    // 1.9 the hungry mark is a soft round bubble instead of a bare glowing glyph
+    const cx = 64, cy = 62, r = 44;
+    const bg = g.createRadialGradient(cx, cy - 14, 4, cx, cy, r);
+    bg.addColorStop(0, 'rgba(46,26,6,.86)'); bg.addColorStop(1, 'rgba(14,8,3,.66)');
+    g.fillStyle = bg;
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+    g.shadowColor = color; g.shadowBlur = 12;
+    g.lineWidth = 3.5; g.strokeStyle = color;
+    g.beginPath(); g.arc(cx, cy, r - 2, 0, Math.PI * 2); g.stroke();
+    g.shadowBlur = 6;
+    g.fillStyle = color;
+    g.font = 'bold 52px "Microsoft YaHei UI", "Segoe UI Symbol", sans-serif';
+    g.fillText(text, cx, cy + 3);
+  } else {
+    g.font = 'bold 62px "Microsoft YaHei UI", "Segoe UI Symbol", sans-serif';
+    g.shadowColor = color; g.shadowBlur = 12;
+    g.fillStyle = color;
+    g.fillText(text, 48, 50);
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -1033,7 +1049,7 @@ function textTexture(text, color) {
 export function createFishSystem(scene, U, hooks) {
   const fishes = [];
   const geoCache = new Map();
-  const tex = { hungry: textTexture('饿', '#ffb020'), heart: textTexture('♥', '#ff5fa2'), grow: textTexture('✦', '#7bffb2'), zz: textTexture('Zz', '#bfe6ff'), star: textTexture('★', '#ffe14a'), note: textTexture('♪', '#ffd76a') };
+  const tex = { hungry: textTexture('饿', '#ffb940', true), heart: textTexture('♥', '#ff5fa2'), grow: textTexture('✦', '#7bffb2'), zz: textTexture('Zz', '#bfe6ff'), star: textTexture('★', '#ffe14a'), note: textTexture('♪', '#ffd76a') };
   const _e = new THREE.Euler(), _q = new THREE.Quaternion();
   const schoolCache = {};
   let rescued = 0, mended = 0;      // fish put back in the water / saves whose positions had to be replaced
@@ -1200,6 +1216,7 @@ export function createFishSystem(scene, U, hooks) {
     }
     let sy = f.y + L * (k.upright ? 0.5 : floats(k) ? 0.35 : 0.28) + 0.32;
     if (f.spriteKind === 'zz' && f.spriteT > 0) sy += 0.1 + 0.08 * Math.sin(U.uTime.value * 1.6 + f.seed * 9);   // a sleeping fish breathes out its Zs
+    else if (f.spriteT <= 0 && f.satiety < 25) sy += 0.045 * Math.sin(U.uTime.value * 2.1 + f.seed * 9);        // the hungry bubble bobs a little
     f.sprite.position.set(f.x, sy, f.z);
     const sm = f.sprite.material;
     const want = f.spriteT > 0 ? 0.95 * Math.min(1, f.spriteT * 2) : (f.satiety < 25 ? 0.75 + 0.2 * Math.sin(U.uTime.value * 4 + f.seed * 9) : 0);

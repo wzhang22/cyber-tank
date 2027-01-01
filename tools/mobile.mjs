@@ -245,15 +245,20 @@ const pb0 = await page.evaluate(() => {
   // 先把鱼挪到缸的另一边：泡泡在缸底，要是有鱼正好游在前面，点到鱼就不算戳泡泡了（这是对的，所以测试里让开）
   for (const f of t.fish) { f.x = 3.6; f.y = 4.6; f.z = -1.8; f.gx = 3.6; f.gy = 4.6; f.gz = -1.8; f.retarget = 99; f.act = null; f.target = null; f.greetT = 0; f.cuddleT = 0; }
   const c0 = t.state.coins;
-  const id = t.fx.spawnPop(-1.5, 0.5, 3, t.playCfg);
-  t.play.cluster = { id, total: 3, popped: 0, x: -1.5, z: 0.5 };
-  for (const b of t.fx.pops) {
-    if (b.dead) continue;
-    const s = t.screenOf({ x: b.x, y: b.y, z: b.z, kind: 'fish' });
-    if (s[0] < 30 || s[0] > innerWidth - 30 || s[1] < 110 || s[1] > innerHeight - 150) continue;
-    if (document.elementFromPoint(s[0], s[1]) !== cv) continue;
-    if (t.pickFish(s[0], s[1]) || t.pickDecor(s[0], s[1])) continue;
-    return { c0, sx: s[0], sy: s[1] };
+  // 泡泡的落点和大小是随机的：偶尔一簇恰好落到屏幕边缘或被底部条挡住。
+  // 依次试几处（从前往后各不相同），找到一颗能点到的就行。
+  for (const [cx, cz] of [[-1.5, 0.5], [0, 0.4], [-0.8, -0.3], [0.9, 0.5], [-0.4, 1.0], [0.4, -0.8]]) {
+    t.resetPlay();
+    const id = t.fx.spawnPop(cx, cz, 3, t.playCfg);
+    t.play.cluster = { id, total: 3, popped: 0, x: cx, z: cz };
+    for (const b of t.fx.pops) {
+      if (b.dead) continue;
+      const s = t.screenOf({ x: b.x, y: b.y, z: b.z, kind: 'fish' });
+      if (s[0] < 30 || s[0] > innerWidth - 30 || s[1] < 110 || s[1] > innerHeight - 150) continue;
+      if (document.elementFromPoint(s[0], s[1]) !== cv) continue;
+      if (t.pickFish(s[0], s[1]) || t.pickDecor(s[0], s[1])) continue;
+      return { c0, sx: s[0], sy: s[1] };
+    }
   }
   return { c0, sx: null };
 });
@@ -444,7 +449,7 @@ const set15 = await page.evaluate(() => {
   const vr = v ? v.getBoundingClientRect() : null, ar = about ? about.getBoundingClientRect() : null;
   return { vol: !!v, volW: vr ? vr.width : 0, about: about ? about.textContent : '', aboutW: ar ? ar.right <= innerWidth + 0.5 && ar.left >= -0.5 : false, W: innerWidth };
 });
-check('settings shows the volume slider and the 关于 block on the phone', set15.vol && set15.volW > 40 && /v1\.8/.test(set15.about) && /八音盒/.test(set15.about) && /图鉴/.test(set15.about) && /存档/.test(set15.about) && set15.aboutW, JSON.stringify(set15));
+check('settings shows the volume slider and the 关于 block on the phone', set15.vol && set15.volW > 40 && /v1\.9/.test(set15.about) && /浮游光尘/.test(set15.about) && /八音盒/.test(set15.about) && /图鉴/.test(set15.about) && /存档/.test(set15.about) && set15.aboutW, JSON.stringify(set15));
 await page.evaluate(() => { const v = document.getElementById('setVol'); v.value = '30'; v.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(150);
 const volPhone = await page.evaluate(() => ({ vol: window.__tank.audio().vol, label: document.getElementById('setVolV').textContent }));
