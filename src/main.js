@@ -6,8 +6,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { T, IN, THEMES, MODES, LIMITS, CARE, ECON, BREED, MUTATIONS, rollMutation, LIFE, TRICKS, PLAY, TANKS, setTankTier, CODEX_SETS, APP, SHOW, GADGET, MOOD, SCENES, TREATS, TOYS } from './world.js';
-import { clamp, damp, rnd, pick, uid, TAU } from './util.js';
+import { T, IN, THEMES, MODES, LIMITS, CARE, ECON, BREED, MUTATIONS, rollMutation, LIFE, TRICKS, PLAY, TANKS, setTankTier, CODEX_SETS, APP, SHOW, GADGET, MOOD, SCENES, TREATS, TOYS, LURE, MUSIC, FAV, COMBOS, COMBO } from './world.js';
+import { clamp, damp, rnd, pick, uid, TAU, lerp } from './util.js';
 import { createTank } from './tank.js';
 import { createFishSystem, SPECIES, stageOf, levelOf, sizeOf } from './fish.js';
 import { createDecorSystem, effectText, unlockText, DECOR } from './decor.js';
@@ -64,6 +64,8 @@ function start() {
     treats: {}, treatDay: '',                       // 今天在鱼店买过的小零食
     scene: '',                                      // 生效中的造景共鸣（主题 id，用逗号分隔）
     log: [],                                        // 鱼缸日报：最近发生的小事 { d, tm, s, fid? }
+    combos: [],                                     // 1.8 已发现的装饰组合（COMBOS 的 id）
+    lure: false,                                    // 1.8 逗鱼光点笔是否拿在手里
   };
   const theme = () => THEMES[state.settings.theme] || THEMES.neon;
 
@@ -101,6 +103,8 @@ function start() {
     onGrow(f) { sfx.grow(); grewToast(f); goals.bump('grow'); },          // grew while nobody was feeding
     onBubbles(f) { for (let i = 0; i < 3; i++) fx.bubble(f.x + Math.cos(f.heading) * f.len * 0.5, f.y + 0.04, f.z + Math.sin(f.heading) * f.len * 0.5, rnd(0.02, 0.05)); },
     onToy(f, d, aff) { toyHit(f, d, aff); },                                    // 1.7 鱼和小黄鸭 / 霓虹皮球玩了起来
+    onLure(f, l, aff) { lureHit(f, l, aff); },                                    // 1.8 鱼追到了逗鱼光点
+    onFav(f, d) { logEvent(`${f.name} 最喜欢${d.def.name}了`, f.id); },           // 1.8 心头好：第一次陪它玩
     onLevel(f, from, to) { goals.bump(to === '挚友' ? 'best' : 'level'); },
     onTrick(f, t) { earn(ECON.TRICK_REWARD); toast(`${f.name} 学会了小把戏：${t.name} · +${ECON.TRICK_REWARD} 金币`); sfx.grow(); logEvent(`${f.name} 学会了小把戏「${t.name}」`, f.id); saveSoon(); },
     onBond(a, b) { sfx.grow(); toast(`${a.name} 和 ${b.name} 成了伙伴`); logEvent(`${a.name} 和 ${b.name} 成了伙伴`, a.id); saveSoon(); },
@@ -296,6 +300,7 @@ function start() {
     if (s.kind === 'fish') {
       const lead = s.led ? ` · 跟领航鱼 +${Math.round(CARE.LEADER_BONUS * 100)}%` : '';
       const pack = state.leader === s && s.leadN ? ` · 带 ${s.leadN} 条小鱼 亲密 +${Math.round(s.leadBonus * 100)}%` : '';
+      const favDef = s.fav ? DECOR.find((x) => x.id === s.fav) : null;
       return {
         kind: 'fish', spName: s.sp.name, stage: stageOf(s), sat: s.satiety, aff: s.affection,
         gr: clamp((s.growth / s.sp.growMax) * 100, 0, 100), level: levelOf(s),
@@ -303,6 +308,7 @@ function start() {
         trait: s.trait.name, traitTip: s.trait.tip, gen: s.gen || 1, mut: s.mut ? mutName(s.mut) : '',
         bond: s.partner ? s.partner.name : '', bondLv: s.partner ? Math.min(s.bondLv, s.partner.bondLv) : 0,
         parents: s.gen > 1 && s.parents ? s.parents : null,
+        fav: favDef ? favDef.name : '', favHere: !!(favDef && decorSys.items.some((d) => d.t === favDef.id)),
         lead: state.leader === s, canLead: fishSys.canLead(s),
         trick: s.trick ? ((TRICKS.find((x) => x.id === s.trick) || {}).name || '') : '',
         trickTip: s.trick ? ((TRICKS.find((x) => x.id === s.trick) || {}).tip || '') : `长大成鱼并到「亲近」后学会一个小把戏`,
@@ -310,7 +316,7 @@ function start() {
         petCd: s.petCd, petCdMax: CARE.PET_COOLDOWN, locked: !!s.locked,
       };
     }
-    return { kind: 'decor', buff: `${s.def.effect ? `${effectText(s.def.effect)} · 影响 ${decorReach(s)} 条鱼` : ''}${s.def.surface ? ' · 只漂在水面' : ''}${s.def.id === 'duck' ? ' · 鱼会来找它玩' : s.def.id === 'ball' ? ' · 鱼会追着顶球' : ''}${s.def.unlock ? ` · ${unlockText(s.def.unlock)}` : ''}`, price: decorRefund(s) };
+    return { kind: 'decor', buff: `${s.def.effect ? `${effectText(s.def.effect)} · 影响 ${decorReach(s)} 条鱼` : ''}${s.def.surface ? ' · 只漂在水面' : ''}${s.def.id === 'duck' ? ' · 鱼会来找它玩' : s.def.id === 'ball' ? ' · 鱼会追着顶球' : s.def.id === 'music' ? ' · 点一下会奏一段旋律' : ''}${s.def.unlock ? ` · ${unlockText(s.def.unlock)}` : ''}`, price: decorRefund(s) };
   }
   function stats() {
     const fs = fishSys.fishes;
@@ -383,7 +389,7 @@ function start() {
     for (const e of state.log) { if (!byDay.has(e.d)) byDay.set(e.d, []); byDay.get(e.d).push(e); }
     const days = [...byDay.keys()].sort().reverse().slice(0, 5).map((d) => ({ d, items: byDay.get(d).slice().reverse() }));
     const bios = fishSys.fishes.map((f) => ({
-      id: f.id, name: f.name, color: f.cols[0],
+      id: f.id, name: f.name, color: f.cols[0], fav: f.fav ? decorName(f.fav) : '',
       lines: state.log.filter((e) => e.fid === f.id).slice(-6).reverse().map((e) => `${e.d.slice(5)} ${e.tm} · ${e.s}`),
     }));
     return { today: dayStr(), days, bios, total: state.log.length };
@@ -614,13 +620,16 @@ function start() {
   // group (one rarity of fish, all decorations, all mutations, everything) pays a set reward.
   const spHint = (s) => s.rarity === 0 ? '普通鱼种：在「放鱼」的鱼种列表里就能直接买到'
     : s.rarity === 1 ? '稀有鱼种：只出现在鱼店的今日特供里' : '史诗鱼种：鱼店今日特供里偶尔会出现';
+  const decorName = (id) => (DECOR.find((x) => x.id === id) || {}).name || id;
   const codexData = () => {
     const sp = SPECIES.map((s) => ({ id: s.id, name: s.name, tip: s.tip, rarity: s.rarity, got: !!state.codex.sp[s.id], img: codexArt.get('sp:' + s.id) || '', hint: spHint(s) }));
     const decor = DECOR.map((d) => ({ id: d.id, name: d.name, tip: d.tip, rarity: d.rarity || 0, got: !!state.codex.decor[d.id], color: d.palette[0], hint: '全部装饰都能在「装饰」的列表里直接买到' }));
     const mut = MUTATIONS.map((m) => ({ id: m.id, name: m.name, tip: m.tip, rarity: m.rarity || 0, got: !!state.codex.mut[m.id], img: codexArt.get('mut:' + m.id) || '', hint: `小鱼孵化时有 ${Math.round(ECON.HATCH_MUTATION * 100)}% 概率变异；鱼店今日特供也可能是变异个体` }));
-    const members = (s) => s.kind === 'all' ? [...sp, ...decor, ...mut] : s.kind === 'sp' ? sp.filter((x) => x.rarity === s.rarity) : s.kind === 'decor' ? decor : mut;
+    // 1.8 装饰组合：两张装饰摆在一起才会触发的小彩蛋，发现过就记进图鉴
+    const combo = COMBOS.map((c) => ({ id: c.id, name: c.name, tip: c.tip, rarity: -1, got: state.combos.includes(c.id), color: c.color, hint: `把${decorName(c.a)}和${decorName(c.b)}摆在 ${c.r} 个单位以内` }));
+    const members = (s) => s.kind === 'all' ? [...sp, ...decor, ...mut, ...combo] : s.kind === 'sp' ? sp.filter((x) => x.rarity === s.rarity) : s.kind === 'decor' ? decor : s.kind === 'combo' ? combo : mut;
     const sets = CODEX_SETS.map((s) => { const m = members(s); return { id: s.id, kind: s.kind, rarity: s.rarity, name: s.name, reward: s.reward, got: m.filter((x) => x.got).length, total: m.length, done: !!state.codexSets[s.id] }; });
-    return { sp, decor, mut, sets };
+    return { sp, decor, mut, combo, sets };
   };
   // pays any newly completed set once; returns the sets that were just completed
   function checkCodexSets() {
@@ -778,6 +787,7 @@ function start() {
 
   // ── actions
   function setMode(m) {
+    if (state.lure && m !== 'view' && m !== 'play') setLure(false, true);     // 切到别的模式时把光点笔放下
     state.mode = m;
     ui.setMode(m);
     if (m === 'fish' || m === 'decor') refreshCounts();
@@ -844,6 +854,7 @@ function start() {
     sfx.decor();
     select(it);
     refreshBuffs();
+    refreshCombos();
     discover('decor', def.id);
     goals.bump('decor');
     saveSoon();
@@ -855,6 +866,7 @@ function start() {
     if (state.sel === it) select(null);
     sfx.remove();
     refreshBuffs();
+    refreshCombos();
     saveSoon();
   }
   function sellDecor(it) {
@@ -890,7 +902,7 @@ function start() {
     settings: { ...state.settings }, goals: goals.serialize(),
     coins: state.coins, codex: state.codex, offers: state.offers, offerDay: state.offerDay, tank: state.tank,
     codexSets: state.codexSets, guideDone: state.guideDone, buyback: state.buyback,
-    treats: state.treats, treatDay: state.treatDay, log: state.log,
+    treats: state.treats, treatDay: state.treatDay, log: state.log, combos: state.combos,
   });
   const save = (keepBackup) => writeSave(snapshot(), { keepBackup: !!keepBackup });
   const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(save, 1200); };
@@ -965,6 +977,8 @@ function start() {
       ? data.log.filter((e) => e && typeof e.s === 'string' && typeof e.d === 'string').slice(-120)
         .map((e) => ({ d: e.d.slice(0, 10), tm: String(e.tm || '').slice(0, 5), s: e.s.slice(0, 60), fid: typeof e.fid === 'string' ? e.fid : undefined }))
       : [];
+    // 1.8：已发现的装饰组合（旧存档没有就按空处理）
+    state.combos = Array.isArray(data.combos) ? [...new Set(data.combos.filter((id) => COMBOS.some((c) => c.id === id)))] : [];
   }
   // whatever the tank already holds counts as seen, so an old save does not open with an empty codex
   function backfillCodex() {
@@ -986,7 +1000,7 @@ function start() {
     Object.assign(state.settings, data.settings || {});
     goals.load(data.goals);
     backfillCodex(); rollOffers(); checkCodexSets();
-    applySettings(); refreshCounts(); refreshBuffs(); syncPanels();
+    applySettings(); refreshCounts(); refreshBuffs(); refreshCombos(false); syncPanels();
   }
   // a fresh tank: nothing in it but one free fry and enough coins for a first decoration
   function newGame() {
@@ -1000,6 +1014,7 @@ function start() {
     state.codexSets = {}; state.guideDone = false; state.buyback = null;
     state.offers = []; state.offerDay = '';
     state.treats = {}; state.treatDay = ''; state.log = []; state.scene = '';
+    state.combos = []; setLure(false, true);
     const f = fishSys.add('neon', { x: 0, y: 2.6, z: 0, gr: 0, sat: 80, aff: 0, instant: true });
     state.codex.sp.neon = 1;
     rollOffers();
@@ -1184,6 +1199,7 @@ function start() {
       else if (cur.id === 'codex') ui.openCodex();
     },
     photo: () => togglePhoto(),
+    lure: () => { setLure(!state.lure); },
     photoExit: () => setPhoto(false),
     photoSnap: () => photoSnap(),
     shotSave: () => saveShot(),
@@ -1199,6 +1215,7 @@ function start() {
         spGot: cx.sp.filter((x) => x.got).length, spTotal: cx.sp.length,
         decorGot: cx.decor.filter((x) => x.got).length, decorTotal: cx.decor.length,
         mutGot: cx.mut.filter((x) => x.got).length, mutTotal: cx.mut.length,
+        comboGot: cx.combo.filter((x) => x.got).length, comboTotal: cx.combo.length,
       };
     },
   });
@@ -1224,7 +1241,8 @@ function start() {
   function updateCursor(x, y) {
     const f = pickFish(x, y), d = f ? null : pickDecor(x, y);
     let c = 'grab';
-    if (state.mode === 'feed') c = 'crosshair';
+    if (state.lure && (state.mode === 'view' || state.mode === 'play')) c = 'crosshair';
+    else if (state.mode === 'feed') c = 'crosshair';
     else if (state.mode === 'fish') c = 'copy';
     else if (state.mode === 'decor') c = d ? 'move' : 'copy';
     else if (f || d) c = 'pointer';
@@ -1241,7 +1259,7 @@ function start() {
     return _v.copy(tankEntry(ray));
   }
   function updateAttractor() {
-    if (state.photo || state.mode !== 'play' || !pointer.over) { attractor.active = false; return; }
+    if (state.photo || state.mode !== 'play' || !pointer.over || state.lure) { attractor.active = false; return; }
     const p = midUnderPointer();
     attractor.x = clamp(p.x, -IN.X, IN.X); attractor.y = clamp(p.y, IN.Y0 + 0.3, IN.Y1); attractor.z = clamp(p.z, -IN.Z, IN.Z);
     attractor.active = true;
@@ -1249,7 +1267,7 @@ function start() {
   // 跟手: a mouse pointer that rests over the tank draws the fish that like you over to it
   function updateIdle(dt) {
     pointer.still = pointer.over && pointer.mouse && !pointer.down ? pointer.still + dt : 0;
-    const on = !state.photo && pointer.still > LIFE.IDLE_STILL && !ui.dlgOpen() && !ui.helpOpen() && state.mode !== 'fish' && state.mode !== 'decor';
+    const on = !state.photo && !state.lure && pointer.still > LIFE.IDLE_STILL && !ui.dlgOpen() && !ui.helpOpen() && state.mode !== 'fish' && state.mode !== 'decor';
     idle.active = on;
     if (!on) return;
     const p = midUnderPointer();
@@ -1290,7 +1308,8 @@ function start() {
     for (const b of fx.pops) b.dead = true;
     for (const g of fx.digs) g.dead = true;
     resetShow(); resetMoods();
-    duckLogAt = -999; ballLogAt = -999; toyFxAt = -999;
+    duckLogAt = -999; ballLogAt = -999; toyFxAt = -999; comboQuackAt = -999; lureLogAt = -999;
+    comboState.clear();
   }
   // 亮泡泡 / 缸底闪光点只由对应的装饰解锁：气泡柱、全息珊瑚、量子传送门会冒亮泡泡；
   // 沉没宝箱、遗迹石柱、电路石板让缸底闪光。它们都出现在那件装饰旁边。
@@ -1331,7 +1350,7 @@ function start() {
     }
   }
   // ── 1.7 玩具：小黄鸭漂在水面、霓虹皮球在缸底滚；鱼会自己找它们玩，点一下也有反应
-  let duckLogAt = -999, ballLogAt = -999, toyFxAt = -999;
+  let duckLogAt = -999, ballLogAt = -999, toyFxAt = -999, comboQuackAt = -999;
   // 给皮球一个初速度（会被 clamp，滚起来不会飞出缸）
   function kickBall(d, vx, vz) {
     if (!d || d.def.id !== 'ball') return;
@@ -1367,6 +1386,17 @@ function start() {
       if (aff > 0) {
         fishSys.cheer(d.x, 0.6, d.z, 1.3, aff);                  // 追着球顶的鱼都算在内（长身鱼绕的圈更大）
         if (state.time - ballLogAt > TOYS.TOY_LOG_GAP) { ballLogAt = state.time; logEvent('鱼把霓虹皮球顶得滚来滚去', f.id); }
+        // 1.8 组合「鸭鸭顶球」：皮球被顶到小黄鸭边上时，小黄鸭跟着嘎嘎叫（COMBOS 里 duckball 的即时小彩蛋）
+        if (state.time - comboQuackAt > 4) {
+          const duck = decorSys.items.find((o) => o.def.id === 'duck' && Math.hypot(o.x - d.x, o.z - d.z) <= 2.6);
+          if (duck) {
+            comboQuackAt = state.time;
+            duck.wigT = 1;
+            tank.ripple(duck.x, duck.z, 0.6);
+            fx.ring(duck.x, T.WATER + 0.02, duck.z, '#ffd23f', duck.r * 2.4, true, 0.6);
+            sfx.quack();
+          }
+        }
       }
     }
   }
@@ -1431,6 +1461,183 @@ function start() {
       }
     }
   }
+  // ── 1.8 装饰组合：两件指定的装饰摆得够近（COMBOS 里的 r）就会触发的小彩蛋。
+  // 只影响画面与图鉴收集，不改任何数值；计时全部是确定性的（不用随机数）。
+  const comboState = new Map();                       // 组合 id -> { next, at, n }
+  const decorOf = (id) => decorSys.items.filter((d) => d.def.id === id);
+  // 缸里摆成了这个组合的每一对 [a, b]
+  function comboPairs(cb) {
+    const as = decorOf(cb.a), bs = decorOf(cb.b), out = [];
+    for (const a of as) for (const b of bs) if (a !== b && Math.hypot(a.x - b.x, a.z - b.z) <= cb.r) out.push([a, b]);
+    return out;
+  }
+  const activeCombos = () => COMBOS.map((cb) => ({ cb, pairs: comboPairs(cb) })).filter((x) => x.pairs.length);
+  // 重新检查哪些组合生效：第一次生效的把发现记进图鉴 / 存档，不再生效的组合停掉它的计时
+  function refreshCombos(announce) {
+    const say = announce !== false, now = state.time, fresh = [];
+    COMBOS.forEach((cb, i) => {
+      if (!comboPairs(cb).length) { comboState.delete(cb.id); return; }
+      if (!comboState.has(cb.id)) {
+        // 第一次触发的计时按序号错开（确定性的），几个组合不会齐刷刷同时冒出来
+        const span = COMBO.EVERY[1] - COMBO.EVERY[0];
+        comboState.set(cb.id, { next: now + COMBO.EVERY[0] + ((i * 0.37 + 0.13) % 1) * span, at: -999, n: 0 });
+      }
+      if (!state.combos.includes(cb.id)) { state.combos.push(cb.id); fresh.push(cb); }
+    });
+    if (!fresh.length) return;
+    if (ui) ui.setCodex(codexData());
+    const sets = checkCodexSets();
+    if (say) {
+      const cb = fresh[fresh.length - 1];
+      const extra = sets.length ? ` · 集齐「装饰组合集齐」+${sets.reduce((n, s) => n + s.reward, 0)} 金币` : '';
+      toast(`发现装饰组合：${cb.name}${extra}`, sets.length ? 3400 : 2800);
+      if (sets.length) sfx.fanfare(); else sfx.grow();
+      logEvent(`发现了装饰组合「${cb.name}」`);
+    }
+    saveSoon();
+  }
+  // 组合彩蛋的画面：按 fx 类型在小两口中间 / 各自的装饰上放一小段光效（偏移全部用正弦，不消耗随机数）
+  function comboBurst(cb, a, b) {
+    const mx = (a.x + b.x) * 0.5, mz = (a.z + b.z) * 0.5, c = cb.color, t = state.time;
+    if (cb.fx === 'quack') {
+      const duck = a.def.id === 'duck' ? a : b;
+      duck.wigT = 1;
+      tank.ripple(duck.x, duck.z, 0.55);
+      fx.ring(duck.x, T.WATER + 0.02, duck.z, c, duck.r * 2.6, true, 0.7);
+      sfx.quack();
+    } else if (cb.fx === 'bubble') {
+      fx.ring(mx, 0.08, mz, c, 1.9, true, 0.9);
+      for (let i = 0; i < 6; i++) {
+        const k = i / 6;
+        fx.bubble(mx + Math.sin(t * 0.9 + k * TAU) * 0.7, 0.25 + k * 0.35, mz + Math.cos(t * 0.7 + k * TAU) * 0.55, 0.03 + 0.02 * ((i * 0.37) % 1));
+      }
+    } else if (cb.fx === 'gold') {
+      const tr = a.def.id === 'treasure' ? a : b;
+      fx.ring(mx, 0.07, mz, c, 2.1, true, 0.9);
+      fx.burst(tr.x, 0.45, tr.z, c, 12, 0.9, 0.1);
+      sfx.coin();
+    } else if (cb.fx === 'beam') {
+      const u = a.def.id === 'ufo' ? a : b, p = u === a ? b : a;
+      for (let i = 0; i < 5; i++) {
+        const k = (i + 0.5) / 5;
+        fx.ring(lerp(u.x, p.x, k), lerp(0.12, p.h * 0.55, k), lerp(u.z, p.z, k), c, 0.55 + 0.25 * Math.sin(t * 3 + i), false, 0.55);
+      }
+      fx.burst(p.x, p.h * 0.5, p.z, c, 10, 0.8, 0.1);
+      sfx.grow();
+    } else if (cb.fx === 'pearl') {
+      fx.burst(mx, 0.5, mz, c, 12, 0.9, 0.11);
+      fx.ring(mx, 0.45, mz, '#fff3b0', 1.6, false, 0.8);
+      for (let i = 0; i < 3; i++) fx.bubble(mx + Math.sin(t + i * 2.1) * 0.35, 0.35, mz + Math.cos(t + i * 2.1) * 0.3, 0.03 + i * 0.008);
+      sfx.pop();
+    } else if (cb.fx === 'blink') {
+      const sv = a.def.id === 'server' ? a : b, lb = sv === a ? b : a;
+      fx.ring(sv.x, sv.h * 0.6, sv.z, c, sv.r * 2.6, false, 0.6);
+      fx.ring(lb.x, lb.h * 0.5, lb.z, c, lb.r * 2.2, false, 0.6);
+      fx.burst(mx, 0.6, mz, c, 10, 0.8, 0.09);
+      sfx.click();
+    } else if (cb.fx === 'rune') {
+      const s = a.def.id === 'crystal' ? a : b;
+      fx.ring(s.x, 0.08, s.z, c, s.r * 3.2, true, 0.9);
+      fx.ring(mx, 0.45, mz, c, 1.5, false, 0.8);
+      fx.burst(s.x, s.h * 0.55, s.z, c, 12, 0.9, 0.1);
+      sfx.grow();
+    } else {                                           // stage：霓虹拱门 + 八音盒
+      const arch = a.def.id === 'arch' ? a : b, mus = arch === a ? b : a;
+      fx.ring(arch.x, arch.h * 0.55, arch.z, c, arch.r * 2.5, false, 0.8);
+      fx.ring(mus.x, mus.h * 0.5, mus.z, '#ffd23f', mus.r * 2.4, true, 0.8);
+      fx.burst(arch.x, arch.h * 0.55, arch.z, c, 10, 0.8, 0.1);
+      sfx.click();
+    }
+  }
+  // 每帧看一遍生效中的组合：到点了就在原地放一次小彩蛋（间隔在 EVERY 之间按次数循环，确定性）
+  function updateCombos() {
+    if (!comboState.size) return;
+    const now = state.time, span = COMBO.EVERY[1] - COMBO.EVERY[0];
+    for (const cb of COMBOS) {
+      const st = comboState.get(cb.id);
+      if (!st || now < st.next) continue;
+      const pairs = comboPairs(cb);
+      if (!pairs.length) { comboState.delete(cb.id); continue; }
+      st.n = (st.n + 1) % 3;
+      st.next = now + COMBO.EVERY[0] + (st.n / 3) * span;
+      st.at = now;
+      comboBurst(cb, pairs[0][0], pairs[0][1]);
+    }
+  }
+
+  // ── 1.8 逗鱼光点笔：观赏 / 逗鱼里拿起笔，在缸里按住拖动一粒亮光点，鱼会追着它打转（只增不减）
+  let lureLogAt = -999, lureSfxAt = -999;
+  const lure = { active: false, hold: false, x: 0, y: 2.2, z: 0, tx: 0, ty: 2.2, tz: 0, until: 0, trailAt: 0 };
+  const lureMesh = new THREE.Group();
+  {
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.075, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color('#fff6b0').multiplyScalar(2.2) }));
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffe25a, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false }));
+    lureMesh.add(core, halo);
+  }
+  lureMesh.visible = false;
+  scene.add(lureMesh);
+  let lureDrag = false;
+  // 屏幕上的点投到缸里（和敲缸 / 跟手同一套算法：相机正前方那层水中间），再夹回鱼缸范围内
+  function lurePointAt(px, py) {
+    const ray = rayAt(px, py);
+    const nx = Math.sin(cam.az), nz = Math.cos(cam.az);
+    const denom = ray.direction.x * nx + ray.direction.z * nz;
+    if (denom < -1e-4) _v.copy(ray.origin).addScaledVector(ray.direction, Math.max(0, -(ray.origin.x * nx + ray.origin.z * nz) / denom));
+    else _v.copy(tankEntry(ray));
+    lure.tx = clamp(_v.x, -IN.X, IN.X); lure.ty = clamp(_v.y, IN.Y0 + 0.35, IN.Y1); lure.tz = clamp(_v.z, -IN.Z, IN.Z);
+  }
+  // 光点笔落下 / 拖动：光点亮起来；松手后再多亮 LINGER 秒，让附近的鱼追过来
+  function lureStart(px, py) {
+    lurePointAt(px, py);
+    if (!lure.active) { lure.x = lure.tx; lure.y = lure.ty; lure.z = lure.tz; }
+    lure.active = true; lure.hold = true; lure.until = state.time + LURE.LINGER;
+  }
+  function lureRelease() {
+    lure.hold = false;
+    if (lure.active) lure.until = state.time + LURE.LINGER;
+  }
+  // 拿起 / 放下光点笔：只在观赏和逗鱼里有用，别的时候拿着反而挡手
+  function setLure(on, silent) {
+    on = !!on;
+    if (on && state.mode !== 'view' && state.mode !== 'play') setMode('view');
+    const changed = state.lure !== on;
+    state.lure = on;
+    if (ui && ui.setLure) ui.setLure(on);
+    if (!on) {
+      lure.hold = false; lure.active = false; lure.until = 0; lureDrag = false;
+      lureMesh.visible = false;
+    }
+    if (changed && !silent) {
+      sfx.click();
+      toast(on ? (IS_TOUCH ? '光点笔拿好了：在缸里按住拖动，鱼会追着光点游' : '光点笔拿好了：在缸里按住拖动，再按 L 放下') : '光点笔收起来了', 2400);
+    }
+  }
+  // 鱼追到光点「扑」了一下：一点光屑和一圈小光环；第一次追到（还有亲密可加）时附近的鱼一起开心
+  function lureHit(f, l, aff) {
+    fx.ring(l.x, l.y, l.z, '#ffe25a', 0.42, false, 0.45);
+    fx.burst(l.x, l.y, l.z, '#fff1a8', 6, 0.5, 0.08);
+    if (state.time - lureSfxAt > 0.18) { lureSfxAt = state.time; sfx.pop(); }
+    if (aff > 0) {
+      fishSys.cheer(l.x, l.y, l.z, 1.3, aff);
+      if (state.time - lureLogAt > LURE.LOG_GAP) { lureLogAt = state.time; logEvent('有鱼追着光点玩了起来', f.id); }
+    }
+  }
+  // 光点的每帧动画：按住时一直亮着，光点跟着指尖慢慢飘过去，一呼一吸地闪，拖动时拖出细碎光屑
+  function updateLure(dt) {
+    if (!lure.active) { lureMesh.visible = false; return; }
+    if (lure.hold) lure.until = state.time + LURE.LINGER;
+    if (state.time >= lure.until) { lure.active = false; lure.hold = false; lureMesh.visible = false; return; }
+    const k = 1 - Math.exp(-dt * 14);
+    lure.x += (lure.tx - lure.x) * k; lure.y += (lure.ty - lure.y) * k; lure.z += (lure.tz - lure.z) * k;
+    lureMesh.visible = true;
+    lureMesh.position.set(lure.x, lure.y, lure.z);
+    lureMesh.scale.setScalar(0.85 + 0.3 * Math.sin(state.time * 6.2));
+    if (lure.hold && state.time - lure.trailAt > 0.12) {
+      lure.trailAt = state.time;
+      fx.burst(lure.x, lure.y, lure.z, '#ffe25a', 2, 0.35, 0.05);
+    }
+  }
+
   // 点空白水面「敲缸」：一圈涟漪加几个小气泡，亲近的鱼会游过来看看是谁在敲
   function pokeAt(px, py) {
     const ray = rayAt(px, py);
@@ -1521,9 +1728,15 @@ function start() {
     else if (f.trait.id === 'clingy') opts.push('你来啦，真好');
     else if (f.trait.id === 'lively') opts.push('来追我呀！');
     if (stageOf(f) !== '成鱼') opts.push('我要快快长大');
-    const toy = f.act && f.act.type === 'decor' ? f.act.d : null;          // 1.7 正在和小黄鸭 / 皮球玩的时候
+    const toy = f.act && f.act.type === 'decor' ? f.act.d : null;          // 1.7 正在和小黄鸭 / 皮球 / 八音盒玩的时候
+    if (f.act && f.act.type === 'lure') opts.push('光点别跑！', '追到光点啦！');           // 1.8 追着逗鱼光点
     if (toy && toy.def.id === 'duck') opts.push('小黄鸭在等我呢', '嘎嘎，一起玩呀');
     else if (toy && toy.def.id === 'ball') opts.push('皮球滚过来啦', '看我把球顶过去');
+    else if (toy && toy.def.id === 'music') opts.push('八音盒响啦，一起摇呀摇', '跟着旋律转圈圈');
+    if (f.fav) {                                                           // 1.8 心头好
+      const fd = DECOR.find((x) => x.id === f.fav);
+      if (fd && decorSys.items.some((d) => d.t === f.fav)) opts.push(`最喜欢${fd.name}了`, `等会儿去找${fd.name}玩`);
+    }
     opts.push('今天的灯好漂亮', '谢谢你来看我', '水里暖暖的', '慢慢游呀游', '有点想吐泡泡', '玻璃外面好安静', '游来游去真舒服', '这里的水真清');
     return pickMoodLine(opts);
   }
@@ -1639,6 +1852,13 @@ function start() {
       fishSys.cheer(it.x, 0.5, it.z, GADGET.CHEER_R, GADGET.CHEER_AFF);
       sfx.boing();
       toast('皮球弹开啦！', 1600);
+    } else if (id === 'music') {                      // 1.8 八音盒：奏一小段旋律，附近的鱼凑过来跟着摇摆
+      it.playUntil = state.time + MUSIC.SECS;
+      fx.ring(it.x, 0.08, it.z, c, r * 2.6, true, 0.8);
+      fx.burst(it.x, h * 0.6, it.z, c, 12, 0.9, 0.1);
+      const n = fishSys.cheer(it.x, 0.8, it.z, GADGET.CHEER_R, GADGET.CHEER_AFF);
+      sfx.musicBox();
+      toast(n ? `八音盒：叮叮咚咚～${n} 条鱼跟着摇摆` : '八音盒：叮叮咚咚～', 2200);
     } else {                                           // kelp / slab / ruin：一圈光环和几点光屑
       fx.ring(it.x, 0.07, it.z, c, r * 2.6, true, 0.8); fx.burst(it.x, h * 0.45, it.z, c, 10, 0.8, 0.1);
       sfx.click();
@@ -1656,11 +1876,20 @@ function start() {
     if (touches.size >= 2) {                        // second finger: this gesture is a pinch
       pinch = { d: pinchDist() };
       orbit.active = false; dragDecor = null; pointer.down = false;
+      if (lureDrag) { lureDrag = false; lureRelease(); }
       return;
     }
     pointer.x = pointer.lx = e.clientX; pointer.y = pointer.ly = e.clientY;
     if (state.photo) {                              // 留影里只转镜头：不选鱼、不投喂、不敲缸
       pointer.down = true; pointer.moved = 0; orbit.active = true;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      return;
+    }
+    // 1.8 拿着光点笔：在观赏 / 逗鱼里按住拖动就是逗鱼，不选鱼、不敲缸、不转镜头
+    if (state.lure && (state.mode === 'view' || state.mode === 'play')) {
+      downFish = null; downDecor = null;
+      lureDrag = true; pointer.down = true; pointer.moved = 0; orbit.active = false;
+      lureStart(e.clientX, e.clientY);
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       return;
     }
@@ -1699,6 +1928,7 @@ function start() {
     if (pointer.down) {
       pointer.moved += Math.abs(dx) + Math.abs(dy);
       if (orbit.active) { cam.tAz = clamp(cam.tAz - dx * 0.006, -1.3, 1.3); cam.tEl = clamp(cam.tEl + dy * 0.005, -0.1, 0.8); }
+      else if (lureDrag) lureStart(e.clientX, e.clientY);
       else if (state.mode === 'feed') {
         const d = pointer.drop;
         if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 46 || performance.now() - d.t > 280) dropAt(e.clientX, e.clientY, 2);
@@ -1715,6 +1945,7 @@ function start() {
     if (!pointer.down) return;
     pointer.down = false;
     if (state.photo) { orbit.active = false; dragDecor = null; return; }
+    if (lureDrag) { lureDrag = false; lureRelease(); orbit.active = false; dragDecor = null; return; }
     const click = pointer.moved < 6;
     if (e.button === 0 && click) {
       if (state.mode === 'fish') placeFishAt(e.clientX, e.clientY);
@@ -1722,13 +1953,14 @@ function start() {
       else if ((state.mode === 'view' || state.mode === 'play') && downDecor) { if (state.mode === 'play') select(downDecor); gadget(downDecor); }
       else if ((state.mode === 'view' || state.mode === 'play') && !downFish && !downDecor) { select(null); pokeAt(e.clientX, e.clientY); }
     }
-    if (dragDecor) { saveSoon(); refreshBuffs(); }
+    if (dragDecor) { saveSoon(); refreshBuffs(); refreshCombos(); }
     orbit.active = false; dragDecor = null;
   });
   window.addEventListener('pointercancel', (e) => {    // the system took the gesture away
     touches.delete(e.pointerId);
     if (touches.size < 2) pinch = null;
     pointer.down = false; orbit.active = false; dragDecor = null;
+    if (lureDrag) { lureDrag = false; lureRelease(); }
   });
   canvas.addEventListener('dblclick', (e) => { if (state.photo || (!pickFish(e.clientX, e.clientY) && !pickDecor(e.clientX, e.clientY))) resetView(); });
   canvas.addEventListener('wheel', (e) => {
@@ -1750,6 +1982,7 @@ function start() {
     else if (e.code === 'KeyF') randomFeed();
     else if (e.code === 'KeyH') { if (!ui.dlgOpen()) { state.clean = !state.clean; ui.setClean(state.clean); } }
     else if (e.code === 'KeyR') resetView();
+    else if (e.code === 'KeyL') setLure(!state.lure);
     else if (e.code === 'Escape') {
       if (ui.dlgOpen()) ui.closeDlg();
       else if (ui.cxBigOpen()) ui.closeCxBig();
@@ -1803,6 +2036,7 @@ function start() {
   ui.setMode(state.mode);
   refreshCounts();
   refreshBuffs();
+  refreshCombos(false);
   syncPanels();
   if (bootSets.length) { toast(`图鉴集齐奖励 +${bootSets.reduce((n, s) => n + s.reward, 0)} 金币`, 3200); sfx.fanfare(); }
   if (!TEST && fishSys.mended()) toast(`有 ${fishSys.mended()} 条鱼的位置数据丢失了，已经重新放回水里`);
@@ -1811,7 +2045,7 @@ function start() {
   setTimeout(warmCodexArt, TEST ? 60 : 900);       // 图鉴缩略图在后台一张张画出来，不挡开场
 
   // ── main loop
-  const env = { food: fx.food, decor: decorSys.items, attractor, idle, poke, chasers: 0, camera };
+  const env = { food: fx.food, decor: decorSys.items, attractor, idle, poke, lure, chasers: 0, camera };
   let last = performance.now(), uiT = 0, autoT = 0, saveT = 0, slowT = 0, hiddenAt = 0;
   const rosterRows = () => fishSys.fishes.map((f) => ({
     id: f.id, name: f.name, spName: f.sp.name, color: f.cols[0], level: levelOf(f),
@@ -1838,6 +2072,8 @@ function start() {
     updatePlay(dt);
     updateShow(dt);
     updateSceneTint(dt);
+    updateCombos();
+    updateLure(dt);
     env.leader = state.leader;
     fx.update(dt, state.time, env);
     fishSys.update(dt, state.time, env);
@@ -1856,6 +2092,7 @@ function start() {
     if (slowT > 1) {
       slowT = 0;
       refreshBuffs();
+      refreshCombos();
       if (state.leader && (!fishSys.fishes.includes(state.leader) || !fishSys.canLead(state.leader))) state.leader = null;
       if (rollOffers()) ui.setShop(shopData());                     // a new day: new specials
       if (!fishSys.fishes.length && !fishSys.eggs.length && state.coins < cheapestFish()) {
@@ -1914,6 +2151,11 @@ function start() {
     sellPrice, decorRefund, buyOffer, rollOffers, discover, codexData, shopData, earn, rollMutation,
     buyBack, msToReset, checkCodexSets,
     buyTreat, treats: TREATS, scenes: SCENES, diaryData, logEvent, sceneList, gadget, startShow, toyCfg: TOYS, kickBall,
+    lure, lureCfg: LURE, setLure, lureStart: (x, y) => { lure.hold = true; lureStart(x, y); }, lureRelease, lureDrag: () => lureDrag,
+    musicCfg: MUSIC, favCfg: FAV, combos: COMBOS, comboCfg: COMBO,
+    comboActive: () => activeCombos().map((x) => x.cb.id), refreshCombos: () => refreshCombos(false),
+    comboState: () => [...comboState.entries()].map(([id, s]) => ({ id, next: s.next, at: s.at, n: s.n })),
+    comboBurst: (id) => { const cb = COMBOS.find((c) => c.id === id); const ps = cb ? comboPairs(cb) : []; if (ps.length) comboBurst(cb, ps[0][0], ps[0][1]); return ps.length; },
     showInfo: () => ({ until: show.until, cd: show.cd, calls: show.calls, x: show.x, z: show.z }),
     moodLine, mood: (f) => { f = f || fishSys.fishes[0]; return f ? moodNow(f) : ''; },
     moodCfg: MOOD, moodWait: () => moodNext,

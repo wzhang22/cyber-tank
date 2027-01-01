@@ -19,7 +19,8 @@ const ICON = {
   decor: '<svg viewBox="0 0 24 24"><path d="M12 2l6 7.5L12 22 6 9.5z"/><path d="M6 9.5h12M12 2v20"/></svg>',
   play: '<svg viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/></svg>',
 };
-const GLYPH = { kelp: '♣', coral: '✿', crystal: '◆', server: '▤', slab: '▮', vent: '◎', arch: '∩', shell: '◐', ruin: '▦', treasure: '▣', ufo: '◉', portal: '◯', duck: '🦆', ball: '⬤' };
+const GLYPH = { kelp: '♣', coral: '✿', crystal: '◆', server: '▤', slab: '▮', vent: '◎', arch: '∩', shell: '◐', ruin: '▦', treasure: '▣', ufo: '◉', portal: '◯', duck: '🦆', ball: '⬤', music: '♪',
+  duckball: '🦆', bubblekelp: '❀', goldruin: '✧', beamgate: '⌁', holoshell: '❍', serverlab: '▤', crystalruin: '✸', archmusic: '♫' };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function createUI(cb) {
@@ -48,7 +49,7 @@ export function createUI(cb) {
     } else if (mode === 'decor') {
       const sc = cb.scenes ? cb.scenes() : [];
       const scenesHtml = sc.length ? `<div class="scenes">${sc.map((s) => `<div class="sc${s.on ? ' on' : ''}" style="--c:${esc(s.color)}" title="${esc(s.tip)}"><i></i><b>${esc(s.name)}</b><em>${s.count}/${s.need}</em><small>${esc(s.tip)}</small></div>`).join('')}</div>` : '';
-      el.innerHTML = '<h4>选择装饰</h4>' + DECOR.map((d) => `<button class="pick${d.id === pickDecor ? ' on' : ''}${coins < d.price ? ' poor' : ''}" data-decor="${d.id}"><i class="sw" style="background:${d.palette[0]}">${GLYPH[d.id] || '◇'}</i><span class="tx"><b>${d.name}</b><small>${d.tip}</small><small class="fx">${effectText(d.effect)}${d.surface ? ' · 只漂在水面' : ''}${d.unlock ? ` · ${unlockText(d.unlock)}` : ''}</small></span><span class="coin">${d.price}</span></button>`).join('') + scenesHtml;
+      el.innerHTML = '<h4>选择装饰</h4>' + DECOR.map((d) => `<button class="pick${d.id === pickDecor ? ' on' : ''}${coins < d.price ? ' poor' : ''}" data-decor="${d.id}"><i class="sw" style="background:${d.palette[0]}">${GLYPH[d.id] || '◇'}</i><span class="tx"><b>${d.name}</b><small>${d.tip}</small><small class="fx">${effectText(d.effect)}${d.surface ? ' · 只漂在水面' : ''}${d.id === 'music' ? ' · 点一下会奏旋律' : ''}${d.unlock ? ` · ${unlockText(d.unlock)}` : ''}</small></span><span class="coin">${d.price}</span></button>`).join('') + scenesHtml;
     }
   }
   $('palette').addEventListener('click', (e) => {
@@ -116,6 +117,7 @@ export function createUI(cb) {
       wid('bGr', d.gr); txt('vGr', Math.round(d.gr) + '%');
       const [stage, stageTip] = splitStage(d.ability);
       const rows = [tl('性格', d.trait, d.traitTip)];
+      if (d.fav) rows.push(tl('心头好', d.fav, d.favHere ? '就在缸里，会更常去找它玩' : '缸里还没有，摆上它会多去找它玩'));
       if (d.bond) rows.push(tl('伙伴', d.bond, `默契 ${'★'.repeat(d.bondLv)}${'☆'.repeat(3 - d.bondLv)}`));
       if (d.parents) rows.push(tl('父母', d.parents.join(' × ')));
       rows.push(tl('把戏', d.trick || '还没学会', d.trickTip));
@@ -152,7 +154,7 @@ export function createUI(cb) {
     const tankGrp = tk ? `<div class="grp"><label>鱼缸</label><div class="tankinfo">现在是 <b>${tk.name}</b> · ${tk.size.join(' × ')}<br>最多 ${tk.fish} 条鱼 · ${tk.decor} 件装饰${tk.next ? `<br>下一缸 <b>${tk.next.name}</b> · ${tk.next.size.join(' × ')} · 最多 ${tk.next.fish} 条鱼 / ${tk.next.decor} 件装饰` : '<br>已经是最大的缸了'}</div></div>` : '';
     const upBtn = tk && tk.next ? `<button data-act="upgradeTank" data-confirm="1" data-label="升级鱼缸 · ${tk.next.price}">升级鱼缸 · ${tk.next.price}</button>` : '';
     const kb = sv.size ? (sv.size / 1024).toFixed(1) : '0.0';
-    const about = `<div class="grp"><label>关于</label><div class="tankinfo" id="setAbout">赛博鱼缸 <b>v${esc(sv.version || '1.7')}</b> · 图鉴 鱼 ${sv.spGot ?? 0}/${sv.spTotal ?? 0} · 装饰 ${sv.decorGot ?? 0}/${sv.decorTotal ?? 0} · 变异 ${sv.mutGot ?? 0}/${sv.mutTotal ?? 0}<br>存档 ${kb} KB${sv.backupAt ? ` · 上次备份 ${when}` : ''}<br>1.7 新增：小黄鸭、霓虹皮球、追光小鱼、玩具角落</div></div>`;
+    const about = `<div class="grp"><label>关于</label><div class="tankinfo" id="setAbout">赛博鱼缸 <b>v${esc(sv.version || '1.8')}</b> · 图鉴 鱼 ${sv.spGot ?? 0}/${sv.spTotal ?? 0} · 装饰 ${sv.decorGot ?? 0}/${sv.decorTotal ?? 0} · 变异 ${sv.mutGot ?? 0}/${sv.mutTotal ?? 0} · 组合 ${sv.comboGot ?? 0}/${sv.comboTotal ?? 0}<br>存档 ${kb} KB${sv.backupAt ? ` · 上次备份 ${when}` : ''}<br>1.8 新增：逗鱼光点笔、八音盒、装饰组合彩蛋、每条鱼的心头好</div></div>`;
     $('settings').innerHTML = `
       <div class="hd"><b>设置</b><button class="x" data-act="closeSet" title="关闭">✕</button></div>
       <div class="grp"><label>主题</label>${seg('theme', Object.entries(THEMES).map(([k, t]) => [k, t.name]))}</div>
@@ -260,11 +262,11 @@ export function createUI(cb) {
   // The codex: each entry is a card with a preview, its rarity and a one-line description.
   // Unseen entries keep their silhouette, rarity and a ？？？ name. A toolbar filters the cards,
   // a card opens a larger plate with where to find it, and each completed set pays once.
-  const rar = (r) => `<span class="rar r${r || 0}">${RAR(r)}</span>`;
+  const rar = (r) => (r === -1 ? '<span class="rar r3">组合</span>' : `<span class="rar r${r || 0}">${RAR(r)}</span>`);
   let codexFilter = 'all', codexQuery = '', cxBig = null;
   function codexCard(x, kind) {
     const got = x.got;
-    const thumb = kind === 'decor'
+    const thumb = kind === 'decor' || kind === 'combo'
       ? `<div class="thumb deco${got ? '' : ' unk'}" style="--c:${got ? esc(x.color || '#19e6ff') : '#5d6c92'}"><i>${got ? (GLYPH[x.id] || '◇') : '?'}</i></div>`
       : `<div class="thumb${got ? '' : ' unk'}">${x.img ? `<img src="${x.img}" alt="" draggable="false">` : '<i class="ph"></i>'}${got ? '' : '<i class="q">?</i>'}</div>`;
     return `<div class="cx-card${got ? ' got' : ''}" data-kind="${kind}" data-id="${esc(x.id)}">
@@ -287,7 +289,7 @@ export function createUI(cb) {
       const got = list.filter((x) => x.got).length;
       return `<div class="sec"><span>${title}</span><em>${got}/${list.length}</em><i class="pbar"><b style="width:${Math.round(100 * got / Math.max(1, list.length))}%"></b></i></div><div class="cgrid">${shown.map((x) => codexCard(x, kind)).join('')}</div>`;
     };
-    return (sec('鱼种', d.sp, 'sp') + sec('装饰', d.decor, 'decor') + sec('变异', d.mut, 'mut')) || '<div class="sub">没有符合条件的图鉴</div>';
+    return (sec('鱼种', d.sp, 'sp') + sec('装饰', d.decor, 'decor') + sec('变异', d.mut, 'mut') + sec('装饰组合', d.combo || [], 'combo')) || '<div class="sub">没有符合条件的图鉴</div>';
   }
   function renderCodex() {
     if (!codexData) return;
@@ -303,7 +305,7 @@ export function createUI(cb) {
   }
   function cxFind(kind, id) {
     if (!codexData) return null;
-    const list = kind === 'sp' ? codexData.sp : kind === 'decor' ? codexData.decor : codexData.mut;
+    const list = kind === 'sp' ? codexData.sp : kind === 'decor' ? codexData.decor : kind === 'combo' ? (codexData.combo || []) : codexData.mut;
     const x = (list || []).find((it) => it.id === id);
     return x ? { x, kind } : null;
   }
@@ -318,10 +320,10 @@ export function createUI(cb) {
     const hit = cxFind(cxBig.kind, cxBig.id);
     if (!hit) { cxBig = null; el.classList.remove('show'); return; }
     const { x, kind } = hit, got = !!x.got;
-    const art = kind === 'decor'
+    const art = kind === 'decor' || kind === 'combo'
       ? `<div class="bigart deco${got ? '' : ' unk'}" style="--c:${got ? esc(x.color || '#19e6ff') : '#5d6c92'}"><i>${got ? (GLYPH[x.id] || '◇') : '?'}</i></div>`
       : `<div class="bigart${got ? '' : ' unk'}">${x.img ? `<img src="${x.img}" alt="" draggable="false">` : '<i class="ph"></i>'}${got ? '' : '<i class="q">?</i>'}</div>`;
-    const kindName = kind === 'sp' ? '鱼种' : kind === 'decor' ? '装饰' : '变异';
+    const kindName = kind === 'sp' ? '鱼种' : kind === 'decor' ? '装饰' : kind === 'combo' ? '装饰组合' : '变异';
     $('cxBigName').textContent = got ? x.name : '？？？';
     $('cxBigBody').innerHTML = `${art}
       <div class="cxbmeta">${rar(x.rarity)}<span>${kindName}</span>${got ? '<span>已发现</span>' : '<span class="unk">未发现</span>'}</div>
@@ -388,7 +390,7 @@ export function createUI(cb) {
       ? d.days.map((day) => `<div class="sec"><span>${dayTitle(day.d)}</span><em>${day.items.length}</em></div>${day.items.map((e) => `<div class="drow"><i>${esc(e.tm)}</i><span>${esc(e.s)}</span></div>`).join('')}`).join('')
       : '<div class="sub">还什么都没有记下来… 养养鱼、逛逛鱼店，这里就会热闹起来</div>';
     const biosHtml = d.bios.length
-      ? d.bios.map((b) => `<div class="bio"><div class="hd"><i class="dot" style="color:${esc(b.color)}"></i><b>${esc(b.name)}</b><small>${b.lines.length ? `最近 ${b.lines.length} 件事` : '还没有故事'}</small></div>${b.lines.length ? `<ul>${b.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div>`).join('')
+      ? d.bios.map((b) => `<div class="bio"><div class="hd"><i class="dot" style="color:${esc(b.color)}"></i><b>${esc(b.name)}</b><small>${b.fav ? `心头好 ${esc(b.fav)} · ` : ''}${b.lines.length ? `最近 ${b.lines.length} 件事` : '还没有故事'}</small></div>${b.lines.length ? `<ul>${b.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}</div>`).join('')
       : '<div class="sub">鱼缸里还没有鱼</div>';
     $('diary').innerHTML = `<div class="hd"><b>鱼缸日报</b><button class="x" title="关闭">✕</button></div>
       <div class="sub">一共记了 ${d.total || 0} 件小事 · 只记录，不催你</div>
@@ -452,6 +454,7 @@ export function createUI(cb) {
   $('btnShop').addEventListener('click', () => { sfxTick(); showPanel('shop', !$('shop').classList.contains('show')); });
   $('btnCodex').addEventListener('click', () => { sfxTick(); showPanel('codex', !$('codex').classList.contains('show')); });
   $('btnPhoto').addEventListener('click', () => { sfxTick(); cb.photo && cb.photo(); });
+  $('btnLure').addEventListener('click', () => { sfxTick(); cb.lure && cb.lure(); });
   $('btnPin').addEventListener('click', () => cb.pin());
   $('btnMin').addEventListener('click', () => host.send({ type: 'min' }));
   $('btnClose').addEventListener('click', () => host.send({ type: 'close' }));
@@ -535,6 +538,7 @@ export function createUI(cb) {
     setCoach, openCodex: () => showPanel('codex', true),
     setMoods, showDiary: (on) => showPanel('diary', on), diaryOpen: () => $('diary').classList.contains('show'),
     setPhoto, showShot, hideShot,
+    setLure(on) { $('btnLure').classList.toggle('on', !!on); },
     setGoals(d) { goalsData = d; if ($('goals').classList.contains('show')) renderGoals(); },
     setHint(t) { if (t === hintText) return; hintText = t; if ($('goals').classList.contains('show')) renderGoals(); },
     setRoster(rows) { rosterRows = rows; if ($('roster').classList.contains('show')) renderRoster(false); },

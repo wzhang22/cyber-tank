@@ -450,8 +450,8 @@ const cx = await page.evaluate(() => {
     open: document.getElementById('codex').classList.contains('show'),
     secs: document.querySelectorAll('#codex .sec').length,
     got: got.length,
-    want: d.sp.filter((x) => x.got).length + d.decor.filter((x) => x.got).length + d.mut.filter((x) => x.got).length,
-    total: d.sp.length + d.decor.length + d.mut.length,
+    want: d.sp.filter((x) => x.got).length + d.decor.filter((x) => x.got).length + d.mut.filter((x) => x.got).length + (d.combo || []).filter((x) => x.got).length,
+    total: d.sp.length + d.decor.length + d.mut.length + (d.combo || []).length,
     cards: cards.length,
     thumbs: document.querySelectorAll('#codex .cx-card .thumb').length,
     imgs: document.querySelectorAll('#codex .cx-card .thumb img').length,
@@ -468,9 +468,9 @@ const cx = await page.evaluate(() => {
   };
 });
 check('the 图鉴 shows cards with a preview picture, a rarity and a description',
-  cx.open && cx.secs === 3 && cx.got === cx.want && cx.total === 56 && cx.cards === 56
-  && cx.thumbs === 56 && cx.imgs === 42 && cx.rars === 56 && cx.tips === 56
-  && cx.gotName && cx.gotName !== '？？？' && cx.gotTip && cx.gotTip !== '未发现' && ['普通', '稀有', '史诗'].includes(cx.gotRar)
+  cx.open && cx.secs === 4 && cx.got === cx.want && cx.total === 65 && cx.cards === 65
+  && cx.thumbs === 65 && cx.imgs === 42 && cx.rars === 65 && cx.tips === 65
+  && cx.gotName && cx.gotName !== '？？？' && cx.gotTip && cx.gotTip !== '未发现' && ['普通', '稀有', '史诗', '组合'].includes(cx.gotRar)
   && cx.unkName === '？？？' && cx.unkTip === '未发现' && cx.unkImg && cx.epic > 0 && cx.rare > 0,
   JSON.stringify(cx));
 await page.keyboard.press('Escape');
@@ -1775,12 +1775,12 @@ const cx0 = await page.evaluate(() => {
     filter: !!document.getElementById('cxFilter'), search: !!document.getElementById('cxSearch'),
     cards: document.querySelectorAll('#codex .cx-card').length,
     got: document.querySelectorAll('#codex .cx-card.got').length,
-    wantGot: d.sp.filter((x) => x.got).length + d.decor.filter((x) => x.got).length + d.mut.filter((x) => x.got).length,
+    wantGot: d.sp.filter((x) => x.got).length + d.decor.filter((x) => x.got).length + d.mut.filter((x) => x.got).length + (d.combo || []).filter((x) => x.got).length,
   };
 });
-check('1.5 the codex keeps its three groups and gains progress bars, six set rewards and a filter bar',
-  cx0.secs === 3 && cx0.pbars === 3 && cx0.sets === 6 && cx0.sets === cx0.wantSets && cx0.setsDone === cx0.wantDone
-  && cx0.filter && cx0.search && cx0.cards === 56 && cx0.got === cx0.wantGot && cx0.got > 0,
+check('1.5 the codex keeps its groups and gains progress bars, seven set rewards and a filter bar',
+  cx0.secs === 4 && cx0.pbars === 4 && cx0.sets === 7 && cx0.sets === cx0.wantSets && cx0.setsDone === cx0.wantDone
+  && cx0.filter && cx0.search && cx0.cards === 65 && cx0.got === cx0.wantGot && cx0.got > 0,
   JSON.stringify(cx0));
 await page.click('#cxFilter [data-cxf="got"]');
 await sleep(200);
@@ -1791,7 +1791,7 @@ const cxUnk = await page.evaluate(() => ({ cards: document.querySelectorAll('#co
 await page.click('#cxFilter [data-cxf="all"]');
 await sleep(150);
 check('1.5 the codex filters to 已发现 and 未发现',
-  cxGot.cards === cx0.got && cxGot.allGot && cxGot.on && cxUnk.cards === 56 - cx0.got && cxUnk.noneGot, JSON.stringify({ cxGot, cxUnk }));
+  cxGot.cards === cx0.got && cxGot.allGot && cxGot.on && cxUnk.cards === 65 - cx0.got && cxUnk.noneGot, JSON.stringify({ cxGot, cxUnk }));
 const gotName = await page.evaluate(() => window.__tank.codexData().sp.find((x) => x.got).name);
 await page.click('#cxSearch');
 await page.type('#cxSearch', gotName.slice(0, 1));
@@ -1802,7 +1802,7 @@ const cxQ = await page.evaluate(() => ({
   names: [...document.querySelectorAll('#codex .cx-card.got b')].map((b) => b.textContent),
 }));
 check('1.5 searching the codex keeps the focus in the box and narrows the cards',
-  cxQ.focus === 'cxSearch' && cxQ.cards >= 1 && cxQ.cards < 56 && cxQ.names.length >= 1, JSON.stringify(cxQ));
+  cxQ.focus === 'cxSearch' && cxQ.cards >= 1 && cxQ.cards < 65 && cxQ.names.length >= 1, JSON.stringify(cxQ));
 await page.evaluate(() => { const el = document.getElementById('cxSearch'); el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(150);
 await page.click('#codex .cx-card.got');
@@ -2036,7 +2036,7 @@ const set0 = await page.evaluate(() => {
 });
 check('1.5 settings gains a volume slider, an ambience switch and an 关于 block',
   set0.hasVol && set0.vol === String(Math.round(set0.settings.soundVol * 100)) && set0.label === set0.vol + '%'
-  && set0.ambient && /v1\.7/.test(set0.about) && /小黄鸭/.test(set0.about) && /图鉴/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
+  && set0.ambient && /v1\.8/.test(set0.about) && /八音盒/.test(set0.about) && /图鉴/.test(set0.about) && /组合 \d+\/8/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
   JSON.stringify({ ...set0, audio: set0.audio }));
 await page.evaluate(() => { const el = document.getElementById('setVol'); el.value = '35'; el.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(200);
@@ -2473,7 +2473,7 @@ const toyPal = await page.evaluate(() => {
   const t = window.__tank;
   const g = (id) => { const b = document.querySelector(`#palette [data-decor="${id}"]`); return b ? { fx: b.querySelector('.fx').textContent, tip: b.querySelector('.tx small').textContent, coin: b.querySelector('.coin').textContent, glyph: b.querySelector('.sw').textContent } : null; };
   return {
-    n: document.querySelectorAll('#palette [data-decor]').length, duck: g('duck'), ball: g('ball'),
+    n: document.querySelectorAll('#palette [data-decor]').length, duck: g('duck'), ball: g('ball'), music: g('music'),
     scenes: [...document.querySelectorAll('#palette .sc')].map((s) => ({ name: s.querySelector('b').textContent, count: s.querySelector('em').textContent, on: s.classList.contains('on') })),
     need: t.scenes.map((s) => ({ id: s.id, need: s.need, aff: s.buff.aff || 0 })),
     cfg: { visit: t.toyCfg.VISIT, duckAff: t.toyCfg.DUCK_AFF, ballAff: t.toyCfg.BALL_AFF, play: t.toyCfg.DUCK_PLAY },
@@ -2481,9 +2481,10 @@ const toyPal = await page.evaluate(() => {
 });
 await page.click('#modes [data-mode="view"]');
 await sleep(150);
-check('1.7 the palette lists the duck and the neon ball with their surface rule, and the toy corner scene',
-  toyPal.n === 14 && toyPal.duck && /只漂在水面/.test(toyPal.duck.fx) && /亲密 \+15%/.test(toyPal.duck.fx) && /水面/.test(toyPal.duck.tip)
+check('1.7/1.8 the palette lists the duck, the neon ball and the music box with their rules, and the toy corner scene',
+  toyPal.n === 15 && toyPal.duck && /只漂在水面/.test(toyPal.duck.fx) && /亲密 \+15%/.test(toyPal.duck.fx) && /水面/.test(toyPal.duck.tip)
   && toyPal.ball && /成长 \+10%/.test(toyPal.ball.fx) && !/水面/.test(toyPal.ball.fx)
+  && toyPal.music && /亲密 \+12%/.test(toyPal.music.fx) && /旋律/.test(toyPal.music.fx) && toyPal.music.coin === '80' && toyPal.music.glyph === '♪'
   && toyPal.scenes.length === 4 && toyPal.scenes[3].name === '玩具角落' && toyPal.scenes[3].count === '0/2'
   && toyPal.need.find((s) => s.id === 'toy').need === 2 && near(toyPal.need.find((s) => s.id === 'toy').aff, 0.12)
   && toyPal.cfg.visit > 0 && toyPal.cfg.duckAff > 0 && toyPal.cfg.ballAff > 0,
@@ -2820,6 +2821,299 @@ check('1.7 the duck and the ball are saved with the tank and come back in the sa
   && !ballSaved.surface && ballSaved.y === 0 && ballSaved.roller && ballSaved.c === 1 && Math.abs(ballSaved.x - 1.4) < 0.05 && Math.abs(ballSaved.z + 0.4) < 0.05
   && toySavePost.scene === 'toy',
   JSON.stringify({ toySavePre, toySavePost }));
+
+// ══ 1.8 逗鱼光点笔、八音盒、装饰组合彩蛋、每条鱼的心头好 ══
+// ── 帮助和规则和数值
+const info18 = await page.evaluate(() => {
+  const t = window.__tank, el = document.getElementById('help'), h = el.textContent || '';
+  return {
+    help: { lure: /逗鱼光点笔/.test(h) && /按住拖动/.test(h) && /<b>L<\/b>/.test(el.innerHTML), music: /八音盒/.test(h) && /奏一小段旋律/.test(h), combo: /装饰组合/.test(h) && /200 金币/.test(h), fav: /心头好/.test(h) },
+    combos: t.combos.length, comboTip: t.combos.every((c) => c.id && c.name && c.a && c.b && c.r > 0 && c.color && c.fx && c.tip),
+    lure: { chance: t.lureCfg.CHANCE, aff: t.lureCfg.AFF, gap: t.lureCfg.AFF_GAP, linger: t.lureCfg.LINGER, reach: t.lureCfg.REACH, play: t.lureCfg.PLAY },
+    music: { secs: t.musicCfg.SECS, chance: t.musicCfg.CHANCE, play: t.musicCfg.PLAY },
+    fav: t.favCfg, comboEvery: t.comboCfg.EVERY,
+  };
+});
+check('1.8 the help and the rules cover the lure pen, the music box, the eight decoration combos and each fish’s favourite',
+  info18.help.lure && info18.help.music && info18.help.combo && info18.help.fav
+  && info18.combos === 8 && info18.comboTip
+  && info18.lure.chance > 0 && info18.lure.aff > 0 && info18.lure.gap > 0 && info18.lure.linger > 0 && info18.lure.play[1] > info18.lure.play[0]
+  && info18.music.secs === 10 && info18.music.chance > 0 && info18.music.play[0] >= 6
+  && info18.fav.TOY_BONUS > 0 && info18.fav.DECOR_BONUS > 0 && info18.comboEvery[1] > info18.comboEvery[0],
+  JSON.stringify(info18));
+
+// ── 八音盒：点一下奏约 10 秒，滚筒转起来、音符飘出来；鱼会绕着它跟着摇摆
+const musicBox = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  const out = {};
+  const mus = t.addDecor('music', { x: 0, z: 0 });
+  out.def = { price: mus.def.price, grp: mus.def.grp, aff: mus.def.effect.aff, range: mus.def.range, r: mus.def.r, h: mus.def.h, surface: !!mus.def.surface };
+  out.kids = mus.group.children.length;
+  const drum = mus.group.children[1], notes = mus.group.children[3];
+  const r0 = drum.rotation.x;
+  const draw = t.composer.render; t.composer.render = () => {};
+  for (let i = 0; i < 40; i++) t.frame(1 / 30);
+  out.idleSpin = +(drum.rotation.x - r0).toFixed(3);
+  out.noteHidden = ![...notes.children].some((n) => n.visible);
+  const f = t.addFish('neon', { instant: true, x: 0.5, y: 1.4, z: 0.2, gr: 100, sat: 95, aff: 30 });
+  out.gadget = t.gadget(mus);
+  out.toast = document.getElementById('toast').textContent;
+  out.until = +(mus.playUntil - t.state.time).toFixed(2);
+  const r1 = drum.rotation.x;
+  for (let i = 0; i < 12; i++) t.frame(1 / 30);
+  t.composer.render = draw;
+  out.spin = +(drum.rotation.x - r1).toFixed(2);
+  out.noteShown = [...notes.children].some((n) => n.visible);
+  out.dance = t.fishSys.startDecorUse(f, mus);
+  out.sub = f.act && f.act.sub; out.dur = f.act ? +f.act.t.toFixed(2) : 0; out.fav = f.fav;
+  let minD = 9, maxD = 0, exc = 0, keep = 0, kn = 0;
+  const draw2 = t.composer.render; t.composer.render = () => {};
+  for (let i = 0; i < 120; i++) { t.frame(1 / 30); const d = Math.hypot(f.x - mus.x, f.z - mus.z); minD = Math.min(minD, d); maxD = Math.max(maxD, d); exc = Math.max(exc, f.excited); if (i >= 90) { keep += d; kn++; } }
+  t.composer.render = draw2;
+  out.orbit = [+minD.toFixed(2), +maxD.toFixed(2)]; out.keep = +(keep / kn).toFixed(2); out.exc = +exc.toFixed(2);
+  out.mood = (() => { let m = ''; for (let k = 0; k < 60 && !m; k++) { const s = t.mood(f); if (/八音盒|旋律/.test(s)) m = s; } return m; })();
+  out.log = t.state.log.map((e) => e.s).join('|');
+  return out;
+});
+check('1.8 the music box winds its drum when clicked, plays for ten seconds with notes floating up, and a fish dances around it to the tune',
+  musicBox.def.price === 80 && musicBox.def.grp === 'toy' && near(musicBox.def.aff, 0.12) && musicBox.def.range === 2.6 && !musicBox.def.surface
+  && musicBox.kids === 4 && musicBox.idleSpin > 0.1 && musicBox.idleSpin < 0.6 && musicBox.noteHidden
+  && musicBox.gadget === true && /八音盒/.test(musicBox.toast) && /摇摆|叮叮咚咚/.test(musicBox.toast) && musicBox.until > 9.5 && musicBox.until <= 10.01
+  && musicBox.spin > 2 && musicBox.noteShown && musicBox.dance === true && musicBox.sub === 'dance' && musicBox.dur >= 6 && musicBox.dur <= 9
+  && musicBox.keep > 0.75 && musicBox.keep < 1.35 && musicBox.orbit[1] < 1.8 && musicBox.exc > 0.15 && /八音盒|旋律/.test(musicBox.mood)
+  && /八音盒/.test(musicBox.log) && musicBox.fav === 'music',
+  JSON.stringify(musicBox));
+
+// ── 每条鱼的心头好：第一次陪哪件装饰玩就记住它；信息卡 / 日报 / 鱼语都能看到；喜好在存档里来回
+const favTest = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  const out = {};
+  const ball = t.addDecor('ball', { x: 1.2, z: 0 });
+  const f = t.addFish('neon', { instant: true, x: 0.8, y: 0.8, z: 0.2, gr: 100, sat: 95, aff: 20 });
+  out.none = f.fav;
+  out.ok = t.fishSys.startDecorUse(f, ball);
+  out.fav = f.fav;
+  out.log = t.state.log.map((e) => e.s).join('|');
+  out.bio = (t.diaryData().bios.find((b) => b.id === f.id) || {}).fav || '';
+  let mood = ''; for (let k = 0; k < 80 && !mood; k++) { const s = t.mood(f); if (/最喜欢霓虹皮球|等会儿去找霓虹皮球/.test(s)) mood = s; }
+  out.mood = mood;
+  const draw = t.composer.render; t.composer.render = () => {};
+  t.select(f); t.frame(0.25);
+  out.row1 = (document.getElementById('iTrait') || {}).textContent || '';
+  t.decorSys.remove(ball); t.refreshBuffs(); t.frame(0.25);
+  out.row2 = (document.getElementById('iTrait') || {}).textContent || '';
+  t.select(null);
+  t.composer.render = draw;
+  out.badFav = t.addFish('neon', { instant: true, fav: 'bogus' }).fav;
+  out.goodFav = t.addFish('neon', { instant: true, fav: 'kelp' }).fav;
+  out.snapFav = t.snapshot().fish.map((e) => e.fav).filter(Boolean).sort().join(',');
+  // 旧存档和坏偏好：坏 fav 丢掉、旧存档照常读、组合列表只留认识的
+  const base = t.snapshot();
+  t.applySave({ ...base, fish: [{ id: 'ff1', sp: 'neon', name: '老鱼', x: 0, y: 2, z: 0, fav: 'duck' }, { id: 'ff2', sp: 'neon', name: '怪鱼', x: 1, y: 2, z: 0, fav: 'bogus' }], decor: [], combos: ['duckball', 'bogus', 'duckball'] });
+  out.loaded = { combos: t.state.combos.slice(), favs: t.fish.map((x) => x.fav) };
+  t.applySave({ ...base, fish: [{ id: 'ff3', sp: 'neon', name: '旧鱼', x: 0, y: 2, z: 0 }], decor: [], combos: undefined });
+  out.legacy = { combos: t.state.combos.slice(), favs: t.fish.map((x) => x.fav) };
+  t.newGame();
+  return out;
+});
+check('1.8 a fish remembers the first decoration it plays with as its favourite: the info card, the diary and the mood bubbles show it, and it survives save, load and bad data',
+  favTest.none === null && favTest.ok === true && favTest.fav === 'ball' && /最喜欢霓虹皮球/.test(favTest.log)
+  && favTest.bio === '霓虹皮球' && !!favTest.mood
+  && /心头好/.test(favTest.row1) && /霓虹皮球/.test(favTest.row1) && /就在缸里/.test(favTest.row1)
+  && /心头好/.test(favTest.row2) && /缸里还没有/.test(favTest.row2)
+  && favTest.badFav === null && favTest.goodFav === 'kelp' && favTest.snapFav === 'ball,kelp'
+  && favTest.loaded.combos.join() === 'duckball' && favTest.loaded.favs.join() === 'duck,'
+  && favTest.legacy.combos.length === 0 && favTest.legacy.favs.join() === '',
+  JSON.stringify(favTest));
+
+// ── 逗鱼光点笔：拿起 / 自动放下、光点在缸里跟着走、鱼追光点、追到加一次亲密、熄了鱼就散开
+const lurePlay = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  const out = {};
+  t.setLure(true);
+  out.on = { lure: t.state.lure, btn: document.getElementById('btnLure').classList.contains('on'), toast: document.getElementById('toast').textContent };
+  t.setMode('feed');
+  out.autoOff = { lure: t.state.lure, btn: document.getElementById('btnLure').classList.contains('on') };
+  t.setMode('view'); t.setLure(true);
+  const sx = Math.round(innerWidth * 0.5), sy = Math.round(innerHeight * 0.5);
+  t.lureStart(sx, sy);
+  out.start = { active: t.lure.active, hold: t.lure.hold, x: +t.lure.tx.toFixed(2), y: +t.lure.ty.toFixed(2), z: +t.lure.tz.toFixed(2) };
+  out.clamp = Math.abs(t.lure.tx) <= 4.5 && t.lure.ty >= 0.77 - 1e-4 && t.lure.ty <= 5.0 + 1e-4 && Math.abs(t.lure.tz) <= 2.5 + 1e-4;
+  const f = t.addFish('neon', { instant: true, x: Math.max(-3.6, Math.min(3.6, t.lure.x + 1.2)), y: Math.max(0.9, Math.min(4.2, t.lure.y)), z: Math.max(-1.6, Math.min(1.6, t.lure.z)), gr: 100, sat: 95, aff: 20 });
+  const eel = t.addFish('eel', { instant: true, x: 0, y: 0.5, z: 0, gr: 100, sat: 95, aff: 20 });
+  out.noLure = { eel: t.fishSys.startLure(eel), ok: t.fishSys.startLure(f), type: f.act && f.act.type };
+  const a0 = f.affection;
+  let near = 9, exc = 0, hot = 0;
+  const draw = t.composer.render; t.composer.render = () => {};
+  for (let i = 0; i < 150; i++) {
+    t.frame(1 / 30);
+    near = Math.min(near, Math.hypot(f.x - t.lure.x, f.y - t.lure.y, f.z - t.lure.z));
+    exc = Math.max(exc, f.excited);
+    if (f.act && f.act.type === 'lure') hot++;
+  }
+  t.composer.render = draw;
+  out.near = +near.toFixed(2); out.exc = +exc.toFixed(2); out.hot = hot;
+  out.da = +(f.affection - a0).toFixed(2);
+  out.log = t.state.log.map((e) => e.s).join('|');
+  t.setLure(false);
+  out.off = { active: t.lure.active, hold: t.lure.hold };
+  const draw2 = t.composer.render; t.composer.render = () => {};
+  t.frame(1 / 30);
+  t.composer.render = draw2;
+  out.scatter = !(f.act && f.act.type === 'lure');
+  // 松手后光点多亮一会儿（LINGER），自己会熄
+  t.setLure(true); t.lureStart(sx, sy); t.lureRelease();
+  out.rel = { hold: t.lure.hold, active: t.lure.active };
+  const draw3 = t.composer.render; t.composer.render = () => {};
+  for (let i = 0; i < 30; i++) t.frame(1 / 30);
+  out.stays = t.lure.active;
+  for (let i = 0; i < 45; i++) t.frame(1 / 30);
+  t.composer.render = draw3;
+  out.gone = { active: t.lure.active, hold: t.lure.hold };
+  t.setLure(false);
+  return out;
+});
+check('1.8 the lure pen lights a glowing point that fish chase in circles, pays one affection bump on the first catch, and fades a moment after the pen is put down',
+  lurePlay.on.lure === true && lurePlay.on.btn && /光点笔/.test(lurePlay.on.toast)
+  && lurePlay.autoOff.lure === false && !lurePlay.autoOff.btn
+  && lurePlay.start.active && lurePlay.start.hold && lurePlay.clamp
+  && lurePlay.noLure.eel === false && lurePlay.noLure.ok === true && lurePlay.noLure.type === 'lure'
+  && lurePlay.near < 0.6 && lurePlay.exc > 0.3 && lurePlay.hot > 140 && lurePlay.da > 0.2 && lurePlay.da < 0.9
+  && /追着光点/.test(lurePlay.log)
+  && lurePlay.off.active === false && !lurePlay.off.hold && lurePlay.scatter
+  && lurePlay.rel.hold === false && lurePlay.rel.active === true && lurePlay.stays === true && lurePlay.gone.active === false && !lurePlay.gone.hold,
+  JSON.stringify(lurePlay));
+
+// ── 真实按键 L 和鼠标拖动：拿着光点笔时拖动是逗鱼，不转镜头、不选中；再按 L 放下
+await page.evaluate(() => { const t = window.__tank; t.newGame(); t.setMode('view'); t.select(null); t.setLure(false); });
+await sleep(200);
+const lureKey0 = await page.evaluate(() => { const t = window.__tank; return { lure: t.state.lure, az: t.cam.tAz, el: t.cam.tEl }; });
+await page.keyboard.press('KeyL');
+await sleep(200);
+const lureKey1 = await page.evaluate(() => ({ lure: window.__tank.state.lure, btn: document.getElementById('btnLure').classList.contains('on'), toast: document.getElementById('toast').textContent }));
+await page.mouse.move(480, 330);
+await page.mouse.down();
+await page.mouse.move(540, 360, { steps: 6 });
+await page.mouse.move(590, 390, { steps: 4 });
+const lureMid = await page.evaluate(() => { const t = window.__tank; return { active: t.lure.active, hold: t.lure.hold, drag: t.lureDrag(), tx: +t.lure.tx.toFixed(2), ty: +t.lure.ty.toFixed(2), tz: +t.lure.tz.toFixed(2) }; });
+await page.mouse.up();
+await sleep(300);
+const lureEnd = await page.evaluate(() => { const t = window.__tank; return { active: t.lure.active, hold: t.lure.hold, drag: t.lureDrag(), az: t.cam.tAz, el: t.cam.tEl, sel: t.state.sel ? t.state.sel.kind : null, mode: t.state.mode }; });
+await page.keyboard.press('KeyL');
+await sleep(200);
+const lureOff = await page.evaluate(() => ({ lure: window.__tank.state.lure, btn: document.getElementById('btnLure').classList.contains('on'), active: window.__tank.lure.active }));
+check('1.8 L picks up the lure pen: dragging in 观赏 moves the glowing point instead of turning the camera or selecting anything, and L again puts it away',
+  lureKey0.lure === false && lureKey1.lure === true && lureKey1.btn && /光点笔/.test(lureKey1.toast)
+  && lureMid.active && lureMid.hold && lureMid.drag && Math.abs(lureMid.tx) <= 4.5 && Math.abs(lureMid.tz) <= 2.5 + 1e-4
+  && lureEnd.active && !lureEnd.hold && !lureEnd.drag && lureEnd.sel === null && lureEnd.mode === 'view'
+  && Math.abs(lureEnd.az - lureKey0.az) < 1e-6 && Math.abs(lureEnd.el - lureKey0.el) < 1e-6
+  && lureOff.lure === false && !lureOff.btn && lureOff.active === false,
+  JSON.stringify({ lureKey0, lureKey1, lureMid, lureEnd, lureOff }));
+
+// ── 装饰组合：摆近了才生效、提示 + 日记、按计时冒小彩蛋、拉开就停但图鉴里留着
+const comboLive = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  const out = {};
+  const duck = t.addDecor('duck', { x: 0, z: 0 });
+  const ball = t.addDecor('ball', { x: 3.0, z: 0 });          // 3.0 > 2.6：还够不着
+  duck.tx = duck.x; duck.tz = duck.z; duck.driftAt = 1e9;      // 这一场测试里让鸭子别乱漂
+  t.refreshCombos();
+  out.none = { active: t.comboActive().length, got: t.state.combos.length };
+  t.decorSys.moveTo(ball, 1.4, 0.2);
+  const draw = t.composer.render; t.composer.render = () => {};
+  t.frame(0.5); t.frame(0.5); t.frame(0.2);                   // 慢速 tick 走过 1 秒：发现组合
+  out.on = { active: t.comboActive(), got: t.state.combos.slice(), toast: document.getElementById('toast').textContent, log: (t.state.log[t.state.log.length - 1] || {}).s || '' };
+  out.st0 = t.comboState().find((x) => x.id === 'duckball') || null;
+  for (let i = 0; i < 190; i++) t.frame(1 / 30);
+  t.composer.render = draw;
+  out.st1 = t.comboState().find((x) => x.id === 'duckball') || null;
+  t.decorSys.moveTo(ball, 4.0, 0);
+  t.refreshCombos();
+  out.off = { active: t.comboActive().length, state: t.comboState().length, gotStay: t.state.combos.includes('duckball') };
+  return out;
+});
+check('1.8 a pair of decorations placed close enough is discovered with a toast and a diary note, fires its little effect on a timer, and stops when pulled apart while staying in the codex',
+  comboLive.none.active === 0 && comboLive.none.got === 0
+  && comboLive.on.active.join() === 'duckball' && comboLive.on.got.join() === 'duckball'
+  && /发现装饰组合：鸭鸭顶球/.test(comboLive.on.toast) && /发现了装饰组合「鸭鸭顶球」/.test(comboLive.on.log)
+  && !!comboLive.st0 && comboLive.st0.next > 0
+  && !!comboLive.st1 && comboLive.st1.at > 0 && comboLive.st1.at >= comboLive.st0.next - 0.02 && comboLive.st1.next > comboLive.st1.at
+  && comboLive.off.active === 0 && comboLive.off.state === 0 && comboLive.off.gotStay,
+  JSON.stringify(comboLive));
+
+// ── 八个组合全部摆成：一个个被记进图鉴，集齐发 200 金币且只发一次
+const comboAll = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.decorSys.clear();
+  const cols = [[-3.4, 1.8], [-1.0, 1.8], [1.4, 1.8], [3.6, 1.8], [-3.4, -1.8], [-1.0, -1.8], [1.4, -1.8], [3.6, -1.8]];
+  const before = t.state.coins;
+  for (let i = 0; i < t.combos.length; i++) {
+    const cb = t.combos[i], cx = cols[i][0], cz = cols[i][1];
+    t.addDecor(cb.a, { x: cx, z: cz });
+    t.addDecor(cb.b, { x: cx + 0.7, z: cz });
+  }
+  t.refreshCombos();
+  const out = {
+    active: t.comboActive().sort(), got: t.state.combos.slice().sort(), set: !!t.state.codexSets.combo,
+    earned: t.state.coins - before, logs: t.state.log.map((e) => e.s).join('|'), state: t.comboState().map((x) => x.id).sort(),
+    sets: t.codexData().sets.filter((s) => s.kind === 'combo').map((s) => ({ id: s.id, name: s.name, reward: s.reward, got: s.got, total: s.total, done: s.done })),
+  };
+  const c2 = t.state.coins; t.refreshCombos(); out.again = t.state.coins - c2;
+  return out;
+});
+check('1.8 all eight pairs can be placed at once: each is recorded, the combo set pays 200 coins once, and every combo gets a timer',
+  comboAll.active.length === 8 && comboAll.got.length === 8 && comboAll.set && comboAll.earned === 200 && comboAll.again === 0
+  && /装饰组合集齐/.test(comboAll.logs) && comboAll.state.length === 8
+  && comboAll.sets.length === 1 && comboAll.sets[0].name === '装饰组合集齐' && comboAll.sets[0].reward === 200 && comboAll.sets[0].total === 8 && comboAll.sets[0].got === 8 && comboAll.sets[0].done,
+  JSON.stringify(comboAll));
+
+// ── 图鉴里的装饰组合一栏：八张卡、稀有度写「组合」、集齐徽章已领；点开大图写着怎么摆
+await page.click('#btnCodex');
+await sleep(350);
+const cxCombo = await page.evaluate(() => {
+  const cards = [...document.querySelectorAll('#codex .cx-card[data-kind="combo"]')];
+  return {
+    n: cards.length, got: cards.filter((c) => c.classList.contains('got')).length,
+    rar: [...new Set(cards.map((c) => c.querySelector('.rar').textContent))], thumbs: cards.filter((c) => c.querySelector('.thumb.deco')).length,
+    name: cards[0] ? cards[0].querySelector('b').textContent : '',
+    secs: [...document.querySelectorAll('#codex .sec > span')].map((s) => s.textContent),
+    sets: [...document.querySelectorAll('#codex .cxset')].map((s) => ({ name: s.querySelector('b').textContent, done: s.classList.contains('done'), coin: s.querySelector('.coin').textContent })),
+  };
+});
+check('1.8 the codex has a group for the decoration combos: eight cards tagged 组合, and the combo set is marked as claimed',
+  cxCombo.n === 8 && cxCombo.got === 8 && cxCombo.rar.length === 1 && cxCombo.rar[0] === '组合' && cxCombo.thumbs === 8
+  && cxCombo.name && cxCombo.name !== '？？？' && cxCombo.secs.join() === '鱼种,装饰,变异,装饰组合'
+  && cxCombo.sets.some((s) => s.name === '装饰组合集齐' && s.done && s.coin === '已领'),
+  JSON.stringify(cxCombo));
+await page.click('#codex .cx-card[data-kind="combo"]');
+await sleep(250);
+const bigCombo = await page.evaluate(() => {
+  const el = document.getElementById('cxBig');
+  return { open: el.classList.contains('show'), name: document.getElementById('cxBigName').textContent, meta: (el.querySelector('.cxbmeta') || {}).textContent || '', how: (el.querySelector('.cxbhow') || {}).textContent || '', art: (el.querySelector('.bigart.deco') || {}).textContent || '' };
+});
+check('1.8 clicking a combo card opens the big plate that says which two decorations to place and how close',
+  bigCombo.open && bigCombo.name !== '？？？' && /组合/.test(bigCombo.meta) && /装饰组合/.test(bigCombo.meta) && /把.+和.+摆在 /.test(bigCombo.how) && bigCombo.art.length > 0,
+  JSON.stringify(bigCombo));
+await page.keyboard.press('Escape');
+await sleep(120);
+await page.keyboard.press('Escape');
+await sleep(150);
+const cxClosed = await page.evaluate(() => ({ big: document.getElementById('cxBig').classList.contains('show'), codex: document.getElementById('codex').classList.contains('show') }));
+check('1.8 Esc closes the combo plate and then the codex', !cxClosed.big && !cxClosed.codex, JSON.stringify(cxClosed));
 
 check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 console.log(results.every(Boolean) ? 'ALL PASS' : 'SOME FAILED');

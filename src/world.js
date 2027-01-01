@@ -117,10 +117,11 @@ export const CODEX_SETS = [
   { id: 'sp2', kind: 'sp', rarity: 2, name: '史诗鱼种集齐', reward: 200 },
   { id: 'decor', kind: 'decor', name: '装饰集齐', reward: 150 },
   { id: 'mut', kind: 'mut', name: '变异集齐', reward: 120 },
+  { id: 'combo', kind: 'combo', name: '装饰组合集齐', reward: 200 },
   { id: 'all', kind: 'all', name: '全图鉴', reward: 300 },
 ];
 
-export const APP = { version: '1.7' };
+export const APP = { version: '1.8' };
 
 // Rare individuals. A mutation changes the look (and the price), never the behaviour.
 // rarity: 0 普通, 1 稀有, 2 史诗 (shown on the codex card and used to weight the roll).
@@ -257,9 +258,46 @@ export const TOYS = {
   BALL_DAMP: 1.7,                 // 滚动时速度衰减得多快
 };
 
+// 1.8 逗鱼光点笔：观赏或逗鱼里按住拖动的一粒霓虹光点，鱼会追着它打转（只增不减，没有消耗）
+export const LURE = {
+  CHANCE: 0.6,                    // 光点亮着时，鱼挑新目标来追光的概率
+  AFF: 0.35,                      // 追到光点一次加的亲密（同一条鱼要隔 AFF_GAP 秒才算下一次）
+  AFF_GAP: 25,
+  PLAY: [4, 8],                   // 一次追光多久（秒）
+  LINGER: 2.2,                    // 松手后光点还会停留多久（秒）
+  NUDGE: [0.7, 1.4],              // 追上后隔多久「扑」一下光点
+  REACH: 0.28,                    // 扑到的距离（另加鱼的体长）
+  LOG_GAP: 120,                   // 日报里「鱼追光点」的记录至少隔多久一条
+};
+
+// 1.8 八音盒：点一下奏一小段旋律，正在响的时候附近的鱼会凑过来跟着摇摆
+export const MUSIC = {
+  SECS: 10,                       // 一段旋律响多久（秒）
+  CHANCE: 0.5,                    // 鱼挑新目标时去八音盒旁边摇摆的概率
+  PLAY: [6, 9],                   // 一次摇摆多久（秒）
+};
+
+// 1.8 心头好：鱼第一次陪哪件能玩的装饰 / 玩具玩，就把它记成心头好，之后更常去找它（不加数值）
+export const FAV = { TOY_BONUS: 0.14, DECOR_BONUS: 0.1 };
+
+// 1.8 装饰组合：两件指定装饰摆得够近（r 以内）就会不时触发的小彩蛋。只影响画面与图鉴收集，
+// 不改任何数值；a / b 是两件装饰的 id，fx 决定彩蛋的样子（见 main.js 的 comboBurst）。
+export const COMBOS = [
+  { id: 'duckball', name: '鸭鸭顶球', a: 'duck', b: 'ball', r: 2.6, color: '#ffd23f', fx: 'quack', tip: '小黄鸭和霓虹皮球摆在一起：鱼把皮球顶到小黄鸭边上时，小黄鸭会跟着「嘎嘎」叫' },
+  { id: 'bubblekelp', name: '气泡森林', a: 'vent', b: 'kelp', r: 2.6, color: '#3dff9a', fx: 'bubble', tip: '气泡柱和霓虹水草摆在一起：气泡从水草间升起，荡开一圈圈绿光' },
+  { id: 'goldruin', name: '宝藏微光', a: 'treasure', b: 'ruin', r: 2.8, color: '#ffc24a', fx: 'gold', tip: '沉没宝箱和遗迹石柱摆在一起：宝箱旁边的石柱脚下偶尔闪起金光' },
+  { id: 'beamgate', name: '传送光路', a: 'ufo', b: 'portal', r: 3.0, color: '#b46bff', fx: 'beam', tip: '迷你飞碟和量子传送门摆在一起：一道光在两者之间来回流动' },
+  { id: 'holoshell', name: '珊瑚珍珠', a: 'coral', b: 'shell', r: 2.6, color: '#ff9ad6', fx: 'pearl', tip: '全息珊瑚和霓虹贝壳摆在一起：贝壳里的光珠映着珊瑚的颜色一明一暗' },
+  { id: 'serverlab', name: '机房长明', a: 'server', b: 'slab', r: 2.6, color: '#19e6ff', fx: 'blink', tip: '沉没服务器和电路石板摆在一起：服务器的指示灯闪得更有节奏' },
+  { id: 'crystalruin', name: '晶石遗迹', a: 'crystal', b: 'ruin', r: 2.6, color: '#7d8cff', fx: 'rune', tip: '能量晶体和遗迹石柱摆在一起：石柱上的铭文跟着晶体一呼一吸' },
+  { id: 'archmusic', name: '游园音乐台', a: 'arch', b: 'music', r: 2.8, color: '#ff8fb3', fx: 'stage', tip: '霓虹拱门和八音盒摆在一起：八音盒响起时，拱门的灯会跟着节拍闪' },
+];
+// 生效中的组合多久触发一次小彩蛋（秒）
+export const COMBO = { EVERY: [5, 11] };
+
 // 1.6 造景共鸣：同主题的装饰摆够 need 件，全体鱼就得到一次该主题的加成（每个主题各算一次、
 // 摆多少件都只算一次；卖掉一件后不够了就会停下）。装饰上的 grp 字段对应这里的 id。
-// 1.7 新增第四个主题「玩具角落」：小黄鸭和霓虹皮球都在时，摆够 2 件就生效。
+// 1.7 新增第四个主题「玩具角落」：小黄鸭和霓虹皮球都在时，摆够 2 件就生效；1.8 的八音盒也属于玩具角落。
 export const SCENES = [
   { id: 'holo', name: '全息幻境', need: 3, color: '#b46bff', buff: { grow: 0.10 }, tip: '全体鱼 成长 +10%' },
   { id: 'ruin', name: '遗迹探秘', need: 3, color: '#ffc24a', buff: { hunger: 0.10 }, tip: '全体鱼 饥饿速度 −10%' },

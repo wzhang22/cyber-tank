@@ -174,12 +174,20 @@ await page.tap('#info [data-act="sellDecor"]');
 await sleep(250);
 a = await info();
 check('卖出 asks for a second tap and then refunds half', midDecor === 1 && a.decor === 0 && a.coins === cSell + 20, `${cSell} -> ${a.coins}`);
-// 1.7 手机上的装饰面板也有小黄鸭和霓虹皮球
+// 1.7/1.8 手机上的装饰面板也有小黄鸭、霓虹皮球和八音盒
 const toyMobile = await page.evaluate(() => {
-  const b = document.querySelector('#palette [data-decor="duck"]'), bl = document.querySelector('#palette [data-decor="ball"]');
-  return { n: document.querySelectorAll('#palette [data-decor]').length, duck: b ? b.querySelector('.fx').textContent : '', ball: !!bl, scenes: document.querySelectorAll('#palette .sc').length };
+  const b = document.querySelector('#palette [data-decor="duck"]'), bl = document.querySelector('#palette [data-decor="ball"]'), mu = document.querySelector('#palette [data-decor="music"]');
+  return { n: document.querySelectorAll('#palette [data-decor]').length, duck: b ? b.querySelector('.fx').textContent : '', ball: !!bl, music: mu ? mu.querySelector('.fx').textContent : '', scenes: document.querySelectorAll('#palette .sc').length };
 });
-check('the phone palette lists the duck and the neon ball and the toy corner', toyMobile.n === 14 && /只漂在水面/.test(toyMobile.duck) && toyMobile.ball && toyMobile.scenes === 4, JSON.stringify(toyMobile));
+check('the phone palette lists the duck, the neon ball and the music box and the toy corner', toyMobile.n === 15 && /只漂在水面/.test(toyMobile.duck) && toyMobile.ball && /旋律/.test(toyMobile.music) && toyMobile.scenes === 4, JSON.stringify(toyMobile));
+// 手机标题栏的 ✦ 光点笔按钮：点一下拿起、再点放下
+await page.tap('#btnLure');
+await sleep(180);
+const lureM1 = await page.evaluate(() => ({ lure: window.__tank.state.lure, on: document.getElementById('btnLure').classList.contains('on'), toast: document.getElementById('toast').textContent }));
+await page.tap('#btnLure');
+await sleep(180);
+const lureM2 = await page.evaluate(() => ({ lure: window.__tank.state.lure, on: document.getElementById('btnLure').classList.contains('on') }));
+check('the ✦ button in the phone title bar picks up and puts down the lure pen', lureM1.lure && lureM1.on && /光点笔/.test(lureM1.toast) && !lureM2.lure && !lureM2.on, JSON.stringify({ lureM1, lureM2 }));
 await page.tap('#modes [data-mode="view"]');
 await sleep(100);
 
@@ -300,14 +308,14 @@ const codex = await page.evaluate(() => {
   return {
     secs: document.querySelectorAll('#codex .sec').length,
     got: cards.filter((c) => c.classList.contains('got')).length,
-    want: d.sp.filter((x) => x.got).length + d.decor.filter((x) => x.got).length + d.mut.filter((x) => x.got).length,
+    want: d.sp.filter((x) => x.got).length + d.decor.filter((x) => x.got).length + d.mut.filter((x) => x.got).length + (d.combo || []).filter((x) => x.got).length,
     cards: cards.length, imgs: document.querySelectorAll('#codex .cx-card .thumb img').length,
     rars: document.querySelectorAll('#codex .cx-card .rar').length,
     over: cards.filter((c) => c.getBoundingClientRect().right > innerWidth + 0.5).length,
   };
 });
 check('the 图鉴 shows card thumbnails, rarities and descriptions and fits the phone screen',
-  bad.length === 0 && codex.secs === 3 && codex.got === codex.want && codex.cards === 56 && codex.imgs === 42 && codex.rars === 56 && codex.over === 0,
+  bad.length === 0 && codex.secs === 4 && codex.got === codex.want && codex.cards === 65 && codex.imgs === 42 && codex.rars === 65 && codex.over === 0,
   `${JSON.stringify(codex)} ${bad.join(' | ')}`);
 // 图鉴的筛选和大图 on the phone
 await page.tap('#cxFilter [data-cxf="got"]');
@@ -436,7 +444,7 @@ const set15 = await page.evaluate(() => {
   const vr = v ? v.getBoundingClientRect() : null, ar = about ? about.getBoundingClientRect() : null;
   return { vol: !!v, volW: vr ? vr.width : 0, about: about ? about.textContent : '', aboutW: ar ? ar.right <= innerWidth + 0.5 && ar.left >= -0.5 : false, W: innerWidth };
 });
-check('settings shows the volume slider and the 关于 block on the phone', set15.vol && set15.volW > 40 && /v1\.7/.test(set15.about) && /小黄鸭/.test(set15.about) && /图鉴/.test(set15.about) && /存档/.test(set15.about) && set15.aboutW, JSON.stringify(set15));
+check('settings shows the volume slider and the 关于 block on the phone', set15.vol && set15.volW > 40 && /v1\.8/.test(set15.about) && /八音盒/.test(set15.about) && /图鉴/.test(set15.about) && /存档/.test(set15.about) && set15.aboutW, JSON.stringify(set15));
 await page.evaluate(() => { const v = document.getElementById('setVol'); v.value = '30'; v.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(150);
 const volPhone = await page.evaluate(() => ({ vol: window.__tank.audio().vol, label: document.getElementById('setVolV').textContent }));
@@ -509,7 +517,7 @@ const landCodex = await land.evaluate(() => ({
   imgs: document.querySelectorAll('#codex .cx-card .thumb img').length,
   over: [...document.querySelectorAll('#codex .cx-card')].filter((c) => c.getBoundingClientRect().right > innerWidth + 0.5).length,
 }));
-check('the 图鉴 cards fit the landscape screen', bad.length === 0 && landCodex.secs === 3 && landCodex.cards === 56 && landCodex.imgs === 42 && landCodex.over === 0, `${JSON.stringify(landCodex)} ${bad.join(' | ')}`);
+check('the 图鉴 cards fit the landscape screen', bad.length === 0 && landCodex.secs === 4 && landCodex.cards === 65 && landCodex.imgs === 42 && landCodex.over === 0, `${JSON.stringify(landCodex)} ${bad.join(' | ')}`);
 await land.tap('#codex .cx-card.got');
 await sleep(250);
 bad = await fits(land);

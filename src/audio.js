@@ -128,4 +128,12 @@ export const sfx = {
   // 1.7 小黄鸭「嘎嘎」两声 / 皮球弹了一下
   quack() { if (gate('quack', 160)) { tone(540, 0.1, { type: 'sawtooth', gain: 0.2, to: 340 }); tone(470, 0.13, { type: 'sawtooth', gain: 0.17, to: 280, delay: 0.14 }); } },
   boing() { if (gate('boing', 120)) { tone(260, 0.1, { type: 'sine', gain: 0.3, to: 540 }); tone(540, 0.16, { type: 'sine', gain: 0.2, to: 240, delay: 0.1 }); } },
+  // 1.8 八音盒：一小段轻快的旋律，隔一会儿才再响
+  musicBox() {
+    if (!gate('musicBox', 400)) return;
+    [523, 659, 784, 659, 880, 784, 1047, 784].forEach((f, i) => {
+      tone(f, i === 7 ? 0.32 : 0.2, { type: 'triangle', gain: 0.2, delay: i * 0.16 });
+      if (i % 2 === 0) tone(f / 2, 0.24, { type: 'sine', gain: 0.09, delay: i * 0.16 });
+    });
+  },
 };

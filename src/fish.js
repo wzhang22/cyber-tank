@@ -3,7 +3,7 @@
 // "care" stats: satiety, affection and growth. Fish never die.
 import * as THREE from 'three';
 import { TAU, clamp, lerp, smoothstep, angleDiff, damp, easeOutBack, uid, rnd, pick } from './util.js';
-import { IN, T, HUNGER_PER_SEC, CARE, TRAITS, BOND, BREED, LIMITS, MUTATIONS, rollMutation, ECON, LIFE, TRICKS, TOYS } from './world.js';
+import { IN, T, HUNGER_PER_SEC, CARE, TRAITS, BOND, BREED, LIMITS, MUTATIONS, rollMutation, ECON, LIFE, TRICKS, TOYS, LURE, MUSIC, FAV } from './world.js';
 import { COMMON_GLSL } from './glsl.js';
 
 // kind: 0 = fish, 1 = ray, 2 = jellyfish, 3 = puffer, 4 = seahorse, 5 = anglerfish.
@@ -1033,7 +1033,7 @@ function textTexture(text, color) {
 export function createFishSystem(scene, U, hooks) {
   const fishes = [];
   const geoCache = new Map();
-  const tex = { hungry: textTexture('饿', '#ffb020'), heart: textTexture('♥', '#ff5fa2'), grow: textTexture('✦', '#7bffb2'), zz: textTexture('Zz', '#bfe6ff'), star: textTexture('★', '#ffe14a') };
+  const tex = { hungry: textTexture('饿', '#ffb020'), heart: textTexture('♥', '#ff5fa2'), grow: textTexture('✦', '#7bffb2'), zz: textTexture('Zz', '#bfe6ff'), star: textTexture('★', '#ffe14a'), note: textTexture('♪', '#ffd76a') };
   const _e = new THREE.Euler(), _q = new THREE.Quaternion();
   const schoolCache = {};
   let rescued = 0, mended = 0;      // fish put back in the water / saves whose positions had to be replaced
@@ -1126,6 +1126,8 @@ export function createFishSystem(scene, U, hooks) {
       // 灵性小互动：亲近后学会的小把戏（存档里记成 tk），表演时只改动作不改位置
       trick: TRICKS.some((t) => t.id === o.tk) ? o.tk : null, trickT: 0, trickDur: 1, trickA: 0, trickBub: 0, trickCd: rnd(LIFE.TRICK_COOLDOWN[0], LIFE.TRICK_COOLDOWN[1]),
       locked: !!o.lk,                                 // 锁定后不会被误卖
+      // 1.8 心头好：第一次陪哪件能玩的装饰 / 玩具玩就记住它（可选字段 fav）；追光点加亲密的冷却
+      fav: typeof o.fav === 'string' && Object.prototype.hasOwnProperty.call(USE, o.fav) ? o.fav : null, lureAt: -999,
     };
     f.bondSecs = f.bondLv * CARE.BOND_LEVEL_SECS;
     // 老存档里已经成鱼又亲近的鱼读回来时补上一个小把戏，不弹提示（还是幼鱼/亚成体的先不补）
@@ -1280,19 +1282,29 @@ export function createFishSystem(scene, U, hooks) {
     return true;
   }
   // which decorations a fish may use, and how
-  // 1.7：ufo 追光（绕着扫描光打转），duck 水面陪玩，ball 顶球
-  const USE = { arch: 'through', portal: 'through', treasure: 'perch', kelp: 'hide', ufo: 'chase', duck: 'duck', ball: 'ball' };
+  // 1.7：ufo 追光（绕着扫描光打转），duck 水面陪玩，ball 顶球；1.8：music 八音盒旁跟着摇摆
+  const USE = { arch: 'through', portal: 'through', treasure: 'perch', kelp: 'hide', ufo: 'chase', duck: 'duck', ball: 'ball', music: 'dance' };
   // 小黄鸭只漂在水面：贴底的、直立的海马、横着走的机械蟹和浮游的水母都够不到它
   const canToy = (k, sub) => sub !== 'duck' || !(k.bottom || k.upright || k.sideways);
   function startDecorUse(f, d) {
     const sub = d && USE[d.def.id];
     if (!sub || busy(f) || f.satiety < 30 || floats(f.sp) || !canToy(f.sp, sub)) return false;
+    // 1.8 心头好：第一次陪一件能玩的装饰 / 玩具玩，就把它记下来（只记第一次，不用随机数）
+    if (!f.fav) { f.fav = d.def.id; hooks.onFav?.(f, d); }
     if (sub === 'duck' || sub === 'ball') {
       const t = sub === 'duck' ? rnd(TOYS.DUCK_PLAY[0], TOYS.DUCK_PLAY[1]) : rnd(TOYS.BALL_PLAY[0], TOYS.BALL_PLAY[1]);
       f.act = { type: 'decor', sub, d, t, stage: 0, nudge: rnd(0.2, 0.8), gave: false, bub: 1.2 };
+    } else if (sub === 'dance') {
+      f.act = { type: 'decor', sub, d, t: rnd(MUSIC.PLAY[0], MUSIC.PLAY[1]), stage: 0, bub: 1.2 };
     } else {
       f.act = { type: 'decor', sub, d, t: sub === 'through' ? 10 : rnd(6, 12), stage: 0, bub: 1.2 };
     }
+    return true;
+  }
+  // 1.8 追光点：只能自由游动的鱼来追（贴底鱼、海马、机械蟹和浮游的水母不追光点）
+  function startLure(f) {
+    if (floats(f.sp) || f.sp.bottom || f.sp.upright || f.sp.sideways || busy(f) || f.target || f.satiety < 30) return false;
+    f.act = { type: 'lure', t: rnd(LURE.PLAY[0], LURE.PLAY[1]), nudge: rnd(0.2, 0.7), gave: false, bub: 1.2 };
     return true;
   }
   // two fish that are both free start something together
@@ -1332,13 +1344,27 @@ export function createFishSystem(scene, U, hooks) {
   function pickGoal(f, hunger, env) {
     const k = f.sp, tr = f.trait;
     const decor = env && env.decor ? env.decor : [];
-    // 1.7 玩具（小黄鸭 / 霓虹皮球）和飞碟：没有这些的时候 toys 为空，不消耗任何随机数
+    const now = env && Number.isFinite(env.time) ? env.time : 0;
+    // 1.7 玩具（小黄鸭 / 霓虹皮球 / 追光飞碟）：没有这些的时候 toys 为空，不消耗任何随机数
     const toys = decor.filter((d) => { const u = USE[d.def.id]; return u === 'chase' || (u === 'ball' && !floats(k)) || (u === 'duck' && !floats(k) && canToy(k, 'duck')); });
+    // 1.8 心头好：缸里摆着它最喜欢的那件时，更想去找它玩（挑哪件由时间和种子决定，不额外消耗随机数）
+    const favToy = f.fav ? toys.filter((d) => d.def.id === f.fav) : [];
+    const visit = TOYS.VISIT + (favToy.length ? FAV.TOY_BONUS : 0);
+    const useDecos = f.fav ? decor.filter((d) => USE[d.def.id] === 'through' || USE[d.def.id] === 'perch' || USE[d.def.id] === 'hide') : [];
+    const favUse = f.fav ? useDecos.filter((d) => d.def.id === f.fav) : [];
+    // 1.8 追光点：光点亮着的时候才可能去追（短路掉，不碰随机数）
+    const lureOn = !!(env && env.lure && env.lure.active) && !k.bottom && !k.upright && !k.sideways && !floats(k);
+    // 1.8 八音盒：只挑正在响的那一个（没在响就不碰随机数）
+    const music = decor.filter((d) => d.def.id === 'music' && d.playUntil > now);
     if (hunger && Math.random() < (tr ? tr.beg : 0.6)) {       // beg at the front glass, just under the surface
       f.gx = rnd(-IN.X * 0.8, IN.X * 0.8); f.gy = T.WATER - rnd(0.45, 0.9); f.gz = IN.Z - 0.3;
       f.retarget = rnd(4, 8);
-    } else if (toys.length && Math.random() < TOYS.VISIT && startDecorUse(f, pick(toys))) {
+    } else if (lureOn && Math.random() < LURE.CHANCE && startLure(f)) {
+      f.retarget = 99;                                          // 追着光点打转
+    } else if (toys.length && Math.random() < visit && startDecorUse(f, favToy.length && Math.sin(f.seed * 97.1 + now * 0.61) > -0.2 ? pick(favToy) : pick(toys))) {
       f.retarget = 99;                                          // 自己跑去找玩具玩
+    } else if (music.length && Math.random() < MUSIC.CHANCE && startDecorUse(f, pick(music))) {
+      f.retarget = 99;                                          // 去八音盒旁边跟着旋律摇摆
     } else if (k.perch && decor.length && Math.random() < 0.5) {
       // a seahorse hangs beside the nearest decoration (水面上的玩具挂不住，跳过)
       let best = null, bd = 1e9;
@@ -1351,7 +1377,7 @@ export function createFishSystem(scene, U, hooks) {
       } else {
         f.gx = rnd(-IN.X, IN.X); f.gz = rnd(-IN.Z, IN.Z); f.gy = rnd(k.depth[0], k.depth[1]); f.retarget = rnd(5, 11);
       }
-    } else if (decor.length && Math.random() < LIFE.DECOR_CHANCE && startDecorUse(f, pick(decor.filter((d) => USE[d.def.id] === 'through' || USE[d.def.id] === 'perch' || USE[d.def.id] === 'hide')))) {
+    } else if (decor.length && Math.random() < LIFE.DECOR_CHANCE + (favUse.length ? FAV.DECOR_BONUS : 0) && startDecorUse(f, favUse.length && Math.sin(f.seed * 83.3 + now * 0.59) > -0.2 ? pick(favUse) : pick(decor.filter((d) => USE[d.def.id] === 'through' || USE[d.def.id] === 'perch' || USE[d.def.id] === 'hide')))) {
       f.retarget = 99;                                          // the activity steers; this only keeps wander from taking over
     } else if (f.trick && f.trickCd <= 0 && Math.random() < LIFE.TRICK_CHANCE && startTrick(f)) {
       f.retarget = 99;                                          // 自己想起来就表演一个小把戏
@@ -1523,9 +1549,27 @@ export function createFishSystem(scene, U, hooks) {
       } else if (f.act) {
         const A = f.act, o = A.other;
         A.t -= dt;
-        const live = A.t > 0 && (!A.pair || (o && fishes.includes(o) && o.act && o.act.pair === A.pair));
+        const live = A.t > 0 && (!A.pair || (o && fishes.includes(o) && o.act && o.act.pair === A.pair))
+          && (A.type !== 'lure' || !!(env.lure && env.lure.active));      // 光点灭了，追光的鱼就散开
         if (!live || (A.d && !env.decor.includes(A.d))) { endAct(f); pickGoal(f, hunger, env); gx = f.gx; gy = f.gy; gz = f.gz; }
-        else if (A.type === 'decor') {
+        else if (A.type === 'lure') {                   // 1.8 追光点：贴着光点打转，凑近了「扑」一下
+          const L0 = env.lure, a = time * 1.5 + f.seed * 30;
+          const rr = 0.14 + L * 0.16;
+          gx = clamp(L0.x + Math.cos(a) * rr, -IN.X, IN.X); gz = clamp(L0.z + Math.sin(a) * rr, -IN.Z, IN.Z);
+          gy = clamp(L0.y + Math.sin(a * 1.4) * 0.12, Math.max(k.depth[0], IN.Y0 + 0.25), k.depth[1]);
+          arrive = 0; want = Math.max(want, ks * 1.28);
+          f.excited = Math.min(1, f.excited + dt * 0.7);
+          A.bub -= dt; if (A.bub <= 0) { A.bub = 1.3; hooks.onBubbles?.(f); }
+          A.nudge -= dt;
+          if (A.nudge <= 0 && Math.hypot(L0.x - f.x, L0.y - f.y, L0.z - f.z) < LURE.REACH + L * 0.3) {
+            A.nudge = rnd(LURE.NUDGE[0], LURE.NUDGE[1]);
+            const gift = !A.gave && time - f.lureAt > LURE.AFF_GAP ? LURE.AFF : 0;    // 同一条鱼隔一会儿才算下一次
+            if (gift) f.lureAt = time;
+            hooks.onLure?.(f, L0, gift);
+            A.gave = true;
+            f.joy = Math.max(f.joy, 0.3);
+          }
+        } else if (A.type === 'decor') {
           const d = A.d;
           if (A.sub === 'through') {                     // in one side of the arch or portal, out of the other
             const s = A.stage ? -1 : 1, off = d.r + 0.55;
@@ -1574,6 +1618,15 @@ export function createFishSystem(scene, U, hooks) {
               A.gave = true;
               f.joy = Math.max(f.joy, 0.3);
             }
+          } else if (A.sub === 'dance') {                 // 1.8 八音盒：围着它摇头摆尾，跟着旋律转圈圈
+            const a = time * 0.8 + f.seed * 30;
+            const rr = d.r + 0.5 + L * 0.22;
+            gx = clamp(d.x + Math.cos(a) * rr, -IN.X, IN.X); gz = clamp(d.z + Math.sin(a) * rr, -IN.Z, IN.Z);
+            gy = k.bottom ? IN.Y0 * 0.45 + 0.3 : clamp(0.8 + Math.sin(time * 1.8 + f.seed * 9) * 0.22, k.depth[0], k.depth[1]);
+            arrive = 0; want = Math.max(want, ks * 0.9);
+            f.excited = Math.min(1, f.excited + dt * 0.6);      // 每帧自然回落 0.4，净涨 0.2/秒，看着更有精神
+            A.bub -= dt;
+            if (A.bub <= 0) { A.bub = rnd(1.4, 2.2); hooks.onBubbles?.(f); showSprite(f, 'note', 1.4); }
           } else {                                        // hide: tuck itself in among the kelp
             const a = time * 0.3 + f.seed * 30;
             gx = d.x + Math.cos(a) * d.r * 0.35; gz = d.z + Math.sin(a) * d.r * 0.35;
@@ -1885,6 +1938,7 @@ export function createFishSystem(scene, U, hooks) {
   const breedNow = () => { breedT = 0; breedTick(0); };
 
   function update(dt, time, env) {
+    env.time = time;                                           // pickGoal 用它挑正在响的八音盒、心头好的节奏
     for (const p of env.food) p.claims = 0;
     env.chasers = 0;
     if (splashT > 0) {                                        // 水花光环散开又淡掉
@@ -1948,6 +2002,7 @@ export function createFishSystem(scene, U, hooks) {
     id: f.id, sp: f.sp.id, name: f.name, x: r(f.x, 3), y: r(f.y, 3), z: r(f.z, 3), h: r(f.heading, 3),
     sat: r(f.satiety, 1, 72), aff: r(f.affection, 1), gr: r(f.growth, 3), born: f.born, len: r(f.len, 3, 0.6),
     tr: f.trait.id, gen: f.gen, mut: f.mut || undefined, bond: f.bond || undefined, bl: f.bondLv || undefined, pn: f.parents || undefined, ba: f.breedAt || undefined, tk: f.trick || undefined, lk: f.locked || undefined,
+    fav: f.fav || undefined,
     cols: f.baseCols !== f.sp.cols ? f.baseCols : undefined,
   }));
   const load = (list) => { for (const o of list || []) if (SPECIES.some((s) => s.id === o.sp)) add(o.sp, { ...o, instant: true }); };
@@ -1970,5 +2025,5 @@ export function createFishSystem(scene, U, hooks) {
     return { sp, mesh, mat, mut: mid };
   }
 
-  return { fishes, eggs, add, remove, clear, update, pet, serialize, load, serializeEggs, loadEggs, layEgg, breedNow, canBreed, canLead, showSprite, offline, anyHungry, greet, trySocial, startCuddle, startNap, startDecorUse, startTrick, cheer, previewMesh, speedOf, rescues: () => rescued, mended: () => mended, setTankHeight };
+  return { fishes, eggs, add, remove, clear, update, pet, serialize, load, serializeEggs, loadEggs, layEgg, breedNow, canBreed, canLead, showSprite, offline, anyHungry, greet, trySocial, startCuddle, startNap, startDecorUse, startLure, startTrick, cheer, previewMesh, speedOf, rescues: () => rescued, mended: () => mended, setTankHeight };
 }

@@ -1,4 +1,4 @@
-// Decorations: fourteen placeable neon props, each built from code. Items sit on the
+// Decorations: fifteen placeable neon props, each built from code. Items sit on the
 // tank floor (1.7 的小黄鸭漂在水面), can be dragged, rotated, scaled, recoloured and removed.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -29,6 +29,8 @@ export const DECOR = [
   // ── 1.7 玩具（一律追加在末尾，不动已有装饰的下标）
   { id: 'duck', name: '小黄鸭', tip: '只能漂在水面上的橡皮小黄鸭，鱼会游上来找它玩', r: 0.42, h: 0.46, palette: ['#ffd23f', '#ff8fb3', '#7be0d6', '#ffb163'], range: 2.8, effect: { aff: 0.15 }, price: 60, rarity: 0, grp: 'toy', surface: true },
   { id: 'ball', name: '霓虹皮球', tip: '会滚的弹力球，鱼喜欢游过来顶它玩', r: 0.34, h: 0.62, palette: ['#ff5fa2', '#19e6ff', '#ffc24a', '#7bffb2'], range: 2.4, effect: { grow: 0.1, aff: 0.1 }, price: 90, rarity: 0, grp: 'toy' },
+  // ── 1.8 八音盒（同样追加在末尾）：点一下奏一小段旋律，附近的鱼会跟着摇摆
+  { id: 'music', name: '八音盒', tip: '会奏一小段旋律的八音盒，鱼会凑过来跟着摇摆', r: 0.42, h: 0.62, palette: ['#ffd23f', '#ff8fb3', '#7be0d6', '#b46bff'], range: 2.6, effect: { aff: 0.12 }, price: 80, rarity: 0, grp: 'toy' },
 ];
 
 // "成长 +25% · 饥饿 -30%" for the palette and the info card
@@ -443,6 +445,36 @@ function ballGeometry() {
   return g;
 }
 
+// ── 1.8 八音盒：木头盒子 + 盖子边 + 侧面的发条摇柄；滚筒和飘出来的音符在 build 里单独建
+function musicBoxGeometry() {
+  const base = new THREE.BoxGeometry(0.56, 0.2, 0.42); base.translate(0, 0.1, 0);
+  const lip = new THREE.BoxGeometry(0.62, 0.045, 0.48); lip.translate(0, 0.222, 0);
+  const g = mergeGeometries([base, lip]);
+  base.dispose(); lip.dispose();
+  return g;
+}
+// 横放的滚筒，轴线沿 X；柱面按角度分成明暗相间的条纹，转起来能看出来在转
+function musicDrumGeometry() {
+  const g = new THREE.CylinderGeometry(0.075, 0.075, 0.34, 16, 1, false);
+  g.rotateZ(Math.PI / 2);
+  const p = g.attributes.position, col = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const a = Math.atan2(p.getZ(i), p.getY(i));
+    const k = Math.floor(((a + Math.PI) / TAU) * 10) % 2 ? 1.0 : 0.45;
+    col[i * 3] = k; col[i * 3 + 1] = k; col[i * 3 + 2] = k;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  return g;
+}
+// 侧面的发条摇柄：一小段轴 + 一圈把手
+function musicCrankGeometry() {
+  const stem = new THREE.CylinderGeometry(0.014, 0.014, 0.1, 8); stem.rotateZ(Math.PI / 2); stem.translate(0.34, 0.13, 0);
+  const knob = new THREE.TorusGeometry(0.05, 0.013, 6, 14); knob.rotateY(Math.PI / 2); knob.translate(0.4, 0.13, 0);
+  const g = mergeGeometries([stem, knob]);
+  stem.dispose(); knob.dispose();
+  return g;
+}
+
 function build(def, colorIdx, U, seed) {
   const g = new THREE.Group(), mats = [];
   const c1 = def.palette[colorIdx % def.palette.length], c2 = def.palette[(colorIdx + 1) % def.palette.length];
@@ -577,6 +609,35 @@ function build(def, colorIdx, U, seed) {
     g.userData.ball = roller;                    // 滚动时由 main.js 转动这个内层（不会影响装饰的朝向）
     mats.push(m);
     recolor = (a, b) => setHolo(m, a, b);
+  } else if (def.id === 'music') {
+    const wood = holo(U, { color: '#4a3a24', color2: c1, pat: 2, base: 0.45, rim: 0.8 });
+    const gold = holo(U, { color: c1, color2: c2, pat: 0, base: 1.25, rim: 1.0 });
+    const drumMat = holo(U, { color: c2, color2: c1, pat: 0, base: 1.1, rim: 0.8, vertexColors: true });
+    const noteMat = holo(U, { color: '#fff3b0', color2: c1, pat: 0, base: 2.2, rim: 0.3, transparent: true, additive: true });
+    const box = new THREE.Mesh(musicBoxGeometry(), wood);
+    const drum = new THREE.Mesh(musicDrumGeometry(), drumMat); drum.position.y = 0.335;
+    const crank = new THREE.Mesh(musicCrankGeometry(), gold);
+    const notes = new THREE.Group();
+    for (let i = 0; i < 3; i++) { const n = new THREE.Mesh(new THREE.SphereGeometry(0.036, 10, 8), noteMat); n.visible = false; notes.add(n); }
+    mats.push(wood, gold, drumMat, noteMat);
+    g.add(box, drum, crank, notes);
+    // 响着的时候（it.playUntil > 当前时间，由 main.js 在点它时设置）滚筒飞快地转、音符绕着盒子往上飘
+    let spin = 0, lastT = 0;
+    g.userData.tick = (t, it) => {
+      const on = !!(it && it.playUntil && t < it.playUntil);
+      const dtt = Math.min(0.05, Math.max(0, t - lastT)); lastT = t;
+      spin += dtt * (on ? 6.5 : 0.12);
+      drum.rotation.x = spin;
+      for (let i = 0; i < notes.children.length; i++) {
+        const n = notes.children[i];
+        n.visible = on;
+        if (!on) continue;
+        const u = (t * 0.42 + i / 3) % 1;
+        n.position.set(Math.sin(u * TAU + i * 2.1) * 0.24, 0.5 + u * 0.5, Math.cos(u * TAU + i * 2.1) * 0.18);
+        n.scale.setScalar(1 - 0.5 * u);
+      }
+    };
+    recolor = (a, b) => { wood.uniforms.uColor2.value.set(a); setHolo(gold, a, b); setHolo(drumMat, b, a); setHolo(noteMat, '#fff3b0', a); };
   } else {       // arch
     const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(c1).multiplyScalar(1.5) });
     const m2 = new THREE.MeshBasicMaterial({ color: new THREE.Color(c2).multiplyScalar(1.1) });
