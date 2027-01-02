@@ -174,6 +174,10 @@ body.has-panel #palette{display:none}
 .rar.r1{color:#4fd8ff}
 .rar.r2{color:#ffd76a}
 .rar.r3{color:#ff9ad6}
+.rar.rreal{color:#ffb86b}
+.paltab{display:flex;gap:4px;margin:0 2px 6px}
+.paltab button{flex:1;padding:4px 0;border:1px solid transparent;border-radius:999px;background:rgba(255,255,255,.04);font-size:12px;color:var(--dim);cursor:pointer}
+.paltab button.on{border-color:var(--a);color:var(--a);background:color-mix(in srgb,var(--a) 14%,transparent)}
 .cx-tip{margin:0;font-size:10px;line-height:1.4;color:var(--dim);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .cx-card.got .cx-tip{color:color-mix(in srgb,var(--txt) 78%,var(--dim))}
 .cx-card:not(.got) .cx-tip{opacity:.7}
@@ -541,6 +545,7 @@ body.hunting #toast{top:92px}
       <li><b>2.2 外观与孟德尔遗传</b>：每条鱼生来都有一套纯外观的基因。<b>花色</b>（原色、暖霞、冷雾、月白、墨染、换彩）和<b>花纹</b>（原花纹、波点、环带、斜纹、星点、渐变）是复等位基因，排在前面的显性；<b>鳍型</b>（大尾大帆、标准、小尾短帆）和<b>体型</b>（圆润、匀称、修长）是不完全显性，杂合就是中间款；<b>霓虹斗鱼、光谱孔雀鱼、烈焰凤凰鱼、七彩麒麟鱼、霓虹狮子鱼</b>还有公母二态（小公鱼鳍尾更大、颜色更艳，小母鱼小巧柔和）。每条鱼从爸妈那里各拿一条等位基因，各基因座独立自由组合，所以同一对爸妈的孩子也会各有各的花色和身材；鱼卡里能看到自己的「外观」和「基因」（两字母一对），有伙伴时还会显示<b>后代预测</b>。基因只改样子，不改成长、饥饿和卖价，旧存档里的鱼会按原来的颜色自动补上基因。</li>
       <li><b>2.3 调整</b>：取消了鱼的小饰品和「送朋友一条鱼」，鱼卡和设置里不再显示这两项；旧存档照常读，旧鱼身上残留的饰品会被自动忽略。其它玩法与 2.2 相同。</li>
       <li><b>2.4 新增</b>：四位鱼缸访客重新建模成立体的 3D 模型——小潜水员会踢脚蹼、吐泡泡，巡逻小机器人眨着眼悬浮巡逻，海龟邮差戴着邮差帽慢悠悠划水，小章鱼八条腕足一起摆动；来访间隔也拉长到 12～20 分钟（第一次 3～5 分钟），好久不见才更像一位稀客。</li>
+      <li><b>2.5 新增 · 写实物种</b>：把 35 种经典鱼全部收集齐（图鉴里都点亮）后，会解锁全新的 35 种<b>写实物种</b>——海鱼 11 种（蓝倒吊、黄金吊、月光蝶、沙丁鱼、红鲷、石斑鱼、鹦嘴鱼、角箱鲀、梭鱼、金枪鱼、鲯鳅）、淡水鱼 8 种（斑马鱼、黑玛丽、月光鱼、鼠鱼、七彩神仙鱼、地图鱼、恐龙鱼、罗汉鱼）、螺 4 种（红苹果螺、宝塔螺、斑马洋葱螺、黄金神秘螺）、贝类 4 种（河蚌、文蛤、扇贝、珍珠贝）、节肢动物 4 种（樱花虾、招潮蟹、寄居蟹、鲎）、两栖动物 4 种（角蛙、红眼树蛙、东方蝾螈、六角恐龙），全部是全新的写实建模与自然光材质。解锁时奖励 200 金币；写实普通种会在「放鱼」里多出一个「写实」分页，写实稀有和史诗出现在鱼店今日特供（每天追加 2 格）和漂流瓶里，也能正常繁殖、遗传和变异；图鉴里多了写实物种一组和对应的集齐奖励。经典 35 种照常可以养。</li>
       <li>快捷键：<b>1–5</b> 切换模式，<b>F</b> 随机投喂，<b>H</b> 隐藏界面，<b>R</b> 复位视角，<b>L</b> 拿起 / 放下逗鱼光点笔，<b>P</b> 留影，<b>Esc</b> 关闭当前的面板或退出留影，<b>Del</b> 卖出选中的装饰。</li>
       <li class="touch-only">触屏：单指拖动旋转视角，<b>双指捏合</b>缩放；标题栏右侧的三个按钮分别是复位视角、随机投喂、隐藏界面（隐藏后点右上角 ◈ 恢复）。</li>
     </ul>

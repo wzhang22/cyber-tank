@@ -6,10 +6,10 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { T, IN, THEMES, MODES, LIMITS, CARE, ECON, BREED, MUTATIONS, rollMutation, LIFE, TRAITS, HABITS, GENES, APPEAR, TRICKS, PLAY, TANKS, setTankTier, CODEX_SETS, APP, SHOW, GADGET, MOOD, SCENES, TREATS, TOYS, LURE, MUSIC, FAV, COMBOS, COMBO, HUNT, BAND, BOTTLE, VISITORS, VISIT, PHOTO } from './world.js';
+import { T, IN, THEMES, MODES, LIMITS, CARE, ECON, BREED, MUTATIONS, rollMutation, LIFE, TRAITS, HABITS, GENES, APPEAR, TRICKS, PLAY, TANKS, setTankTier, CODEX_SETS, APP, REAL, SHOW, GADGET, MOOD, SCENES, TREATS, TOYS, LURE, MUSIC, FAV, COMBOS, COMBO, HUNT, BAND, BOTTLE, VISITORS, VISIT, PHOTO } from './world.js';
 import { clamp, damp, rnd, pick, uid, TAU, lerp } from './util.js';
 import { createTank } from './tank.js';
-import { createFishSystem, SPECIES, stageOf, levelOf, sizeOf } from './fish.js';
+import { createFishSystem, SPECIES, stageOf, levelOf, sizeOf, CLASSIC_IDS, REAL_IDS } from './fish.js';
 import { createDecorSystem, effectText, unlockText, DECOR } from './decor.js';
 import { createVisitorRig } from './visitor.js';
 import { createFx } from './fx.js';
@@ -72,7 +72,11 @@ function start() {
     band: null,                                     // 2.0 水族乐队格子（4×8，null = 默认节奏）
     visitors: {},                                   // 2.0 见过的访客 id -> 1
     showList: [],                                   // 2.0 剧场节目单：鱼的 id，按顺序上台
+    realUnlocked: false,                            // 2.5 写实 35 种是否已解锁（集齐经典 35 种后置为 true）
   };
+  // 2.5：经典 35 种全部在图鉴里点亮 → 解锁写实 35 种
+  const allClassicGot = () => CLASSIC_IDS.every((id) => state.codex.sp[id]);
+  const realOpen = () => !!(state.realUnlocked || allClassicGot());
   const theme = () => THEMES[state.settings.theme] || THEMES.neon;
 
   // ── post-processing
@@ -120,7 +124,7 @@ function start() {
       // the codex pays for anything new, but its own toast would replace the one that says the
       // egg hatched, so it is folded into a single message here
       const news = [];
-      if (discover('sp', baby.sp.id, true)) { const s = SPECIES.find((x) => x.id === baby.sp.id); news.push(`图鉴 +${ECON.CODEX_REWARD.sp[s.rarity] || 10}`); }
+      if (discover('sp', baby.sp.id, true)) { const s = SPECIES.find((x) => x.id === baby.sp.id); news.push(`图鉴 +${(s.real ? ECON.CODEX_REWARD.real : ECON.CODEX_REWARD.sp)[s.rarity] || 10}`); }
       if (baby.mut && discover('mut', baby.mut, true)) news.push(`变异「${mutName(baby.mut)}」 +${ECON.CODEX_REWARD.mut[0]}`);
       toast(`小鱼孵化了：${baby.name}（第 ${baby.gen} 代${baby.mut ? ' · ' + mutName(baby.mut) : ''}${baby.inherited ? ` · 继承了${baby.trait.name}的性格` : ''}）${news.length ? ' · ' + news.join(' · ') : ''}`, 3200);
       logEvent(`小鱼 ${baby.name} 孵化了`, baby.id);
@@ -387,7 +391,7 @@ function start() {
       .concat(gen ? [`× 第 ${f.gen} 代 +${Math.round(gen * 100)}%`] : [])
       .concat(f.mut ? [`× ${mutName(f.mut)} ×${ECON.MUT_BONUS}`] : []).join(' ');
   }
-  const cheapestFish = () => Math.min(...SPECIES.filter((s) => s.rarity === 0).map((s) => s.price));
+  const cheapestFish = () => Math.min(...SPECIES.filter((s) => s.rarity === 0 && (!s.real || realOpen())).map((s) => s.price));
   const fishRoom = () => LIMITS.FISH - fishSys.fishes.length - fishSys.eggs.length;
   function earn(n, why) {
     state.coins = Math.max(0, state.coins + n);
@@ -647,18 +651,28 @@ function start() {
 
   // Codex: what has been seen so far. A new entry pays a small reward, and finishing a whole
   // group (one rarity of fish, all decorations, all mutations, everything) pays a set reward.
-  const spHint = (s) => s.rarity === 0 ? '普通鱼种：在「放鱼」的鱼种列表里就能直接买到'
-    : s.rarity === 1 ? '稀有鱼种：只出现在鱼店的今日特供里' : '史诗鱼种：鱼店今日特供里偶尔会出现';
+  const spHint = (s) => s.real
+    ? (s.rarity === 0 ? '写实物种：集齐 35 种经典鱼后，在「放鱼」的写实列表里就能买到'
+      : s.rarity === 1 ? '写实稀有：集齐 35 种经典鱼后，出现在鱼店的今日特供里' : '写实史诗：集齐 35 种经典鱼后，鱼店今日特供里偶尔出现，漂流瓶也能遇到')
+    : s.rarity === 0 ? '普通鱼种：在「放鱼」的鱼种列表里就能直接买到'
+      : s.rarity === 1 ? '稀有鱼种：只出现在鱼店的今日特供里' : '史诗鱼种：鱼店今日特供里偶尔会出现';
   const decorName = (id) => (DECOR.find((x) => x.id === id) || {}).name || id;
   const codexData = () => {
-    const sp = SPECIES.map((s) => ({ id: s.id, name: s.name, tip: s.tip, rarity: s.rarity, habit: (HABITS[s.habit] || {}).name || '', got: !!state.codex.sp[s.id], img: codexArt.get('sp:' + s.id) || '', hint: spHint(s) }));
+    const open = realOpen();
+    // 2.5：写实物种不预先出现在图鉴里——集齐 35 种经典鱼之前，连数据里都只有经典 35 种和经典套装
+    const sp = SPECIES.filter((s) => open || !s.real).map((s) => ({ id: s.id, name: s.name, tip: s.tip, rarity: s.rarity, habit: (HABITS[s.habit] || {}).name || '', got: !!state.codex.sp[s.id], img: codexArt.get('sp:' + s.id) || '', hint: spHint(s), real: !!s.real, group: s.group || '经典' }));
     const decor = DECOR.map((d) => ({ id: d.id, name: d.name, tip: d.tip, rarity: d.rarity || 0, got: !!state.codex.decor[d.id], color: d.palette[0], hint: '全部装饰都能在「装饰」的列表里直接买到' }));
     const mut = MUTATIONS.map((m) => ({ id: m.id, name: m.name, tip: m.tip, rarity: m.rarity || 0, got: !!state.codex.mut[m.id], img: codexArt.get('mut:' + m.id) || '', hint: `小鱼孵化时有 ${Math.round(ECON.HATCH_MUTATION * 100)}% 概率变异；鱼店今日特供也可能是变异个体` }));
     // 1.8 装饰组合：两张装饰摆在一起才会触发的小彩蛋，发现过就记进图鉴
     const combo = COMBOS.map((c) => ({ id: c.id, name: c.name, tip: c.tip, rarity: -1, got: state.combos.includes(c.id), color: c.color, hint: `把${decorName(c.a)}和${decorName(c.b)}摆在 ${c.r} 个单位以内` }));
-    const members = (s) => s.kind === 'all' ? [...sp, ...decor, ...mut, ...combo] : s.kind === 'sp' ? sp.filter((x) => x.rarity === s.rarity) : s.kind === 'decor' ? decor : s.kind === 'combo' ? combo : mut;
-    const sets = CODEX_SETS.map((s) => { const m = members(s); return { id: s.id, kind: s.kind, rarity: s.rarity, name: s.name, reward: s.reward, got: m.filter((x) => x.got).length, total: m.length, done: !!state.codexSets[s.id] }; });
-    return { sp, decor, mut, combo, sets };
+    // 2.5：经典套装只统计 !real，写实套装统计 real，全图鉴把 70 种鱼 + 装饰 + 变异 + 组合都算进去；
+    // 解锁前写实套装和全图鉴不列出（它们要等写实物种出现后才可能完成）
+    const members = (s) => s.kind === 'all' ? [...sp, ...decor, ...mut, ...combo]
+      : s.kind === 'sp' ? sp.filter((x) => !x.real && x.rarity === s.rarity)
+      : s.kind === 'real' ? sp.filter((x) => x.real && (s.rarity == null || x.rarity === s.rarity))
+      : s.kind === 'decor' ? decor : s.kind === 'combo' ? combo : mut;
+    const sets = CODEX_SETS.filter((s) => open || (s.kind !== 'real' && s.kind !== 'all')).map((s) => { const m = members(s); return { id: s.id, kind: s.kind, rarity: s.rarity, name: s.name, reward: s.reward, got: m.filter((x) => x.got).length, total: m.length, done: !!state.codexSets[s.id] }; });
+    return { sp, decor, mut, combo, sets, realUnlocked: open, classicGot: CLASSIC_IDS.filter((id) => state.codex.sp[id]).length, classicTotal: CLASSIC_IDS.length, realGot: open ? REAL_IDS.filter((id) => state.codex.sp[id]).length : 0, realTotal: REAL_IDS.length };
   };
   // pays any newly completed set once; returns the sets that were just completed
   function checkCodexSets() {
@@ -674,40 +688,69 @@ function start() {
   function discover(kind, id, quiet) {
     const c = state.codex[kind];
     if (!c || !id || c[id]) return false;
-    let reward = 0, name = id;
-    if (kind === 'sp') { const s = SPECIES.find((x) => x.id === id); if (!s) return false; reward = ECON.CODEX_REWARD.sp[s.rarity] || 10; name = s.name; }
+    let reward = 0, name = id, real = false;
+    if (kind === 'sp') {
+      const s = SPECIES.find((x) => x.id === id); if (!s) return false;
+      real = !!s.real; reward = (real ? ECON.CODEX_REWARD.real[s.rarity] : ECON.CODEX_REWARD.sp[s.rarity]) || 10; name = s.name;
+    }
     else if (kind === 'decor') { const d = DECOR.find((x) => x.id === id); if (!d) return false; reward = ECON.CODEX_REWARD.decor[d.rarity || 0] || 5; name = d.name; }
     else { const m = MUTATIONS.find((x) => x.id === id); if (!m) return false; reward = ECON.CODEX_REWARD.mut[0]; name = m.name; }
     c[id] = 1;
     earn(reward);
-    if (ui) ui.setCodex(codexData());
+    // 2.5：最后一种经典鱼点亮的瞬间解锁写实 35 种，补发解锁奖励、追加写实特供，并静默记一行日报
+    const unlocked = kind === 'sp' && !real && !state.realUnlocked && allClassicGot();
+    let unlockMsg = '';
+    if (unlocked) {
+      state.realUnlocked = true;
+      earn(REAL.UNLOCK_REWARD);
+      ensureRealOffers();
+      logEvent(`集齐 35 种经典鱼，解锁了 35 种写实物种 · +${REAL.UNLOCK_REWARD} 金币`);
+      unlockMsg = `✨ 集齐 35 种经典鱼，解锁 35 种写实物种！+${REAL.UNLOCK_REWARD} 金币 · 「放鱼」里多了写实鱼类，鱼店今日特供和漂流瓶也会带来写实物种`;
+    }
+    if (ui) { ui.setCodex(codexData()); if (unlocked) ui.setShop(shopData()); }
     const sets = checkCodexSets();
     if (!quiet) {
-      const msg = [`图鉴解锁：${name} +${reward} 金币`].concat(sets.map((s) => `集齐「${s.name}」+${s.reward}`)).join(' · ');
-      toast(msg, sets.length ? 3400 : 2200);
-      if (sets.length) sfx.fanfare();
-    } else if (sets.length) {
-      // the hatch announcement is on screen right now, so a completed set speaks up after it
-      setTimeout(() => { toast(`图鉴集齐：${sets.map((s) => `${s.name} +${s.reward}`).join('、')} 金币`, 3200); sfx.fanfare(); }, 3400);
+      const msg = [`图鉴解锁：${name} +${reward} 金币`].concat(sets.map((s) => `集齐「${s.name}」+${s.reward}`)).concat(unlockMsg ? [unlockMsg] : []).join(' · ');
+      toast(msg, unlocked ? 5600 : sets.length ? 3400 : 2200);
+      if (sets.length || unlocked) sfx.fanfare();
+    } else {
+      // the hatch / bottle announcement is on screen right now, so a completed set or the unlock speaks up after it
+      const delayed = [sets.length ? `图鉴集齐：${sets.map((s) => `${s.name} +${s.reward}`).join('、')} 金币` : '', unlockMsg].filter(Boolean).join(' · ');
+      if (delayed) setTimeout(() => { toast(delayed, unlockMsg ? 5600 : 3200); sfx.fanfare(); }, 3400);
     }
     return true;
   }
 
   // The fish shop: three daily specials, which is the only way to get rare and epic fish.
+  // 2.5：解锁写实后每天再追加 2 个写实特供（1 个写实稀有 + 1 个写实稀有或史诗）。
   const dayKey = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+  function offerFor(r, real) {
+    const list = SPECIES.filter((s) => s.rarity === r && !!s.real === real);
+    if (!list.length) return null;
+    const sp = pick(list);
+    const mut = Math.random() < ECON.OFFER_MUTATION ? rollMutation().id : null;
+    return { id: uid(), sp: sp.id, mut, price: Math.round(sp.price * ECON.OFFER_MARKUP[r] * (mut ? ECON.MUT_BONUS : 1)) };
+  }
+  // 解锁写实时：如果今天的经典特供已经刷过，就只补上写实的那几格，不覆盖已有的
+  function ensureRealOffers() {
+    if (!realOpen()) return false;
+    const day = dayKey();
+    if (state.offerDay !== day || !state.offers.length) { rollOffers(); return true; }
+    const hasReal = state.offers.some((o) => { const s = SPECIES.find((x) => x.id === o.sp); return s && s.real; });
+    if (hasReal) return false;
+    const add = [];
+    for (const r of [1, Math.random() < REAL.OFFER_EPIC ? 2 : 1]) { const o = offerFor(r, true); if (o) add.push(o); }
+    state.offers.push(...add);
+    return add.length > 0;
+  }
   function rollOffers() {
     const day = dayKey();
     if (state.offerDay === day && state.offers.length) return false;
     state.offerDay = day;
     if (state.treatDay !== day) { state.treatDay = day; state.treats = {}; }      // 小零食每天各一份，跟着鱼店一起刷新
     const out = [];
-    for (const r of [0, 1, Math.random() < 0.3 ? 2 : 1]) {
-      const list = SPECIES.filter((s) => s.rarity === r);
-      if (!list.length) continue;
-      const sp = pick(list);
-      const mut = Math.random() < ECON.OFFER_MUTATION ? rollMutation().id : null;
-      out.push({ id: uid(), sp: sp.id, mut, price: Math.round(sp.price * ECON.OFFER_MARKUP[r] * (mut ? ECON.MUT_BONUS : 1)) });
-    }
+    for (const r of [0, 1, Math.random() < 0.3 ? 2 : 1]) { const o = offerFor(r, false); if (o) out.push(o); }
+    if (realOpen()) for (const r of [1, Math.random() < REAL.OFFER_EPIC ? 2 : 1]) { const o = offerFor(r, true); if (o) out.push(o); }
     state.offers = out;
     return true;
   }
@@ -866,6 +909,7 @@ function start() {
   function placeFishAt(px, py) {
     if (fishRoom() <= 0) { sfx.error(); toast(`鱼缸满了（最多 ${LIMITS.FISH} 条）`); return; }
     const sp = SPECIES.find((s) => s.id === state.pickFish) || SPECIES[0];
+    if (sp.real && !realOpen()) { sfx.error(); toast('集齐 35 种经典鱼后解锁写实物种'); return; }
     if (sp.rarity > 0) { sfx.error(); toast('稀有鱼种只在鱼店的今日特供里出现'); return; }
     if (!pay(sp.price)) { sfx.error(); toast(`金币不够（${sp.name}要 ${sp.price} 金币）`); return; }
     const p = tankEntry(rayAt(px, py));
@@ -934,6 +978,7 @@ function start() {
     codexSets: state.codexSets, guideDone: state.guideDone, buyback: state.buyback,
     treats: state.treats, treatDay: state.treatDay, log: state.log, combos: state.combos,
     hunts: state.hunts, bottles: state.bottles, band: state.band || undefined, visitors: state.visitors, showList: state.showList,
+    realUnlocked: state.realUnlocked || undefined,
   });
   const save = (keepBackup) => writeSave(snapshot(), { keepBackup: !!keepBackup });
   const saveSoon = () => { clearTimeout(saveTimer); saveTimer = setTimeout(save, 1200); };
@@ -1020,6 +1065,8 @@ function start() {
     state.visitors = {};
     if (data.visitors && typeof data.visitors === 'object') for (const v of VISITORS) if (data.visitors[v.id]) state.visitors[v.id] = 1;
     state.showList = Array.isArray(data.showList) ? data.showList.filter((id) => typeof id === 'string') : [];
+    // 2.5：写实解锁（旧存档若已集齐 35 种经典鱼也算解锁；奖励在 applySave 里静默补发一次）
+    state.realUnlocked = data.realUnlocked === true || allClassicGot();
   }
   // whatever the tank already holds counts as seen, so an old save does not open with an empty codex
   function backfillCodex() {
@@ -1040,7 +1087,15 @@ function start() {
     fishSys.load(data.fish); decorSys.load(data.decor); fishSys.loadEggs(data.eggs);
     Object.assign(state.settings, data.settings || {});
     goals.load(data.goals);
-    backfillCodex(); rollOffers(); checkCodexSets();
+    backfillCodex();
+    // 2.5：从旧版本升上来、已经集齐 35 种经典鱼但存档里还没有解锁标记的，静默解锁并补发一次奖励
+    if (allClassicGot() && data.realUnlocked !== true) {
+      state.realUnlocked = true;
+      earn(REAL.UNLOCK_REWARD);
+      logEvent(`集齐 35 种经典鱼，解锁了 35 种写实物种 · +${REAL.UNLOCK_REWARD} 金币`);
+      saveSoon();
+    }
+    rollOffers(); checkCodexSets();
     applySettings(); refreshCounts(); refreshBuffs(); refreshCombos(false); syncPanels();
   }
   // a fresh tank: nothing in it but one free fry and enough coins for a first decoration
@@ -1057,6 +1112,7 @@ function start() {
     state.treats = {}; state.treatDay = ''; state.log = []; state.scene = '';
     state.combos = []; setLure(false, true);
     state.hunts = 0; state.bottles = 0; state.band = null; state.visitors = {}; state.showList = [];
+    state.realUnlocked = false;
     const f = fishSys.add('neon', { x: 0, y: 2.6, z: 0, gr: 0, sat: 80, aff: 0, instant: true });
     state.codex.sp.neon = 1;
     rollOffers();
@@ -1153,7 +1209,7 @@ function start() {
   // ── HUD
   ui = createUI({
     mode: (m) => { sfx.click(); setMode(m); },
-    pickFish: (id) => { state.pickFish = id; },
+    pickFish: (id) => { const s = SPECIES.find((x) => x.id === id); if (s && s.real && !realOpen()) return; state.pickFish = id; },
     pickDecor: (id) => { state.pickDecor = id; },
     sound: (k) => sfx[k] && sfx[k](),
     feedRandom: randomFeed,
@@ -1269,6 +1325,7 @@ function start() {
         decorGot: cx.decor.filter((x) => x.got).length, decorTotal: cx.decor.length,
         mutGot: cx.mut.filter((x) => x.got).length, mutTotal: cx.mut.length,
         comboGot: cx.combo.filter((x) => x.got).length, comboTotal: cx.combo.length,
+        realOpen: cx.realUnlocked, realGot: cx.realGot, realTotal: cx.realTotal,
       };
     },
   });
@@ -2183,12 +2240,15 @@ function start() {
       // 彩蛋鱼：稀有度按 BOTTLE.RARITY 抽，有几率带变异，直接游进缸里
       const r = Math.random();
       const rar = r < BOTTLE.RARITY[0] ? 2 : r < BOTTLE.RARITY[1] ? 1 : 0;
-      const pool = SPECIES.filter((s) => s.rarity === rar);
-      const sp = pick(pool.length ? pool : SPECIES.filter((s) => s.rarity === 0));
+      // 2.5：解锁写实后有 55% 概率从写实池里抽；没解锁时不消耗这枚随机数，老存档的随机序列不变
+      const realPool = realOpen() && Math.random() < REAL.BOTTLE_CHANCE;
+      let pool = SPECIES.filter((s) => s.rarity === rar && !!s.real === realPool);
+      if (!pool.length) pool = SPECIES.filter((s) => s.rarity === rar && (!s.real || realOpen()));
+      const sp = pick(pool.length ? pool : SPECIES.filter((s) => s.rarity === 0 && (!s.real || realOpen())));
       const mut = Math.random() < BOTTLE.MUT_CHANCE ? rollMutation().id : null;
       const f = fishSys.add(sp.id, { x: clamp(bx, -IN.X + 0.6, IN.X - 0.6), y: IN.Y0 + 0.6, z: clamp(bz, -IN.Z + 0.6, IN.Z - 0.6), gr: 0, sat: 85, aff: 15, mut });
       const news = [];
-      if (discover('sp', sp.id, true)) news.push(`图鉴 +${ECON.CODEX_REWARD.sp[sp.rarity] || 10}`);
+      if (discover('sp', sp.id, true)) news.push(`图鉴 +${(sp.real ? ECON.CODEX_REWARD.real : ECON.CODEX_REWARD.sp)[sp.rarity] || 10}`);
       if (mut && discover('mut', mut, true)) news.push(`变异「${mutName(mut)}」 +${ECON.CODEX_REWARD.mut[0]}`);
       fx.ring(f.x, f.y, f.z, f.cols[0], 0.5 + f.len * 0.6);
       fx.burst(f.x, f.y, f.z, f.cols[1], 14, 1.1, 0.12);
@@ -2665,7 +2725,8 @@ function start() {
     tricks: TRICKS, playCfg: PLAY, poke, play, pokeAt, collectAt, resetPlay,
     goals, refreshBuffs, decorReach, ui, nextHint, priceParts,
     eggs: fishSys.eggs, layEgg: (a, b) => fishSys.layEgg(a, b), breedNow: () => fishSys.breedNow(),
-    sellPrice, decorRefund, buyOffer, rollOffers, discover, codexData, shopData, earn, rollMutation,
+    sellPrice, decorRefund, buyOffer, rollOffers, ensureRealOffers, discover, codexData, shopData, earn, rollMutation,
+    classicIds: CLASSIC_IDS, realIds: REAL_IDS, realOpen, allClassicGot, realCfg: REAL,
     buyBack, msToReset, checkCodexSets,
     buyTreat, treats: TREATS, scenes: SCENES, diaryData, logEvent, sceneList, gadget, startShow, toyCfg: TOYS, kickBall,
     lure, lureCfg: LURE, setLure, lureStart: (x, y) => { lure.hold = true; lureStart(x, y); }, lureRelease, lureDrag: () => lureDrag,

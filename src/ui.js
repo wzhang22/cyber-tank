@@ -29,7 +29,9 @@ export function createUI(cb) {
   if (IS_TOUCH) document.body.classList.add('touch');
   if (IS_APP) document.body.classList.add('app');
   let mode = 'view', pickFish = SPECIES[0].id, pickDecor = DECOR[0].id, infoKey = '', toastTimer = 0, settings = {}, coins = 0;
+  let palTab = 'classic', counts = {};                 // 2.5 放鱼列表的「经典 / 写实」分页与各鱼种数量
   const RAR = (r) => ECON.RARITY_NAME[r] || ECON.RARITY_NAME[0];
+  const realOpen = () => !!(codexData && codexData.realUnlocked);
 
   // ── mode bar
   const modeBtns = MODES.map((m, i) => {
@@ -45,7 +47,12 @@ export function createUI(cb) {
   function renderPalette() {
     const el = $('palette');
     if (mode === 'fish') {
-      el.innerHTML = '<h4>选择鱼种</h4>' + SPECIES.filter((s) => s.rarity === 0).map((s) => `<button class="pick${s.id === pickFish ? ' on' : ''}${coins < s.price ? ' poor' : ''}" data-fish="${s.id}"><i class="sw" style="background:linear-gradient(135deg,${s.cols[0]},${s.cols[1]})"></i><span class="tx"><b>${s.name}</b><small>${s.tip}</small></span><span class="ct" data-ct="${s.id}"></span><span class="coin">${s.price}</span></button>`).join('') + '<div class="sub">稀有和史诗鱼种只出现在「鱼店」的今日特供里</div>';
+      const open = realOpen();
+      if (palTab === 'real' && !open) palTab = 'classic';
+      const tabs = open ? `<div class="paltab"><button data-paltab="classic" class="${palTab === 'classic' ? 'on' : ''}">经典</button><button data-paltab="real" class="${palTab === 'real' ? 'on' : ''}">写实</button></div>` : '';
+      const list = SPECIES.filter((s) => s.rarity === 0 && (palTab === 'real') === !!s.real);
+      const tip = palTab === 'real' ? '写实普通种可以直接放养 · 写实稀有和史诗出现在鱼店今日特供和漂流瓶里' : '稀有和史诗鱼种只出现在「鱼店」的今日特供里';
+      el.innerHTML = '<h4>选择鱼种</h4>' + tabs + list.map((s) => `<button class="pick${s.id === pickFish ? ' on' : ''}${coins < s.price ? ' poor' : ''}" data-fish="${s.id}"><i class="sw" style="background:linear-gradient(135deg,${s.cols[0]},${s.cols[1]})"></i><span class="tx"><b>${s.name}</b><small>${s.tip}</small></span><span class="ct" data-ct="${s.id}">${counts[s.id] ? '×' + counts[s.id] : ''}</span><span class="coin">${s.price}</span></button>`).join('') + `<div class="sub">${tip}</div>`;
     } else if (mode === 'decor') {
       const sc = cb.scenes ? cb.scenes() : [];
       const scenesHtml = sc.length ? `<div class="scenes">${sc.map((s) => `<div class="sc${s.on ? ' on' : ''}" style="--c:${esc(s.color)}" title="${esc(s.tip)}"><i></i><b>${esc(s.name)}</b><em>${s.count}/${s.need}</em><small>${esc(s.tip)}</small></div>`).join('')}</div>` : '';
@@ -53,7 +60,8 @@ export function createUI(cb) {
     }
   }
   $('palette').addEventListener('click', (e) => {
-    const f = e.target.closest('[data-fish]'), d = e.target.closest('[data-decor]');
+    const t = e.target.closest('[data-paltab]'), f = e.target.closest('[data-fish]'), d = e.target.closest('[data-decor]');
+    if (t) { palTab = t.dataset.paltab; sfxTick(); renderPalette(); return; }
     if (f) { pickFish = f.dataset.fish; cb.pickFish(pickFish); sfxTick(); renderPalette(); }
     if (d) { pickDecor = d.dataset.decor; cb.pickDecor(pickDecor); sfxTick(); renderPalette(); }
   });
@@ -166,7 +174,8 @@ export function createUI(cb) {
     const tankGrp = tk ? `<div class="grp"><label>鱼缸</label><div class="tankinfo">现在是 <b>${tk.name}</b> · ${tk.size.join(' × ')}<br>最多 ${tk.fish} 条鱼 · ${tk.decor} 件装饰${tk.next ? `<br>下一缸 <b>${tk.next.name}</b> · ${tk.next.size.join(' × ')} · 最多 ${tk.next.fish} 条鱼 / ${tk.next.decor} 件装饰` : '<br>已经是最大的缸了'}</div></div>` : '';
     const upBtn = tk && tk.next ? `<button data-act="upgradeTank" data-confirm="1" data-label="升级鱼缸 · ${tk.next.price}">升级鱼缸 · ${tk.next.price}</button>` : '';
     const kb = sv.size ? (sv.size / 1024).toFixed(1) : '0.0';
-    const about = `<div class="grp"><label>关于</label><div class="tankinfo" id="setAbout">赛博鱼缸 <b>v${esc(sv.version || '2.4')}</b> · 图鉴 鱼 ${sv.spGot ?? 0}/${sv.spTotal ?? 0} · 装饰 ${sv.decorGot ?? 0}/${sv.decorTotal ?? 0} · 变异 ${sv.mutGot ?? 0}/${sv.mutTotal ?? 0} · 组合 ${sv.comboGot ?? 0}/${sv.comboTotal ?? 0}<br>存档 ${kb} KB${sv.backupAt ? ` · 上次备份 ${when}` : ''}<br>2.4 新增：鱼缸访客重新建模成会动的 3D 模型（小潜水员、巡逻小机器人、海龟邮差、小章鱼），来访间隔拉长到 12～20 分钟<br>2.3 调整：取消鱼的小饰品和送朋友一条鱼，鱼卡和设置更清爽<br>2.2 新增：每条鱼的花色（6 种）、花纹（6 种）、鳍型与体型（各 3 档）随机组合，5 种鱼有公母二态；孟德尔遗传繁育，鱼卡里能看外观、基因型和后代预测<br>2.1 调优：7 种习性、7 种性格（新增 好奇、淘气）、游速分档更分明，各类随缘事件更少更安静<br>2.0 新增：缸里寻宝、水族乐队、留影相框贴纸、漂流瓶、鱼缸访客、夜晚模式与节日主题、家谱与节目单<br>1.9 美化：玻璃水线、浮游光尘、焦散光纹、饥饿气泡与新界面细节<br>1.8 新增：逗鱼光点笔、八音盒、装饰组合彩蛋、每条鱼的心头好</div></div>`;
+    // 关于只写版本号、图鉴进度和存档大小；不写各版本游戏内容的说明文字
+    const about = `<div class="grp"><label>关于</label><div class="tankinfo" id="setAbout">赛博鱼缸 <b>v${esc(sv.version || '2.5')}</b> · 图鉴 鱼 ${sv.spGot ?? 0}/${sv.spTotal ?? 0} · 装饰 ${sv.decorGot ?? 0}/${sv.decorTotal ?? 0} · 变异 ${sv.mutGot ?? 0}/${sv.mutTotal ?? 0} · 组合 ${sv.comboGot ?? 0}/${sv.comboTotal ?? 0}<br>存档 ${kb} KB${sv.backupAt ? ` · 上次备份 ${when}` : ''}</div></div>`;
     $('settings').innerHTML = `
       <div class="hd"><b>设置</b><button class="x" data-act="closeSet" title="关闭">✕</button></div>
       <div class="grp"><label>主题</label>${seg('theme', Object.entries(THEMES).map(([k, t]) => [k, t.name]))}</div>
@@ -291,7 +300,7 @@ export function createUI(cb) {
     return `<div class="cx-card${got ? ' got' : ''}" data-kind="${kind}" data-id="${esc(x.id)}">
       ${thumb}
       <div class="cx-bd">
-        <div class="cx-top"><b>${got ? esc(x.name) : '？？？'}</b>${rar(x.rarity)}</div>
+        <div class="cx-top"><b>${got ? esc(x.name) : '？？？'}</b>${x.real ? '<span class="rar rreal">写实</span>' : ''}${rar(x.rarity)}</div>
         <p class="cx-tip">${got ? esc(x.tip) : '未发现'}</p>
       </div>
     </div>`;
@@ -308,7 +317,9 @@ export function createUI(cb) {
       const got = list.filter((x) => x.got).length;
       return `<div class="sec"><span>${title}</span><em>${got}/${list.length}</em><i class="pbar"><b style="width:${Math.round(100 * got / Math.max(1, list.length))}%"></b></i></div><div class="cgrid">${shown.map((x) => codexCard(x, kind)).join('')}</div>`;
     };
-    return (sec('鱼种', d.sp, 'sp') + sec('装饰', d.decor, 'decor') + sec('变异', d.mut, 'mut') + sec('装饰组合', d.combo || [], 'combo')) || '<div class="sub">没有符合条件的图鉴</div>';
+    const classic = d.sp.filter((x) => !x.real), real = d.sp.filter((x) => x.real);
+    // 2.5：写实物种不预先解锁——codexData 在集齐 35 种经典鱼之前根本不给写实条目，这一栏和解锁前的锁定提示都不出现；解锁后才像经典一样分组显示
+    return (sec('鱼种', classic, 'sp') + sec('写实物种', real, 'sp') + sec('装饰', d.decor, 'decor') + sec('变异', d.mut, 'mut') + sec('装饰组合', d.combo || [], 'combo')) || '<div class="sub">没有符合条件的图鉴</div>';
   }
   function renderCodex() {
     if (!codexData) return;
@@ -345,7 +356,7 @@ export function createUI(cb) {
     const kindName = kind === 'sp' ? '鱼种' : kind === 'decor' ? '装饰' : kind === 'combo' ? '装饰组合' : '变异';
     $('cxBigName').textContent = got ? x.name : '？？？';
     $('cxBigBody').innerHTML = `${art}
-      <div class="cxbmeta">${rar(x.rarity)}<span>${kindName}</span>${got && x.habit ? `<span>${esc(x.habit)}</span>` : ''}${got ? '<span>已发现</span>' : '<span class="unk">未发现</span>'}</div>
+      <div class="cxbmeta">${rar(x.rarity)}${x.real ? '<span class="rreal">写实</span>' : ''}<span>${kindName}</span>${got && x.real && x.group ? `<span>${esc(x.group)}</span>` : ''}${got && x.habit ? `<span>${esc(x.habit)}</span>` : ''}${got ? '<span>已发现</span>' : '<span class="unk">未发现</span>'}</div>
       <p class="cxbtext">${got ? esc(x.tip) : '还没发现这一条，遇到它之后这里会记下来。'}</p>
       <p class="cxbhow">怎么遇到：${esc(x.hint || '')}</p>`;
     el.classList.add('show');
@@ -633,8 +644,13 @@ export function createUI(cb) {
       renderPalette();
       closePanels();
     },
-    setPicks(fish, decor) { pickFish = fish; pickDecor = decor; renderPalette(); },
-    setCounts(counts) { for (const s of SPECIES) { const n = document.querySelector(`[data-ct="${s.id}"]`); if (n) n.textContent = counts[s.id] ? '×' + counts[s.id] : ''; } },
+    setPicks(fish, decor) {
+      pickFish = fish; pickDecor = decor;
+      const sp = SPECIES.find((s) => s.id === fish);
+      if (sp && sp.real && realOpen()) palTab = 'real'; else if (sp && !sp.real) palTab = 'classic';
+      renderPalette();
+    },
+    setCounts(c) { counts = { ...c }; for (const s of SPECIES) { const n = document.querySelector(`[data-ct="${s.id}"]`); if (n) n.textContent = counts[s.id] ? '×' + counts[s.id] : ''; } },
     setInfo, updateInfo, showSettings, showHelp, closePanels,
     setCoach, openCodex: () => showPanel('codex', true),
     setMoods, showDiary: (on) => showPanel('diary', on), diaryOpen: () => $('diary').classList.contains('show'),
@@ -645,7 +661,9 @@ export function createUI(cb) {
     setRoster(rows) { rosterRows = rows; if ($('roster').classList.contains('show')) renderRoster(false); },
     setShop(d) { shopData = d; if ($('shop').classList.contains('show')) renderShop(); },
     setCodex(d) {
+      const wasOpen = realOpen();
       codexData = d;
+      if (mode === 'fish' && realOpen() !== wasOpen) renderPalette();      // 解锁/重置后放鱼列表的「写实」分页跟着变
       if (!$('codex').classList.contains('show')) return;
       // 面板已经搭好时只换内容，搜索框和它的焦点留在原地
       const list = $('codexList');

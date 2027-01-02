@@ -109,10 +109,11 @@ const steps = [
     await page.evaluate(() => {
       const t = window.__tank;
       document.getElementById('roster').classList.remove('show'); document.body.classList.remove('has-panel');
+      t.ui.setCoach(null); t.visitorClear();
       t.setMode('view'); t.select(null);
       t.applyTank(2);                                   // the big tank, so all 25 species fit
       t.fishSys.clear(); t.decorSys.clear();           // a clean tank, so the models are not hidden behind props
-      const ids = t.species.map((s) => s.id);              // every species, five to a row
+      const ids = t.species.filter((s) => !s.real).map((s) => s.id);   // the 35 classic species, five to a row
       const ys = [5.7, 4.5, 3.3, 2.1, 1.1], zs = [2.2, 1.1, 0.0, -1.1, -2.2];
       ids.forEach((sp, i) => {
         const row = Math.floor(i / 5), col = i % 5;
@@ -122,6 +123,7 @@ const steps = [
       t.cam.lookAt = [0, 3.4, 0]; t.cam.tAz = 0; t.cam.tEl = 0.05; t.cam.tZoom = 0.78;
     });
     await warm(4);
+    await quiet();
   }],
   ['10-decor-lineup', async () => {
     await page.evaluate(() => {
@@ -165,7 +167,7 @@ const steps = [
       t.setPhoto(true);
       t.photoFrame('polaroid'); t.photoSticker('heart'); t.photoStampSticker(800, 150);
       t.photoSticker('star'); t.photoStampSticker(135, 125);
-      t.photoSticker(''); t.photoCaption('赛博鱼缸 2.4');
+      t.photoSticker(''); t.photoCaption('赛博鱼缸 2.5');
     });
     await warm(120);
     await quiet();
@@ -213,6 +215,32 @@ const steps = [
       t.cam.lookAt = [0, 2.7, 0]; t.cam.tAz = 0.2; t.cam.tEl = 0.08; t.cam.tZoom = 0.8;
     });
     await warm(40);
+    await quiet();
+  }],
+  // 2.5: 35 realistic species — 18 swimmers in three rows above, 17 bottom dwellers resting on the floor
+  ['27-real-lineup', async () => {
+    await page.evaluate(() => {
+      const t = window.__tank;
+      t.ui.closePanels(); t.huntStop(true); t.ui.setCoach(null); t.visitorClear();
+      t.setMode('view'); t.select(null);
+      t.applyTank(2);
+      t.fishSys.clear(); t.decorSys.clear();
+      const real = t.species.filter((s) => s.real);
+      const up = real.filter((s) => !s.bottom), low = real.filter((s) => s.bottom);
+      const ys = [5.95, 4.75, 3.55], zs = [2.0, 0.0, -2.0];
+      up.forEach((sp, i) => {
+        const row = Math.floor(i / 6), col = i % 6;
+        const f = t.addFish(sp.id, { x: -5.0 + col * 2.0, y: ys[row], z: zs[row], h: 0.12, instant: true, gr: 999 });
+        f.speed = 0; f.retarget = 99; f.gx = f.x; f.gy = f.y; f.gz = f.z;
+      });
+      low.forEach((sp, i) => {
+        const row = Math.floor(i / 9), col = i % 9;
+        const f = t.addFish(sp.id, { x: -5.2 + col * 1.3, y: 0.5, z: row === 0 ? 1.9 : -0.9, h: 0.1, instant: true, gr: 999 });
+        f.speed = 0; f.retarget = 99; f.gx = f.x; f.gy = f.y; f.gz = f.z;
+      });
+      t.cam.lookAt = [0, 3.05, 0]; t.cam.tAz = 0; t.cam.tEl = 0.05; t.cam.tZoom = 0.78;
+    });
+    await warm(4);
     await quiet();
   }],
 ];

@@ -51,6 +51,50 @@ export const SPECIES = [
   { id: 'whale', name: '星穹鲸鲨', tip: '满身星点的大块头，慢悠悠地巡游，像一片移动的星空', len: [1.85, 2.15], h: 0.4, w: 0.36, ped: 0.08, sM: 0.38, pect: 3.0, tail: { len: 0.42, spread: 0.4, fork: 0.7 }, dorsal: [0.34, 0.56, 0.18], speed: 0.6, depth: [1.4, 4.2], turn: 0.9, pat: 26, kind: 0, cols: ['#3d7bff', '#19e6ff', '#0b1830'], decay: 1.4, growMax: 70, price: 880, rarity: 2 },
   { id: 'phoenix', name: '烈焰凤凰鱼', tip: '尾鳍像凤凰的尾羽一样拖得很长，游动时像一团流动的火', len: [0.9, 1.15], h: 0.44, w: 0.16, ped: 0.06, sM: 0.4, pect: 2.0, tail: { len: 0.66, spread: 0.5, fork: 0.12 }, dorsal: [0.18, 0.86, 0.46], speed: 0.6, depth: [1.0, 3.6], turn: 1.8, pat: 29, kind: 0, cols: ['#ff7a1a', '#ff2fd0', '#2a0a14'], decay: 1.0, growMax: 55, price: 760, rarity: 2 },
   { id: 'aurora', name: '极光燕鱼', tip: '高挑的燕鱼，身上的极光像帘子一样缓缓流动', len: [0.75, 0.95], h: 0.68, w: 0.12, ped: 0.06, sM: 0.4, pect: 1.8, tail: { len: 0.55, spread: 0.4, fork: 0.3 }, dorsal: [0.2, 0.82, 0.5], speed: 0.5, depth: [1.4, 4.4], turn: 1.7, pat: 30, kind: 0, cols: ['#3dffb0', '#b46bff', '#0a1030'], decay: 0.9, growMax: 50, price: 820, rarity: 2 },
+  // ── 2.5 写实物种：集齐上面 35 种经典鱼后解锁。全新追加在末尾，不改动前面 35 种的顺序。
+  // real: true 表示写实物种；group 是分类（海鱼 / 淡水鱼 / 螺 / 贝类 / 节肢动物 / 两栖动物）。
+  // 它们用独立的写实着色器与建模函数（kind 9 写实鱼、10 螺、11 贝类、12 虾蟹、13 蟹/寄居蟹/鲎、14 蛙、15 蝾螈）。
+  // 海鱼（11）
+  { id: 'tang', name: '蓝倒吊', tip: '蓝得像一块宝石，尾巴却是一抹亮黄，总爱贴着珊瑚游', group: '海鱼', real: true, len: [0.72, 0.9], h: 0.48, w: 0.13, ped: 0.09, sM: 0.38, tailType: 'fork', tail: { len: 0.32, spread: 0.28, fork: 0.75 }, dorsalType: 'long', dorsal: [0.2, 0.86, 0.13], anal: 0.12, pect: 1.6, speed: 0.85, depth: [1.0, 3.6], turn: 2.4, pat: 49, kind: 9, cols: ['#2a63d8', '#0b1730', '#b7d3f2'], finCol: '#ffd23c', eye: '#141820', decay: 1.05, growMax: 42, price: 55, rarity: 0 },
+  { id: 'yelltang', name: '黄金吊', tip: '高高扁扁的一片亮黄，像一片会游动的柠檬', group: '海鱼', real: true, len: [0.68, 0.84], h: 0.62, w: 0.11, ped: 0.07, sM: 0.42, tailType: 'truncate', tail: { len: 0.26, spread: 0.26, fork: 0.12 }, dorsalType: 'long', dorsal: [0.16, 0.88, 0.22], anal: 0.22, pect: 1.4, speed: 0.75, depth: [0.9, 3.4], turn: 2.0, pat: 40, kind: 9, cols: ['#ffd21f', '#ffe36a', '#fff3b0'], finCol: '#ffe066', eye: '#161616', decay: 1.0, growMax: 40, price: 50, rarity: 0 },
+  { id: 'butterfly', name: '月光蝶', tip: '白底橘纹的蝴蝶鱼，眼睛上有一道黑眼罩', group: '海鱼', real: true, len: [0.6, 0.75], h: 0.55, w: 0.09, ped: 0.06, sM: 0.42, tailType: 'truncate', tail: { len: 0.22, spread: 0.22, fork: 0.15 }, dorsalType: 'spiny', dorsal: [0.28, 0.84, 0.18], anal: 0.2, pect: 1.3, speed: 0.6, depth: [0.9, 3.2], turn: 2.2, pat: 47, kind: 9, cols: ['#f6efe2', '#ff8a1f', '#e2d6bf'], finCol: '#f4e6cf', eye: '#1b1b1b', decay: 0.95, growMax: 38, price: 45, rarity: 0 },
+  { id: 'sardine', name: '沙丁鱼', tip: '银亮的小鱼挤成一群，侧线泛着蓝光', group: '海鱼', real: true, len: [0.34, 0.44], h: 0.24, w: 0.12, ped: 0.06, sM: 0.34, tailType: 'fork', tail: { len: 0.3, spread: 0.22, fork: 0.85 }, dorsalType: 'soft', dorsal: [0.42, 0.62, 0.1], pect: 1.2, speed: 1.1, depth: [1.6, 4.2], turn: 3.4, pat: 48, kind: 9, cols: ['#8fb7d9', '#2b5b8c', '#eef4f8'], finCol: '#dbe7f0', eye: '#1a1a1a', school: true, decay: 1.25, growMax: 24, price: 28, rarity: 0 },
+  { id: 'snapper', name: '红鲷', tip: '一身喜庆的粉红，身上撒着淡淡的浅色斑点', group: '海鱼', real: true, len: [0.72, 0.9], h: 0.44, w: 0.17, ped: 0.1, sM: 0.38, tailType: 'fork', tail: { len: 0.32, spread: 0.28, fork: 0.72 }, dorsalType: 'spiny', dorsal: [0.26, 0.78, 0.15], anal: 0.11, pect: 1.7, speed: 0.8, depth: [1.0, 3.4], turn: 2.0, pat: 43, kind: 9, cols: ['#e2556b', '#ffd6c9', '#f7b4bd'], finCol: '#f08a98', eye: '#d9c27a', decay: 1.1, growMax: 45, price: 220, rarity: 1 },
+  { id: 'grouper', name: '石斑鱼', tip: '石头一样沉稳的大嘴鱼，身上是一块块斑驳的迷彩', group: '海鱼', real: true, len: [0.9, 1.12], h: 0.42, w: 0.2, ped: 0.11, sM: 0.36, belly: 1.05, tailType: 'round', tail: { len: 0.28, spread: 0.3, fork: 0.05 }, dorsalType: 'spiny', dorsal: [0.22, 0.82, 0.16], anal: 0.1, pect: 1.8, speed: 0.55, depth: [0.7, 2.4], turn: 1.6, pat: 44, kind: 9, cols: ['#8f6a45', '#5a3d22', '#d8c3a5'], finCol: '#a9865f', eye: '#c9a24a', decay: 1.0, growMax: 55, price: 300, rarity: 1 },
+  { id: 'parrot', name: '鹦嘴鱼', tip: '长着一张像鹦鹉喙的嘴，青绿的身子缀着粉色的斑', group: '海鱼', real: true, len: [0.85, 1.05], h: 0.42, w: 0.19, ped: 0.1, sM: 0.38, tailType: 'truncate', tail: { len: 0.3, spread: 0.28, fork: 0.35 }, dorsalType: 'spiny', dorsal: [0.22, 0.82, 0.14], anal: 0.1, pect: 1.6, beak: true, speed: 0.7, depth: [0.9, 3.2], turn: 1.9, pat: 44, kind: 9, cols: ['#2fb894', '#ff7f9e', '#bfe9d9'], finCol: '#5fd3b4', eye: '#e8b04a', decay: 1.05, growMax: 50, price: 280, rarity: 1 },
+  { id: 'boxfish', name: '角箱鲀', tip: '方方正正的黄色小盒子，头顶还长着两只小角', group: '海鱼', real: true, len: [0.5, 0.62], h: 0.44, w: 0.34, ped: 0.12, sM: 0.34, boxy: true, tailType: 'fan', tail: { len: 0.24, spread: 0.24, fork: 0.05 }, dorsalType: 'soft', dorsal: [0.55, 0.72, 0.12], anal: 0.08, pect: 1.6, horn: true, speed: 0.45, depth: [0.8, 2.6], turn: 2.0, pat: 43, kind: 9, cols: ['#ffd23f', '#2b2416', '#fff1b8'], finCol: '#ffe27a', eye: '#1a1a1a', decay: 0.95, growMax: 35, price: 240, rarity: 1 },
+  { id: 'barracuda', name: '梭鱼', tip: '细长银亮的海上猎手，会突然像箭一样冲出去', group: '海鱼', real: true, len: [1.2, 1.45], h: 0.2, w: 0.13, ped: 0.07, sM: 0.3, tailType: 'crescent', tail: { len: 0.32, spread: 0.24, fork: 0.88 }, dorsalType: 'twin', dorsal: [0.3, 0.42, 0.08], anal: 0.07, pect: 1.4, speed: 1.25, depth: [1.4, 4.2], turn: 2.6, pat: 41, kind: 9, cols: ['#b9c6cf', '#3f4d57', '#eef3f5'], finCol: '#d3dde3', eye: '#d9c27a', dash: true, decay: 1.2, growMax: 60, price: 640, rarity: 2 },
+  { id: 'tuna', name: '金枪鱼', tip: '流线型的大块头，背深腹银，尾鳍像一弯新月', group: '海鱼', real: true, len: [1.45, 1.75], h: 0.44, w: 0.25, ped: 0.06, sM: 0.32, tailType: 'crescent', tail: { len: 0.4, spread: 0.36, fork: 0.95 }, dorsalType: 'spiny', dorsal: [0.28, 0.56, 0.18], anal: 0.1, pect: 2.2, speed: 1.05, depth: [1.8, 4.6], turn: 1.6, pat: 40, kind: 9, cols: ['#264a7a', '#12233d', '#dfe6ec'], finCol: '#cfd9e0', eye: '#c9c27a', dash: true, decay: 1.4, growMax: 65, price: 880, rarity: 2 },
+  { id: 'mahi', name: '鲯鳅', tip: '额头上隆起的绿色大鱼，背鳍从头顶一直飘到尾巴', group: '海鱼', real: true, len: [1.3, 1.55], h: 0.4, w: 0.16, ped: 0.05, sM: 0.25, hump: 0.16, belly: 1.05, tailType: 'crescent', tail: { len: 0.42, spread: 0.38, fork: 0.9 }, dorsalType: 'long', dorsal: [0.06, 0.94, 0.34], anal: 0.1, pect: 2.0, speed: 1.1, depth: [1.6, 4.4], turn: 1.8, pat: 43, kind: 9, cols: ['#5fc93e', '#ffd43b', '#e6f5b8'], finCol: '#2e9ad6', eye: '#e8d27a', decay: 1.25, growMax: 60, price: 760, rarity: 2 },
+  // 淡水鱼（8）
+  { id: 'zebra', name: '斑马鱼', tip: '银蓝色的小鱼身上有几道平行条纹，喜欢成群游动', group: '淡水鱼', real: true, len: [0.32, 0.42], h: 0.2, w: 0.1, ped: 0.06, sM: 0.34, tailType: 'fork', tail: { len: 0.26, spread: 0.18, fork: 0.5 }, dorsalType: 'soft', dorsal: [0.42, 0.62, 0.09], pect: 1.2, speed: 1.05, depth: [1.4, 4.0], turn: 3.4, pat: 42, kind: 9, cols: ['#a9c7e8', '#2a66c8', '#f0f6fb'], finCol: '#cfe1f2', eye: '#1a1a1a', school: true, decay: 1.25, growMax: 22, price: 25, rarity: 0 },
+  { id: 'molly', name: '黑玛丽', tip: '通体乌黑发亮，游起来像一小块会摆尾的墨玉', group: '淡水鱼', real: true, len: [0.42, 0.55], h: 0.32, w: 0.15, ped: 0.09, sM: 0.4, tailType: 'fan', tail: { len: 0.34, spread: 0.32, fork: 0.05 }, dorsalType: 'soft', dorsal: [0.3, 0.72, 0.14], pect: 1.4, speed: 0.7, depth: [1.2, 3.6], turn: 2.0, pat: 40, kind: 9, cols: ['#1b1d22', '#343a46', '#4a5160'], finCol: '#2a2d34', eye: '#b9c4d0', decay: 1.05, growMax: 30, price: 30, rarity: 0 },
+  { id: 'platy', name: '月光鱼', tip: '橘红的小身子点缀着黑斑，尾巴像一把小扇子', group: '淡水鱼', real: true, len: [0.38, 0.5], h: 0.3, w: 0.14, ped: 0.08, sM: 0.4, tailType: 'fan', tail: { len: 0.28, spread: 0.26, fork: 0.05 }, dorsalType: 'soft', dorsal: [0.32, 0.68, 0.12], pect: 1.3, speed: 0.85, depth: [1.2, 3.6], turn: 2.4, pat: 43, kind: 9, cols: ['#f2643a', '#2a1a18', '#ffd9a8'], finCol: '#ff9a5e', eye: '#f2e2b0', decay: 1.15, growMax: 26, price: 32, rarity: 0 },
+  { id: 'cory', name: '鼠鱼', tip: '贴着缸底的小装甲鱼，嘴边两撇小胡子一抖一抖', group: '淡水鱼', real: true, len: [0.36, 0.48], h: 0.28, w: 0.24, ped: 0.08, sM: 0.38, belly: 0.82, tailType: 'fork', tail: { len: 0.26, spread: 0.2, fork: 0.55 }, dorsalType: 'soft', dorsal: [0.28, 0.52, 0.24], anal: 0.06, pect: 2.0, barbel: 0.12, adipose: true, speed: 0.5, depth: [0.5, 1.4], turn: 2.2, pat: 43, kind: 9, cols: ['#b9a27d', '#4d3d2a', '#e9dfc8'], finCol: '#cbb894', eye: '#2a2018', bottom: true, decay: 0.95, growMax: 30, price: 42, rarity: 0 },
+  { id: 'discus', name: '七彩神仙鱼', tip: '圆滚滚的彩色圆盘，身上有一道道竖纹，慢悠悠地游', group: '淡水鱼', real: true, len: [0.75, 0.92], h: 0.95, w: 0.1, ped: 0.08, sM: 0.42, tailType: 'fan', tail: { len: 0.16, spread: 0.24, fork: 0.02 }, dorsalType: 'long', dorsal: [0.14, 0.88, 0.36], anal: 0.34, pect: 1.5, speed: 0.45, depth: [1.0, 3.2], turn: 1.6, pat: 41, kind: 9, cols: ['#e86a3a', '#2aa6b8', '#ffe0c2'], finCol: '#e99a5a', eye: '#e2452f', decay: 0.95, growMax: 45, price: 360, rarity: 1 },
+  { id: 'oscar', name: '地图鱼', tip: '深色身子上铺着橘红的斑块，像一张会游的地图', group: '淡水鱼', real: true, len: [0.85, 1.05], h: 0.46, w: 0.2, ped: 0.11, sM: 0.38, belly: 1.05, tailType: 'round', tail: { len: 0.3, spread: 0.3, fork: 0.05 }, dorsalType: 'long', dorsal: [0.2, 0.76, 0.2], anal: 0.14, pect: 1.7, speed: 0.65, depth: [1.0, 3.2], turn: 1.8, pat: 44, kind: 9, cols: ['#3a3a2c', '#ff7a2a', '#9a8f70'], finCol: '#5a4a2a', eye: '#d9a441', decay: 1.1, growMax: 50, price: 260, rarity: 1 },
+  { id: 'bichir', name: '恐龙鱼', tip: '长条形的老古董，背上排着一串小鳍，喜欢贴着缸底', group: '淡水鱼', real: true, len: [1.0, 1.25], h: 0.2, w: 0.16, ped: 0.1, sM: 0.58, belly: 0.9, tailType: 'fan', tail: { len: 0.18, spread: 0.16, fork: 0.05 }, dorsalType: 'long', dorsal: [0.18, 0.85, 0.08], anal: 0.05, pect: 1.5, speed: 0.45, depth: [0.5, 1.5], turn: 2.0, pat: 44, kind: 9, cols: ['#8a8a5a', '#3a3524', '#d9d2a8'], finCol: '#a8a06e', eye: '#c9b06a', bottom: true, decay: 0.95, growMax: 50, price: 300, rarity: 1 },
+  { id: 'flowerhorn', name: '罗汉鱼', tip: '额头上鼓起一个圆圆的肉瘤，一身红艳艳的彩斑', group: '淡水鱼', real: true, len: [0.85, 1.05], h: 0.52, w: 0.2, ped: 0.11, sM: 0.38, hump: 0.28, belly: 1.05, tailType: 'fan', tail: { len: 0.3, spread: 0.32, fork: 0.05 }, dorsalType: 'long', dorsal: [0.18, 0.84, 0.26], anal: 0.18, pect: 1.8, speed: 0.65, depth: [0.9, 3.0], turn: 1.8, pat: 43, kind: 9, cols: ['#e8574a', '#ff9fa8', '#ffe3d6'], finCol: '#ff8a8f', eye: '#e8c06a', decay: 1.15, growMax: 55, price: 720, rarity: 2 },
+  // 螺（4）
+  { id: 'ramshorn', name: '红苹果螺', tip: '扁扁的红色螺旋壳，慢慢啃着缸底的小家伙', group: '螺', real: true, len: [0.34, 0.46], h: 0.38, w: 0.34, shellType: 'ramshorn', speed: 0.25, depth: [0.5, 1.3], turn: 1.8, pat: 50, kind: 10, cols: ['#c9402e', '#ff8a5a', '#f2b8a0'], finCol: '#e06a48', eye: '#1a1210', bottom: true, decay: 0.8, growMax: 28, price: 35, rarity: 0 },
+  { id: 'trumpet', name: '宝塔螺', tip: '高塔一样的细长螺壳，喜欢一头扎进缸底慢慢挪', group: '螺', real: true, len: [0.42, 0.56], h: 0.5, w: 0.28, shellType: 'trumpet', speed: 0.22, depth: [0.5, 1.2], turn: 1.6, pat: 50, kind: 10, cols: ['#7a5a3a', '#d9b884', '#c9b090'], finCol: '#9a7a52', eye: '#1a1210', bottom: true, decay: 0.8, growMax: 30, price: 30, rarity: 0 },
+  { id: 'nerite', name: '斑马洋葱螺', tip: '圆圆亮亮的壳上绕着黑黄相间的条纹', group: '螺', real: true, len: [0.32, 0.42], h: 0.38, w: 0.32, shellType: 'nerite', speed: 0.24, depth: [0.5, 1.4], turn: 1.8, pat: 50, kind: 10, cols: ['#d9a024', '#2a2018', '#f2d48a'], finCol: '#c99424', eye: '#141210', bottom: true, decay: 0.8, growMax: 32, price: 180, rarity: 1 },
+  { id: 'mystery', name: '黄金神秘螺', tip: '金黄色的圆壳像一颗小果子，壳口总盖着圆圆的厣', group: '螺', real: true, len: [0.38, 0.5], h: 0.42, w: 0.36, shellType: 'mystery', speed: 0.24, depth: [0.5, 1.4], turn: 1.8, pat: 50, kind: 10, cols: ['#f2b81f', '#8a5a10', '#ffe9a8'], finCol: '#e0a61c', eye: '#141210', bottom: true, decay: 0.8, growMax: 35, price: 200, rarity: 1 },
+  // 贝类（4）
+  { id: 'mussel', name: '河蚌', tip: '两片长长的壳微微张着，默默滤着水里的浮游生物', group: '贝类', real: true, len: [0.55, 0.72], h: 0.36, w: 0.24, valveType: 'mussel', speed: 0.12, depth: [0.5, 1.2], turn: 1.2, pat: 51, kind: 11, cols: ['#5a6b4a', '#2a3324', '#b9c2a0'], finCol: '#6f8058', eye: '#0d0d0d', bottom: true, filter: true, decay: 0.7, growMax: 35, price: 45, rarity: 0 },
+  { id: 'clam', name: '文蛤', tip: '圆圆润润的浅色贝壳，偶尔张开一条小缝', group: '贝类', real: true, len: [0.4, 0.52], h: 0.4, w: 0.3, valveType: 'clam', speed: 0.12, depth: [0.5, 1.2], turn: 1.2, pat: 51, kind: 11, cols: ['#d9c7a0', '#8a6a4a', '#f5eed9'], finCol: '#c9b48a', eye: '#0d0d0d', bottom: true, filter: true, decay: 0.7, growMax: 30, price: 35, rarity: 0 },
+  { id: 'scallop', name: '扇贝', tip: '一把会开合的橘粉色小扇子，壳边还排着一圈小眼睛', group: '贝类', real: true, len: [0.42, 0.56], h: 0.46, w: 0.28, valveType: 'scallop', speed: 0.18, depth: [0.5, 1.4], turn: 1.4, pat: 51, kind: 11, cols: ['#e8845a', '#ffd9c2', '#7a3a2a'], finCol: '#f29468', eye: '#0d0d0d', bottom: true, filter: true, decay: 0.75, growMax: 35, price: 220, rarity: 1 },
+  { id: 'pearloyster', name: '珍珠贝', tip: '粗糙的深色贝壳里藏着一颗会泛虹彩的珍珠', group: '贝类', real: true, len: [0.5, 0.65], h: 0.42, w: 0.3, valveType: 'pearloyster', speed: 0.1, depth: [0.5, 1.2], turn: 1.2, pat: 51, kind: 11, cols: ['#4a3f52', '#b9a8c9', '#f0e9f5'], finCol: '#6a5a72', eye: '#0d0d0d', bottom: true, filter: true, decay: 0.75, growMax: 40, price: 560, rarity: 2 },
+  // 节肢动物（4）
+  { id: 'cherry', name: '樱花虾', tip: '通体粉红半透明的小虾，长须一抖一抖地贴着缸底找吃的', group: '节肢动物', real: true, len: [0.3, 0.42], h: 0.2, w: 0.16, crustType: 'shrimp', speed: 0.6, depth: [0.5, 1.6], turn: 2.6, pat: 40, kind: 12, cols: ['#e8452a', '#ff9a8a', '#ffe1d6'], finCol: '#ff8a70', eye: '#141010', bottom: true, decay: 1.0, growMax: 24, price: 38, rarity: 0 },
+  { id: 'fiddler', name: '招潮蟹', tip: '一只大钳子举得高高的，横着身子在缸底巡逻', group: '节肢动物', real: true, len: [0.38, 0.5], h: 0.26, w: 0.34, crabType: 'fiddler', sideways: true, speed: 0.55, depth: [0.5, 1.4], turn: 2.0, pat: 40, kind: 13, cols: ['#e85a3a', '#ffb08a', '#f6e2c8'], finCol: '#ff8a5a', eye: '#141010', bottom: true, decay: 0.95, growMax: 32, price: 210, rarity: 1 },
+  { id: 'hermit', name: '寄居蟹', tip: '背着借来的螺旋壳，一受惊就把身子缩进去', group: '节肢动物', real: true, len: [0.5, 0.65], h: 0.42, w: 0.38, crabType: 'hermit', sideways: true, speed: 0.45, depth: [0.5, 1.5], turn: 1.8, pat: 50, kind: 13, cols: ['#b77a4a', '#3a2a20', '#f2d9b8'], finCol: '#c98a5a', eye: '#141010', bottom: true, decay: 0.9, growMax: 38, price: 540, rarity: 2 },
+  { id: 'horseshoe', name: '鲎', tip: '圆拱形的甲壳后面拖着一条细长的尾剑，是从远古游来的活化石', group: '节肢动物', real: true, len: [0.7, 0.9], h: 0.3, w: 0.5, crabType: 'horseshoe', speed: 0.35, depth: [0.5, 1.2], turn: 1.4, pat: 40, kind: 13, cols: ['#6b5a3a', '#3a2e1e', '#c9b68a'], finCol: '#8a7650', eye: '#1a140c', bottom: true, decay: 0.85, growMax: 45, price: 620, rarity: 2 },
+  // 两栖动物（4）
+  { id: 'pacman', name: '角蛙', tip: '圆滚滚的一团，蹲在缸底张着大嘴等食物', group: '两栖动物', real: true, len: [0.4, 0.55], h: 0.42, w: 0.4, amphType: 'pacman', speed: 0.25, depth: [0.5, 1.2], turn: 1.6, pat: 43, kind: 14, cols: ['#b9c24a', '#6b4a2a', '#f2e8b8'], finCol: '#c9b95a', eye: '#d9a441', bottom: true, decay: 0.85, growMax: 36, price: 480, rarity: 2 },
+  { id: 'treefrog', name: '红眼树蛙', tip: '一身翠绿，一双红宝石似的大眼睛，橘色的脚趾很醒目', group: '两栖动物', real: true, len: [0.4, 0.52], h: 0.28, w: 0.24, amphType: 'treefrog', speed: 0.5, depth: [0.8, 2.6], turn: 2.2, pat: 40, kind: 14, cols: ['#3fbf4a', '#ff8a1f', '#f2f6d0'], finCol: '#ff8a1f', eye: '#ff3b2f', decay: 0.9, growMax: 30, price: 580, rarity: 2 },
+  { id: 'newt', name: '东方蝾螈', tip: '背上黑褐色，肚子却亮着橘红色的警告色', group: '两栖动物', real: true, len: [0.42, 0.55], h: 0.22, w: 0.16, amphType: 'newt', speed: 0.4, depth: [0.5, 1.5], turn: 2.0, pat: 91, kind: 15, cols: ['#2e2b26', '#ff7a1a', '#e8e0d0'], finCol: '#4a443a', eye: '#d9c08a', bottom: true, decay: 0.85, growMax: 32, price: 460, rarity: 2 },
+  { id: 'axolotl', name: '六角恐龙', tip: '粉粉嫩嫩的小家伙，脑袋两侧长着六簇羽毛似的外鳃', group: '两栖动物', real: true, len: [0.62, 0.8], h: 0.3, w: 0.26, amphType: 'axolotl', speed: 0.35, depth: [0.5, 1.6], turn: 1.8, pat: 90, kind: 15, cols: ['#f2c9cf', '#e2708a', '#fff2f2'], finCol: '#f7b9c6', eye: '#2a1a1a', bottom: true, decay: 0.8, growMax: 42, price: 600, rarity: 2 },
 ];
 // ── 2.1 习性：给每种鱼指定一种生活原型（定义见 world.js 的 HABITS）。不改动 SPECIES 的
 // 顺序（下标还决定着摆尾节奏），只在这里按 id 补上 habit 字段。
@@ -62,8 +106,20 @@ const HABIT_OF = {
   puffer: 'calm', angel: 'calm', seahorse: 'calm', 'mech-turtle': 'calm', disc: 'calm', lion: 'calm', aurora: 'calm',
   eel: 'bottom', catfish: 'bottom', salamander: 'bottom', 'mech-crab': 'bottom', goby: 'bottom',
   jelly: 'drift', 'mech-jelly': 'drift',
+  // 2.5 写实物种
+  sardine: 'school', zebra: 'school', cory: 'bottom', bichir: 'bottom',
+  tang: 'roam', yelltang: 'roam', snapper: 'roam', grouper: 'roam', parrot: 'roam', oscar: 'roam', platy: 'roam', molly: 'roam', flowerhorn: 'roam', treefrog: 'roam',
+  butterfly: 'calm', boxfish: 'calm', discus: 'calm',
+  barracuda: 'hunt', tuna: 'hunt', mahi: 'hunt',
+  ramshorn: 'bottom', trumpet: 'bottom', nerite: 'bottom', mystery: 'bottom',
+  mussel: 'bottom', clam: 'bottom', scallop: 'bottom', pearloyster: 'bottom',
+  cherry: 'bottom', fiddler: 'bottom', hermit: 'bottom', horseshoe: 'bottom',
+  pacman: 'bottom', newt: 'bottom', axolotl: 'bottom',
 };
 SPECIES.forEach((s, i) => { s.seed = i * 1.7 + 0.4; s.growMax = s.growMax || 40; s.baseDepth = s.depth.slice(); s.habit = HABITS[HABIT_OF[s.id]] ? HABIT_OF[s.id] : 'roam'; });
+// 2.5：经典 35 种全部集齐后解锁写实 35 种（解锁逻辑在 main.js，这里只给出两组 id）
+export const CLASSIC_IDS = SPECIES.filter((s) => !s.real).map((s) => s.id);
+export const REAL_IDS = SPECIES.filter((s) => s.real).map((s) => s.id);
 
 // A taller tank gives the fish a taller band to swim in: every species keeps its own shape of
 // band, only stretched with the water column. The base band is kept so this can be called again.
@@ -231,7 +287,7 @@ function shapeOf(ph) {
   return { tail: r3(tail), fin: r3(fin), bulk: r3(bulk) };
 }
 // 花纹只加在鱼形 / 刺豚 / 海马 / 灯笼鱼上（鳐鱼、水母、机械体保持本来的纹路）
-const patternApplies = (sp) => sp.kind === 0 || sp.kind === 3 || sp.kind === 4 || sp.kind === 5;
+const patternApplies = (sp) => sp.kind === 0 || sp.kind === 3 || sp.kind === 4 || sp.kind === 5 || sp.kind === 9 || !!sp.real;
 const patIdFor = (sp, ph) => (patternApplies(sp) && ALT_PAT[ph.pattern] ? ALT_PAT[ph.pattern] : sp.pat);
 
 // 花色配色：以鱼种本来的三色为底做 HSL 变换（原色不变，换彩交换主色与辅色），
@@ -954,6 +1010,431 @@ function mechDroneGeometry(v = BASE_SHAPE) {
   return scaleYZ(fb.build(), v.bulk);
 }
 
+// ── 2.5 写实物种共用的建模零件 ───────────────────────────────────────────────
+// Catmull-Rom through a list of [x, y, z] points, t in 0..1
+function cr3(pts, t) {
+  const n = pts.length - 1, f = clamp(t, 0, 1) * n, i = Math.min(n - 1, Math.floor(f)), u = f - i;
+  const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n, i + 2)];
+  const c = (k) => 0.5 * (2 * p1[k] + (-p0[k] + p2[k]) * u + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * u * u + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * u * u * u);
+  return [c(0), c(1), c(2)];
+}
+// 一根沿 3D 路径 Sweep 的细管：触须、虾须、蝾螈外鳃、虹吸管都用它。
+function tube3(fb, pts, NS, NR, rOf, part, upOf) {
+  const rings = [], centers = [];
+  for (let j = 0; j <= NS; j++) {
+    const t = j / NS, [x, y, z] = cr3(pts, t);
+    const [xa, ya, za] = cr3(pts, Math.max(0, t - 0.02)), [xb, yb, zb] = cr3(pts, Math.min(1, t + 0.02));
+    let tx = xb - xa, ty = yb - ya, tz = zb - za; const tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+    const ux = 0, uy = Math.abs(ty) > 0.9 ? 0 : 1, uz = Math.abs(ty) > 0.9 ? 1 : 0;
+    let e1x = ty * uz - tz * uy, e1y = tz * ux - tx * uz, e1z = tx * uy - ty * ux;
+    const l1 = Math.hypot(e1x, e1y, e1z) || 1; e1x /= l1; e1y /= l1; e1z /= l1;
+    const e2x = ty * e1z - tz * e1y, e2y = tz * e1x - tx * e1z, e2z = tx * e1y - ty * e1x;
+    const r = rOf(t), ring = [];
+    for (let i = 0; i < NR; i++) {
+      const a = (i / NR) * TAU, c = Math.cos(a) * r, s = Math.sin(a) * r;
+      ring.push(fb.v(x + e1x * c + e2x * s, y + e1y * c + e2y * s, z + e1z * c + e2z * s, part, upOf ? upOf(t) : t));
+    }
+    rings.push(ring); centers.push([x, y, z]);
+  }
+  for (let j = 0; j < NS; j++) for (let i = 0; i < NR; i++) {
+    const i2 = (i + 1) % NR;
+    quadOut(fb, rings[j][i], rings[j + 1][i], rings[j + 1][i2], rings[j][i2], centers[j][0], centers[j][1], centers[j][2]);
+  }
+  const c0 = centers[0], c1 = centers[NS];
+  capFan(fb, rings[0], c0[0], c0[1], c0[2], part, upOf ? upOf(0) : 0, centers[1][0], centers[1][1], centers[1][2]);
+  capFan(fb, rings[NS], c1[0], c1[1], c1[2], part, upOf ? upOf(1) : 1, centers[NS - 1][0], centers[NS - 1][1], centers[NS - 1][2]);
+  return { rings, centers };
+}
+
+// kind 9 —— 写实鱼：体型轮廓按 sM / belly / hump / boxy 变化，带背鳍、臀鳍、脂鳍、胸鳍、腹鳍、
+// 各型尾鳍，以及鹦鹉鱼的喙和箱鲀的角。part 0 身体、1 鳍、2 眼、6 触须、7 喙/角。
+function realFishGeometry(sp, v = BASE_SHAPE) {
+  const fb = new FB(), fin = v.fin || 1, tailK = v.tail || 1, bulk = v.bulk || 1;
+  const hh = sp.h * 0.5 * bulk, ped = sp.ped * 0.5 * bulk, sM = sp.sM || 0.36, boxy = !!sp.boxy;
+  const shape = (s) => {
+    if (boxy) { const q = 1 - Math.pow(Math.min(1, Math.abs((s - 0.45) / 0.52)), 4); return Math.pow(Math.max(0.04, q), 0.38); }
+    return s < sM ? Math.sqrt(Math.max(0, 1 - (1 - s / sM) ** 2)) : ped / hh + (1 - ped / hh) * (1 - smoothstep(0, 1, (s - sM) / (1 - sM)));
+  };
+  const hump = sp.hump || 0, botMul = sp.belly || 1;
+  const top = (s) => hh * shape(s) * (1 + hump * Math.exp(-(((s - 0.24) / 0.14) ** 2)));
+  const bot = (s) => hh * 0.94 * shape(s) * botMul;
+  const wid = (s) => sp.w * 0.5 * bulk * Math.pow(shape(s), 0.82);
+  const X = (s) => 0.5 - s;
+  const NS = sM > 0.5 ? 30 : 20, NR = 12, rings = [];
+  for (let j = 0; j <= NS; j++) {
+    const s = j / NS, ring = [];
+    for (let i = 0; i < NR; i++) {
+      const a = (i / NR) * TAU, cy = Math.cos(a), sz = Math.sin(a), y = (cy >= 0 ? top(s) : bot(s)) * cy;
+      ring.push(fb.v(X(s), y, wid(s) * sz * (1 - 0.16 * cy * cy), 0, y / hh));
+    }
+    rings.push(ring);
+  }
+  for (let j = 0; j < NS; j++) for (let i = 0; i < NR; i++) {
+    const i2 = (i + 1) % NR;
+    fb.quad(rings[j][i], rings[j + 1][i], rings[j + 1][i2], rings[j][i2]);
+  }
+  const cap = fb.v(X(1) - 0.015, 0, 0, 0, 0);
+  for (let i = 0; i < NR; i++) fb.idx.push(rings[NS][i], cap, rings[NS][(i + 1) % NR]);
+
+  const strip = (base, edge, n, up) => {
+    const a = [], b = [];
+    for (let i = 0; i <= n; i++) { const t = i / n, p = base(t), q = edge(t); a.push(fb.v(p[0], p[1], p[2], 1, up)); b.push(fb.v(q[0], q[1], q[2], 1, up)); }
+    for (let i = 0; i < n; i++) fb.quad(a[i], a[i + 1], b[i + 1], b[i]);
+  };
+  // tail
+  const tl = Object.assign({ len: 0.3, spread: 0.24, fork: 0.5 }, sp.tail || {});
+  tl.len *= tailK; tl.spread *= (1 + (tailK - 1) * 0.75);
+  const tx0 = X(1) + 0.02, tailType = sp.tailType || 'fork';
+  strip((t) => [tx0, lerp(-ped, ped, t), 0], (t) => {
+    const u = 2 * t - 1, a = Math.abs(u);
+    let f;
+    if (tailType === 'crescent') f = 1 - 0.94 * (1 - Math.pow(a, 1.7));
+    else if (tailType === 'fan' || tailType === 'round') f = Math.sqrt(Math.max(0, 1 - 0.72 * a * a));
+    else if (tailType === 'truncate') f = 1 - 0.12 * Math.pow(a, 3);
+    else f = 1 - tl.fork * (1 - Math.pow(a, 1.4));
+    let x = X(1) - tl.len * f;
+    if (tailType === 'lyre') x -= tl.len * 0.25 * Math.pow(a, 3);
+    return [x, lerp(-tl.spread, tl.spread, u), 0];
+  }, 8, 0);
+  // dorsal fin
+  const dd = sp.dorsal || [0.3, 0.7, 0.12], d0 = dd[0], d1 = dd[1], dh = dd[2] * fin, dorsalType = sp.dorsalType || 'soft';
+  if (dorsalType === 'twin') {
+    for (const [a0, a1] of [[0.3, 0.44], [0.54, 0.68]]) strip(
+      (t) => { const s = lerp(a0, a1, t); return [X(s), top(s) * 0.97, 0]; },
+      (t) => { const s = lerp(a0, a1, t), h = dh * 0.85 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.65)), 0.7) + 0.004; return [X(s) - h * 0.4, top(s) + h, 0]; }, 5, 1);
+  } else strip(
+    (t) => { const s = lerp(d0, d1, t); return [X(s), top(s) * 0.97, 0]; },
+    (t) => {
+      const s = lerp(d0, d1, t);
+      let h = dh * Math.pow(Math.sin(Math.PI * Math.pow(t, dorsalType === 'long' ? 0.55 : 0.65)), dorsalType === 'long' ? 0.55 : 0.7) + 0.004;
+      if (dorsalType === 'spiny') h *= 0.78 + 0.22 * Math.abs(Math.sin(t * Math.PI * 6));
+      return [X(s) - h * 0.4, top(s) + h, 0];
+    }, dorsalType === 'long' ? 14 : 8, 1);
+  // anal fin
+  const analH = (sp.anal != null ? sp.anal : 0.08) * fin;
+  if (analH > 0.012) strip(
+    (t) => { const s = lerp(0.66, 0.84, t); return [X(s), -bot(s) * 0.97, 0]; },
+    (t) => { const s = lerp(0.66, 0.84, t), h = analH * Math.sin(Math.PI * Math.pow(t, 0.6)) + 0.003; return [X(s) - h * 0.45, -bot(s) - h, 0]; }, 5, -1);
+  // adipose fin
+  if (sp.adipose) strip(
+    (t) => { const s = lerp(0.8, 0.88, t); return [X(s), top(s) * 0.95, 0]; },
+    (t) => { const s = lerp(0.8, 0.88, t), h = 0.05 * fin * Math.sin(Math.PI * t) + 0.003; return [X(s) - h * 0.5, top(s) + h, 0]; }, 3, 1);
+  // paired fins (pectoral + pelvic) as small fans
+  const pairFin = (s, yFrac, len, drop, out, up) => {
+    for (const side of [-1, 1]) {
+      const ax = X(s), ay = -bot(s) * yFrac, az = side * wid(s) * 0.86;
+      const v1 = fb.v(ax, ay, az, 1, up);
+      const v2 = fb.v(ax - len * 0.55, ay - drop * 0.3, az + side * out * 0.8, 1, up);
+      const v3 = fb.v(ax - len, ay - drop, az + side * out, 1, up);
+      const v4 = fb.v(ax - len * 0.45, ay - drop * 0.55 - 0.006, az + side * 0.012, 1, up);
+      triOut(fb, v1, v2, v4, X(s), -bot(s) * 0.2, 0);
+      triOut(fb, v2, v3, v4, X(s), -bot(s) * 0.2, 0);
+    }
+  };
+  const pf = sp.pect || 1;
+  pairFin(0.25, 0.32, 0.11 * pf, 0.06 * pf, 0.11 * pf, -0.2);
+  if (!sp.boxy) pairFin(0.5, 0.9, 0.07 * pf, 0.045 * pf, 0.03 * pf, -0.8);
+  // eyes
+  const er = 0.024 * (Math.max(sp.h, 0.2) / 0.27) + 0.007;
+  const ex = X(0.1), ey = top(0.1) * 0.3, ez = wid(0.1) * 0.92;
+  for (const side of [-1, 1]) addEye(fb, ex, ey, side * ez, er, 0.85);
+  // barbels
+  if (sp.barbel) for (const side of [-1, 1]) {
+    const N = 8, rows = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N;
+      const x = X(0.05) + sp.barbel * (1.1 * Math.sin(t * 1.4) - 0.25 * t);
+      const y = -0.035 - 0.075 * t * t;
+      const z = side * (wid(0.05) * 0.85 + sp.barbel * 0.3 * Math.sin(t * 1.2));
+      rows.push([fb.v(x, y + 0.007, z, 6, t), fb.v(x, y - 0.007, z, 6, t)]);
+    }
+    for (let i = 0; i < N; i++) { const A = rows[i], B = rows[i + 1]; quadOut(fb, A[0], A[1], B[1], B[0], X(0.05), -0.05, side * wid(0.05)); }
+  }
+  // parrotfish beak
+  if (sp.beak) for (const sy of [-1, 1]) cone(fb, 0.4, sy * 0.032 * (sp.h / 0.4), 0, 1, sy * 0.22, 0, 0.045 * (sp.h / 0.4), 0.12, 7);
+  // boxfish horns
+  if (sp.horn) for (const side of [-1, 1]) cone(fb, X(0.15), top(0.15) * 0.92, side * wid(0.15) * 0.5, -0.18, 1, side * 0.28, 0.036, 0.15, 7);
+  return fb.build();
+}
+
+// kind 10 —— 螺：软体腹足（part 0）、壳（part 1）、眼（part 2）、触角（part 3，aUp 0→1 摆动）
+function snailGeometry(sp, v = BASE_SHAPE) {
+  const fb = new FB(), bu = v.bulk || 1, fu = v.fin || 1;
+  const type = sp.shellType || 'ramshorn';
+  // 腹足
+  sweep(fb, [[-0.34, -0.14], [-0.12, -0.12], [0.1, -0.12], [0.28, -0.11], [0.38, -0.08]], 18, 10,
+    (t) => (0.045 + 0.03 * Math.sin(Math.PI * t)) * bu, (t) => (0.05 + 0.12 * Math.sin(Math.PI * Math.min(1, t * 1.15))) * bu, 0, (t) => -1 + 0.3 * t);
+  // 头颈
+  sweep(fb, [[0.26, -0.1], [0.33, -0.02], [0.36, 0.05]], 8, 8, (t) => 0.06 * bu * (0.7 + 0.3 * t), (t) => 0.07 * bu * (0.7 + 0.3 * t), 0, () => 0);
+  // 两对触角
+  for (const side of [-1, 1]) {
+    tube3(fb, [[0.34, 0.05, side * 0.045 * bu], [0.41, 0.16, side * 0.07 * bu], [0.44, 0.26, side * 0.085 * bu]], 8, 6, (t) => (0.018 - 0.01 * t) * bu, 3, (t) => t);
+    addEye(fb, 0.44, 0.27, side * 0.085 * bu, 0.026 * bu, 0.8);
+    tube3(fb, [[0.35, -0.04, side * 0.05 * bu], [0.42, -0.1, side * 0.08 * bu], [0.45, -0.16, side * 0.09 * bu]], 6, 5, (t) => (0.012 - 0.007 * t) * bu, 3, (t) => t);
+  }
+  const sh = (sp.h / 0.38) * bu;
+  if (type === 'ramshorn') {
+    const pts = [];
+    for (let i = 0; i <= 14; i++) {
+      const t = i / 14, a = -Math.PI * 0.5 + t * TAU * 1.75, r = (0.05 + 0.26 * Math.pow(t, 0.85)) * sh;
+      pts.push([-0.02 + Math.cos(a) * r, 0.12 + Math.sin(a) * r, 0]);
+    }
+    tube3(fb, pts, 44, 8, (t) => (0.055 + 0.075 * t) * sh * fu, 1, (t) => t);
+  } else if (type === 'trumpet') {
+    const NS = 18, NR = 12, rings = [];
+    for (let j = 0; j <= NS; j++) {
+      const t = j / NS, y = -0.08 + t * 0.52 * sh, whorl = t * 4.6;
+      const bulge = 0.78 + 0.22 * Math.abs(Math.sin(whorl * Math.PI));
+      const r = (0.045 + 0.2 * Math.pow(1 - t, 0.85)) * sh * bulge * (1 + 0.04 * Math.sin(whorl * 6.28));
+      const ox = (-0.04 + 0.04 * Math.sin(t * Math.PI * 3.0)) * sh, ring = [];
+      for (let i = 0; i < NR; i++) { const a = (i / NR) * TAU; ring.push(fb.v(ox + Math.cos(a) * r, y, Math.sin(a) * r * 0.92, 1, t)); }
+      rings.push(ring);
+    }
+    for (let j = 0; j < NS; j++) for (let i = 0; i < NR; i++) { const i2 = (i + 1) % NR; quadOut(fb, rings[j][i], rings[j + 1][i], rings[j + 1][i2], rings[j][i2], -0.04 * sh, -0.08 + ((j + 0.5) / NS) * 0.52 * sh, 0); }
+    const top = fb.v(-0.04 * sh, -0.08 + 0.56 * sh, 0, 1, 1);
+    for (let i = 0; i < NR; i++) triOut(fb, rings[NS][i], rings[NS][(i + 1) % NR], top, -0.04 * sh, 0.1 * sh, 0);
+    const bot = fb.v(-0.04 * sh, -0.1 * sh, 0, 1, 0);
+    for (let i = 0; i < NR; i++) triOut(fb, rings[0][(i + 1) % NR], rings[0][i], bot, -0.04 * sh, 0.1 * sh, 0);
+  } else {
+    const tall = type === 'mystery' ? 1.0 : 0.82, R = 0.26 * sh, cy = 0.11 * sh;
+    const prof = [];
+    for (let j = 0; j <= 12; j++) { const t = j / 12, a = t * Math.PI; prof.push([Math.max(0.001, Math.sin(a) * R * (0.85 + 0.15 * Math.sin(a))), cy - Math.cos(a) * R * tall * 0.9]); }
+    const SEG = 18, rings = [];
+    for (let j = 0; j <= 12; j++) {
+      const [r, y] = prof[j], ring = [];
+      for (let i = 0; i < SEG; i++) { const a2 = (i / SEG) * TAU; ring.push(fb.v(-0.04 * sh + Math.cos(a2) * r, y, Math.sin(a2) * r * 0.92, 1, j / 12)); }
+      rings.push(ring);
+    }
+    for (let j = 0; j < 12; j++) for (let i = 0; i < SEG; i++) { const i2 = (i + 1) % SEG; quadOut(fb, rings[j][i], rings[j + 1][i], rings[j + 1][i2], rings[j][i2], -0.04 * sh, cy, 0); }
+    const spTop = fb.v(-0.04 * sh, cy + R * tall + 0.16 * sh, 0, 1, 1), last = rings[12];
+    for (let i = 0; i < SEG; i++) triOut(fb, last[i], last[(i + 1) % SEG], spTop, -0.04 * sh, cy, 0);
+    ball(fb, -0.04 * sh, cy + R * tall + 0.1 * sh, 0, 0.045 * sh, 1, 1);
+  }
+  return fb.build();
+}
+
+// kind 11 —— 贝类：两片微微鼓起的壳（part 1 为 +z 壳、part 2 为 -z 壳，aUp 0 铰合部→1 壳缘），
+// 里面是软体（part 0）、珍珠（part 3）和扇贝的小眼睛（part 4）。
+function bivalveGeometry(sp, v = BASE_SHAPE) {
+  const fb = new FB(), bu = v.bulk || 1, fu = v.fin || 1;
+  const type = sp.valveType || 'clam';
+  let hx = -0.3, hy = -0.12, a0 = 0.12, a1 = 1.5, R0 = 0.58, bulge = 0.18, axS = 1, ayS = 1, wav = 0, ribs = 0;
+  if (type === 'mussel') { hx = -0.45; hy = 0.02; a0 = -0.12; a1 = 0.5; R0 = 0.8; bulge = 0.12; axS = 1; ayS = 0.72; }
+  else if (type === 'scallop') { hx = 0; hy = -0.34; a0 = 0.7; a1 = 2.44; R0 = 0.56; bulge = 0.16; axS = 0.95; ayS = 0.95; wav = 0.04; ribs = 9; }
+  else if (type === 'pearloyster') { hx = -0.3; hy = -0.12; a0 = 0.05; a1 = 1.55; R0 = 0.62; bulge = 0.21; axS = 0.95; ayS = 0.95; wav = 0.035; ribs = 3; }
+  bulge *= bu; R0 *= fu;
+  for (const side of [1, -1]) {
+    const NRA = 16, NR = 8, grid = [];
+    for (let j = 0; j <= NR; j++) {
+      const rr = j / NR, row = [];
+      for (let i = 0; i <= NRA; i++) {
+        const u = i / NRA, a = a0 + (a1 - a0) * u;
+        const R = R0 * (1 + wav * Math.sin(u * Math.PI * ribs));
+        const rad = R * Math.pow(rr, 0.86);
+        const px = hx + Math.cos(a) * rad * axS, py = hy + Math.sin(a) * rad * ayS;
+        const z = side * bulge * Math.sin(Math.PI * rr) * (0.55 + 0.45 * Math.sin(Math.PI * u));
+        row.push(fb.v(px, py, z, side > 0 ? 1 : 2, rr));
+      }
+      grid.push(row);
+    }
+    for (let j = 0; j < NR; j++) for (let i = 0; i < NRA; i++) fb.quad(grid[j][i], grid[j + 1][i], grid[j + 1][i + 1], grid[j][i + 1]);
+  }
+  // 软体 / 外套膜
+  const midA = (a0 + a1) / 2, mx = hx + Math.cos(midA) * R0 * 0.45 * axS, my = hy + Math.sin(midA) * R0 * 0.45 * ayS;
+  ball(fb, mx, my, 0, R0 * 0.21, 0, 0.5);
+  ball(fb, mx - R0 * 0.12, my + 0.02, bulge * 0.35, R0 * 0.13, 0, 0.7);
+  ball(fb, mx - R0 * 0.12, my + 0.02, -bulge * 0.35, R0 * 0.13, 0, 0.7);
+  if (type === 'pearloyster') ball(fb, mx + R0 * 0.06, my + 0.02, 0, R0 * 0.14, 3, 1);
+  if (type === 'scallop') for (const side of [1, -1]) for (let i = 0; i < 7; i++) {
+    const a = a0 + (a1 - a0) * (i + 0.5) / 7, R = R0 * 0.96;
+    ball(fb, hx + Math.cos(a) * R * axS, hy + Math.sin(a) * R * ayS, side * 0.012, 0.016 * bu, 4, 0);
+  }
+  return fb.build();
+}
+
+// kind 12 —— 虾类：头胸甲（part 0）、分节腹部（part 1，aUp 从头胸→尾扇）、眼（2）、
+// 长须（3，aUp 0→1 摆动）、步足（4）、钳臂（5）、上/下钳指（6/7）。
+function crustGeometry(sp, v = BASE_SHAPE) {
+  const fb = new FB(), bu = v.bulk || 1, fu = v.fin || 1, tu = v.tail || 1;
+  const claw = (sp.crustType === 'crayfish' ? 1.5 : 0.78) * fu;
+  // 头胸甲
+  sweep(fb, [[-0.08, 0.02], [0.08, 0.04], [0.24, 0.03], [0.38, 0.0], [0.47, -0.03]], 14, 10,
+    (t) => (0.085 * Math.sin(Math.PI * Math.min(1, 0.15 + t * 0.8)) + 0.02) * bu,
+    (t) => (0.075 * Math.sin(Math.PI * Math.min(1, 0.15 + t * 0.8)) + 0.018) * bu, 0, (t) => t);
+  cone(fb, 0.46, -0.01, 0, 1, 0.08, 0, 0.03 * bu, 0.14 * fu, 0);              // 额剑
+  // 腹部
+  const sw = sweep(fb, [[-0.06, 0.02], [-0.22, 0.05], [-0.38, 0.03], [-0.5, -0.02], [-0.6, -0.06]], 18, 9,
+    (t) => (0.1 - 0.055 * t) * (0.86 + 0.14 * Math.abs(Math.sin(t * Math.PI * 4))) * bu,
+    (t) => (0.09 - 0.048 * t) * (0.86 + 0.14 * Math.abs(Math.sin(t * Math.PI * 4))) * bu, 1, (t) => t);
+  capFan(fb, sw.rings[18], sw.centers[18][0] - 0.01, sw.centers[18][1], 0, 1, 1, sw.centers[17][0], sw.centers[17][1], 0);
+  // 尾扇
+  const tbx = -0.6, tby = -0.06;
+  for (const [dy, dx] of [[-0.17, -0.16], [-0.04, -0.21], [0.11, -0.16]]) {
+    triOut(fb, fb.v(tbx + 0.01, tby, 0, 1, 1), fb.v(tbx + dx, tby + dy, 0.02, 1, 1), fb.v(tbx - 0.02, tby + dy * 0.35, 0, 1, 1), tbx, tby, 0);
+  }
+  // 长须 + 小触角
+  for (const side of [-1, 1]) {
+    tube3(fb, [[0.4, 0.06, side * 0.04 * bu], [0.54, 0.15, side * 0.12 * bu], [0.66, 0.22, side * 0.2 * bu], [0.76, 0.24, side * 0.26 * bu]], 14, 5, (t) => (0.012 - 0.006 * t) * bu, 3, (t) => t);
+    tube3(fb, [[0.42, 0.03, side * 0.025 * bu], [0.5, 0.08, side * 0.06 * bu], [0.56, 0.1, side * 0.09 * bu]], 8, 4, (t) => (0.008 - 0.003 * t) * bu, 3, (t) => t);
+    addEye(fb, 0.4, 0.075, side * 0.055 * bu, 0.036 * bu, 0.85);
+  }
+  // 步足
+  for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const x = 0.2 - i * 0.11, z = side * 0.07 * bu;
+    strut(fb, [x, -0.03 * bu, z], [x - 0.03, -0.1 * bu, side * 0.16 * bu], 0.016 * bu, 0.012 * bu, 4, 0, 0.5);
+    strut(fb, [x - 0.03, -0.1 * bu, side * 0.16 * bu], [x - 0.08, -0.18 * bu, side * 0.2 * bu], 0.012 * bu, 0.004 * bu, 4, 0.5, 1);
+  }
+  // 螯
+  for (const side of [-1, 1]) {
+    strut(fb, [0.26, -0.04 * bu, side * 0.06 * bu], [0.4, -0.07 * bu, side * 0.13 * bu], 0.024 * bu, 0.02 * bu, 5, 0, 0.5);
+    strut(fb, [0.4, -0.07 * bu, side * 0.13 * bu], [0.52, -0.05 * bu, side * 0.17 * bu], 0.03 * bu * claw, 0.02 * bu * claw, 6, 0, 0.5);
+    strut(fb, [0.52, -0.05 * bu, side * 0.17 * bu], [0.66, -0.04 * bu, side * 0.19 * bu], 0.018 * bu * claw, 0.005 * bu * claw, 6, 0.5, 1);
+    strut(fb, [0.4, -0.09 * bu, side * 0.13 * bu], [0.52, -0.09 * bu, side * 0.17 * bu], 0.026 * bu * claw, 0.018 * bu * claw, 7, 0, 0.5);
+    strut(fb, [0.52, -0.09 * bu, side * 0.17 * bu], [0.65, -0.08 * bu, side * 0.19 * bu], 0.016 * bu * claw, 0.005 * bu * claw, 7, 0.5, 1);
+  }
+  return fb.build();
+}
+
+// kind 13 —— 招潮蟹 / 寄居蟹 / 鲎：甲壳（0）、步足（1，aUp 步态）、眼（2）、
+// 钳臂（3）、上/下钳指（4/5）、寄居蟹的壳（6）、鲎的尾剑（7）。
+function crabRealGeometry(sp, v = BASE_SHAPE) {
+  const fb = new FB(), bu = v.bulk || 1, fu = v.fin || 1;
+  const type = sp.crabType || 'fiddler';
+  if (type === 'horseshoe') {
+    const NS = 12, NR = 18, rings = [];
+    for (let j = 0; j <= NS; j++) {
+      const t = j / NS, a = t * Math.PI * 0.5, y = 0.02 + Math.cos(a) * 0.22 * bu, rr = Math.sin(a), ring = [];
+      for (let i = 0; i < NR; i++) {
+        const ang = (i / NR) * TAU;
+        ring.push(fb.v(Math.cos(ang) * 0.44 * bu * rr + (Math.cos(ang) > 0 ? 0.04 * bu : 0), y, Math.sin(ang) * 0.36 * bu * rr, 0, Math.max(0, Math.cos(a))));
+      }
+      rings.push(ring);
+    }
+    for (let j = 0; j < NS; j++) for (let i = 0; i < NR; i++) {
+      const i2 = (i + 1) % NR, cx = Math.cos((i + 0.5) / NR * TAU) * 0.2 * bu;
+      quadOut(fb, rings[j][i], rings[j + 1][i], rings[j + 1][i2], rings[j][i2], 0, 0.1 * bu, 0);
+    }
+    const bc = fb.v(0, 0.01, 0, 0, 0);
+    for (let i = 0; i < NR; i++) triOut(fb, rings[NS][i], rings[NS][(i + 1) % NR], bc, 0, 0.1 * bu, 0);
+    // tail spine
+    cone(fb, -0.38 * bu, 0.06, 0, -1, 0.05, 0, 0.055 * bu, 0.62 * fu, 7);
+    // eyes on the front dome sides
+    for (const side of [-1, 1]) addEye(fb, 0.3 * bu, 0.15 * bu, side * 0.16 * bu, 0.04 * bu, 0.75);
+    // small front appendages
+    for (const side of [-1, 1]) strut(fb, [0.28 * bu, -0.02, side * 0.06 * bu], [0.4 * bu, -0.12 * bu, side * 0.08 * bu], 0.035 * bu, 0.02 * bu, 1, 0, 1);
+    return fb.build();
+  }
+  // body carapace
+  ellipsoid(fb, 0, 0.3 * bu, 0.13 * bu, 0.24 * bu, 0, 12, 18);
+  if (type === 'hermit') {
+    // borrowed spiral shell on the back
+    ball(fb, -0.1 * bu, 0.2 * bu, 0, 0.3 * bu, 6, 0.4);
+    ball(fb, -0.22 * bu, 0.36 * bu, 0, 0.16 * bu, 6, 0.8);
+    ball(fb, -0.3 * bu, 0.48 * bu, 0, 0.085 * bu, 6, 1);
+  }
+  // eye stalks
+  for (const side of [-1, 1]) {
+    strut(fb, [0.18 * bu, 0.1 * bu, side * 0.07 * bu], [0.27 * bu, 0.24 * bu, side * 0.1 * bu], 0.025 * bu, 0.018 * bu, 0, 0, 1);
+    addEye(fb, 0.28 * bu, 0.27 * bu, side * 0.105 * bu, 0.04 * bu, 0.85);
+  }
+  // walking legs: three per side
+  for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const x = (0.14 - i * 0.13) * bu;
+    strut(fb, [x, -0.04 * bu, side * 0.18 * bu], [x + 0.02 * bu, -0.01 * bu, side * 0.36 * bu], 0.038 * bu, 0.026 * bu, 1, 0, 0.5);
+    strut(fb, [x + 0.02 * bu, -0.01 * bu, side * 0.36 * bu], [x - 0.03 * bu, -0.2 * bu, side * 0.44 * bu], 0.026 * bu, 0.01 * bu, 1, 0.5, 1);
+  }
+  // claws: fiddler has one giant claw, hermit two modest ones
+  for (const side of [-1, 1]) {
+    const sc = (type === 'fiddler' ? (side > 0 ? 1.65 : 0.5) : 0.9) * fu;
+    strut(fb, [0.16 * bu, 0.02 * bu, side * 0.16 * bu], [0.36 * bu, 0.06 * bu, side * 0.3 * bu], 0.035 * bu * sc, 0.03 * bu * sc, 3, 0, 0.5);
+    strut(fb, [0.36 * bu, 0.06 * bu, side * 0.3 * bu], [0.56 * bu, 0.1 * bu, side * 0.34 * bu], 0.045 * bu * sc, 0.03 * bu * sc, 4, 0, 0.5);
+    strut(fb, [0.56 * bu, 0.1 * bu, side * 0.34 * bu], [0.78 * bu, 0.13 * bu, side * 0.37 * bu], 0.03 * bu * sc, 0.008 * bu * sc, 4, 0.5, 1);
+    strut(fb, [0.36 * bu, 0.0, side * 0.3 * bu], [0.56 * bu, 0.02 * bu, side * 0.34 * bu], 0.038 * bu * sc, 0.026 * bu * sc, 5, 0, 0.5);
+    strut(fb, [0.56 * bu, 0.02 * bu, side * 0.34 * bu], [0.76 * bu, 0.04 * bu, side * 0.37 * bu], 0.026 * bu * sc, 0.008 * bu * sc, 5, 0.5, 1);
+  }
+  return fb.build();
+}
+
+// kind 14 —— 两栖蛙类：身体（0）、后腿（1，aUp 蹬水）、眼（2）、前腿（3）、鸣囊（4，aUp 鼓动）
+function frogGeometry(sp, v = BASE_SHAPE) {
+  const fb = new FB(), bu = v.bulk || 1;
+  const type = sp.amphType || 'treefrog';
+  if (type === 'pacman') {
+    ellipsoid(fb, 0, 0.4 * bu, 0.32 * bu, 0.36 * bu, 0, 12, 16);
+    for (const side of [-1, 1]) {
+      ball(fb, 0.17 * bu, 0.24 * bu, side * 0.2 * bu, 0.085 * bu, 0, 1);
+      addEye(fb, 0.19 * bu, 0.27 * bu, side * 0.215 * bu, 0.06 * bu, 0.85);
+      strut(fb, [-0.2 * bu, -0.18 * bu, side * 0.24 * bu], [0.02 * bu, -0.23 * bu, side * 0.36 * bu], 0.07 * bu, 0.055 * bu, 1, 0, 0.5);
+      strut(fb, [0.02 * bu, -0.23 * bu, side * 0.36 * bu], [-0.24 * bu, -0.22 * bu, side * 0.42 * bu], 0.055 * bu, 0.04 * bu, 1, 0.5, 1);
+      strut(fb, [0.2 * bu, -0.18 * bu, side * 0.18 * bu], [0.3 * bu, -0.26 * bu, side * 0.24 * bu], 0.045 * bu, 0.035 * bu, 3, 0, 1);
+    }
+    ball(fb, 0.16 * bu, -0.12 * bu, 0, 0.14 * bu, 4, 1);
+    return fb.build();
+  }
+  // tree frog
+  sweep(fb, [[-0.28, 0.02], [0.0, 0.04], [0.24, 0.03], [0.38, 0.0]], 16, 12,
+    (t) => (0.075 + 0.05 * Math.sin(Math.PI * Math.min(1, t * 1.15))) * bu,
+    (t) => (0.07 + 0.09 * Math.sin(Math.PI * Math.min(1, t * 1.1))) * bu, 0, (t) => t);
+  ball(fb, 0.4 * bu, 0.01, 0, 0.085 * bu, 0, 0);
+  for (const side of [-1, 1]) {
+    ball(fb, 0.37 * bu, 0.09 * bu, side * 0.09 * bu, 0.07 * bu, 0, 1);
+    addEye(fb, 0.4 * bu, 0.12 * bu, side * 0.105 * bu, 0.062 * bu, 0.85);
+    strut(fb, [-0.18 * bu, -0.04 * bu, side * 0.12 * bu], [-0.02 * bu, -0.07 * bu, side * 0.27 * bu], 0.055 * bu, 0.045 * bu, 1, 0, 0.45);
+    strut(fb, [-0.02 * bu, -0.07 * bu, side * 0.27 * bu], [-0.28 * bu, -0.1 * bu, side * 0.32 * bu], 0.045 * bu, 0.03 * bu, 1, 0.45, 0.8);
+    for (let k = 0; k < 3; k++) {
+      const a = (k - 1) * 0.5;
+      strut(fb, [-0.28 * bu, -0.1 * bu, side * 0.32 * bu], [-0.38 * bu - Math.cos(a) * 0.03, -0.11 * bu, side * (0.32 + 0.05 * Math.sin(a)) * bu], 0.02 * bu, 0.012 * bu, 1, 0.8, 1);
+    }
+    strut(fb, [0.2 * bu, -0.06 * bu, side * 0.14 * bu], [0.27 * bu, -0.17 * bu, side * 0.23 * bu], 0.038 * bu, 0.026 * bu, 3, 0, 0.6);
+    strut(fb, [0.27 * bu, -0.17 * bu, side * 0.23 * bu], [0.34 * bu, -0.2 * bu, side * 0.26 * bu], 0.026 * bu, 0.016 * bu, 3, 0.6, 1);
+  }
+  ball(fb, 0.3 * bu, -0.06 * bu, 0, 0.07 * bu, 4, 1);
+  return fb.build();
+}
+
+// kind 15 —— 蝾螈 / 六角恐龙：身体（0）、尾鳍（1，aUp 0→1）、眼（2）、四肢（3）、
+// 外鳃（4，aUp 0→1 摆动）。axolotl 有六簇羽毛状外鳃，newt 没有。
+function amphibGeometry(sp, v = BASE_SHAPE) {
+  const fb = new FB(), bu = v.bulk || 1, fu = v.fin || 1, tu = v.tail || 1;
+  const ax = sp.amphType === 'axolotl', pxs = ax ? 1.0 : 0.9;
+  const body = [[0.46, 0.02], [0.34, 0.03], [0.16, 0.03], [0.0, 0.02], [-0.2, 0.01], [-0.42, 0.0]];
+  const sw = sweep(fb, body, 26, 12,
+    (t) => (ax ? 0.065 + 0.03 * Math.exp(-(((t - 0.1) / 0.12) ** 2)) : 0.055 + 0.03 * Math.sin(Math.PI * Math.min(1, t * 1.2))) * bu * pxs,
+    (t) => (ax ? 0.1 + 0.1 * Math.exp(-(((t - 0.08) / 0.12) ** 2)) - 0.07 * t : 0.07 + 0.06 * Math.sin(Math.PI * Math.min(1, t * 1.15))) * bu,
+    0, (t) => t);
+  capFan(fb, sw.rings[0], sw.centers[0][0] + 0.03, sw.centers[0][1], 0, 0, 0, sw.centers[1][0], sw.centers[1][1], 0);
+  capFan(fb, sw.rings[26], sw.centers[26][0] - 0.02, sw.centers[26][1], 0, 0, 1, sw.centers[25][0], sw.centers[25][1], 0);
+  // tail fin (top + bottom rays)
+  for (const dir of [1, -1]) {
+    const ra = [], rb = [];
+    for (let i = 0; i <= 10; i++) {
+      const t = i / 10, x = lerp(-0.12, -0.64, t), yb = dir * (0.022 + 0.02 * (1 - t));
+      const h = (ax ? 0.16 : 0.085) * Math.sin(Math.PI * Math.pow(t, 0.7)) * tu * fu + 0.004;
+      ra.push(fb.v(x, yb, 0, 1, t)); rb.push(fb.v(x - 0.03, yb + dir * h, 0, 1, t));
+    }
+    for (let i = 0; i < 10; i++) fb.quad(ra[i], ra[i + 1], rb[i + 1], rb[i]);
+  }
+  // eyes
+  for (const side of [-1, 1]) addEye(fb, 0.37 * pxs, (ax ? 0.085 : 0.07) * bu, side * (ax ? 0.08 : 0.068) * bu, 0.026 * bu, 0.8);
+  // legs
+  for (const side of [-1, 1]) for (const [lx, lz] of [[0.2, 0.1], [-0.15, 0.09]]) {
+    const xx = lx * pxs;
+    strut(fb, [xx, -0.03 * bu, side * lz * bu], [xx - 0.04, -0.085 * bu, side * (lz + 0.1) * bu], 0.026 * bu, 0.016 * bu, 3, 0, 1);
+    for (let k = -1; k <= 1; k++) strut(fb, [xx - 0.04, -0.085 * bu, side * (lz + 0.1) * bu], [xx - 0.05 + k * 0.03, -0.1 * bu, side * (lz + 0.115) * bu + k * 0.025], 0.009 * bu, 0.004 * bu, 3, 1, 1);
+  }
+  // external gills (axolotl only)
+  if (ax) for (const side of [-1, 1]) for (let g = 0; g < 3; g++) {
+    const gx = 0.29 - g * 0.035, gy = 0.08 + (1 - g) * 0.035, gz = side * 0.1 * bu;
+    const tip = [gx - 0.12, gy + 0.06 + (g - 1) * 0.01, side * (0.2 + 0.02 * g)];
+    tube3(fb, [[gx, gy, gz], [gx - 0.05, gy + 0.04, side * 0.15], tip], 8, 5, (t) => (0.018 - 0.011 * t) * bu, 4, (t) => t);
+    for (let k = 0; k < 4; k++) {
+      const t = 0.35 + k * 0.17, bx = lerp(gx, tip[0], t), by = lerp(gy, tip[1], t), bz = lerp(gz, tip[2], t);
+      cone(fb, bx, by, bz, -0.25, 0.5 * (k % 2 ? 1 : -1), side * 0.35, 0.012 * bu, 0.075 * bu, 4);
+    }
+  }
+  return fb.build();
+}
+
 // ───────────────────────────── shaders ─────────────────────────────
 const FISH_VS = /* glsl */ `
 attribute float aPart; attribute float aUp; attribute vec2 aEye;
@@ -1324,6 +1805,325 @@ function makeFishMaterial(sp, U, cols, mut, seed, pat) {
   });
 }
 
+// ── 2.5 写实着色器：一套自然光照的「写实」材质，和经典鱼的霓虹全息 shader 完全分开。
+// cols 语义：[A 主色/背, B 花纹色, C 腹部/浅色]；uFinCol 鳍/尾/壳的强调色，uEyeCol 虹膜色。
+const REAL_VS = /* glsl */ `
+attribute float aPart; attribute float aUp; attribute vec2 aEye;
+uniform float uTime, uPhase, uAmp, uTurn, uWave, uW0, uKind, uSeed, uPuff;
+varying vec3 vLocal; varying vec3 vN; varying vec3 vW; varying float vPart; varying float vUp; varying vec2 vEye;
+${COMMON_GLSL}
+void main(){
+  vec3 p = position;
+  float s = 0.5 - p.x;
+  if (uKind < 9.5) {                        // real fish: body wave, barbels trail
+    float w = s * (uW0 + (1.0 - uW0) * s);
+    p.z += sin(s * uWave - uPhase) * uAmp * w + uTurn * w * 0.35;
+    if (aPart > 5.5 && aPart < 6.5) {
+      p.z += sin(uTime * 2.6 + uSeed * 20.0 + aUp * 2.2) * 0.05 * aUp;
+      p.y += cos(uTime * 2.1 + uSeed * 11.0) * 0.025 * aUp;
+    }
+  } else if (uKind < 10.5) {                // snails: tentacles sway, the body bobs a little
+    if (aPart > 2.5 && aPart < 3.5) {
+      p.y += sin(uTime * 1.6 + uSeed * 17.0 + aUp * 3.0) * 0.03 * aUp;
+      p.z += cos(uTime * 1.3 + uSeed * 9.0 + aUp * 2.4) * 0.025 * aUp;
+    }
+    p.y += sin(uTime * 0.9 + uSeed * 12.0) * 0.005;
+  } else if (uKind < 11.5) {                // bivalves: the two valves part and close
+    float open = 0.04 + 0.15 * (0.5 + 0.5 * sin(uTime * 0.7 + uSeed * 20.0));
+    if (aPart > 0.5 && aPart < 1.5) p.z += open * aUp;
+    else if (aPart > 1.5 && aPart < 2.5) p.z -= open * aUp;
+    else if (aPart > 2.5 && aPart < 3.5) p.x += sin(uTime * 0.6 + uSeed * 8.0) * 0.008;
+  } else if (uKind < 12.5) {                // shrimp: abdomen flicks, antennae wave, claws open
+    float jaw = 0.5 + 0.5 * sin(uTime * 1.4 + uSeed * 20.0);
+    if (aPart > 0.5 && aPart < 1.5) {
+      p.y += sin(uTime * 2.2 + uSeed * 20.0 + aUp * 2.0) * 0.03 * aUp;
+      p.z += sin(uTime * 1.7 + uSeed * 11.0) * 0.025 * aUp * aUp;
+    } else if (aPart > 2.5 && aPart < 3.5) {
+      p.z += sin(uTime * 2.4 + uSeed * 13.0 + aUp * 4.0) * 0.055 * aUp;
+      p.y += cos(uTime * 1.9 + uSeed * 7.0 + aUp * 3.0) * 0.022 * aUp;
+    } else if (aPart > 3.5 && aPart < 4.5) {
+      p.y += sin(uTime * 5.0 + position.x * 18.0 + uSeed * 20.0) * 0.014 * aUp;
+    } else if (aPart > 5.5 && aPart < 6.5) p.y += (0.006 + 0.022 * jaw) * aUp;
+    else if (aPart > 6.5) p.y -= (0.006 + 0.022 * jaw) * aUp;
+  } else if (uKind < 13.5) {                // crabs / hermit / horseshoe: legs step, claws, tail spine
+    float jaw = 0.5 + 0.5 * sin(uTime * 1.1 + uSeed * 20.0);
+    if (aPart > 0.5 && aPart < 1.5) {
+      p.y += sin(uTime * 4.0 + position.x * 16.0 + uSeed * 20.0) * 0.018 * aUp;
+      p.z += cos(uTime * 4.0 + position.x * 16.0 + uSeed * 20.0) * 0.014 * aUp;
+    } else if (aPart > 3.5 && aPart < 4.5) p.y += (0.006 + 0.024 * jaw) * aUp;
+    else if (aPart > 4.5 && aPart < 5.5) p.y -= (0.006 + 0.024 * jaw) * aUp;
+    else if (aPart > 6.5) {
+      p.y += sin(uTime * 1.1 + uSeed * 15.0) * 0.035 * aUp * aUp;
+      p.z += cos(uTime * 0.9 + uSeed * 15.0) * 0.03 * aUp * aUp;
+    }
+  } else if (uKind < 14.5) {                // frogs: hind legs kick, the vocal sac pulses
+    float hit = 0.5 + 0.5 * sin(uTime * 1.8 + uSeed * 20.0);
+    if (aPart > 0.5 && aPart < 1.5) {
+      p.z += sin(uTime * 2.0 + uSeed * 20.0 + aUp * 2.0) * 0.045 * aUp;
+      p.y += cos(uTime * 2.0 + uSeed * 20.0 + aUp * 2.0) * 0.02 * aUp;
+    } else if (aPart > 3.5) {
+      p.y -= 0.015 * hit * aUp;
+      p.x += 0.012 * hit * aUp;
+    }
+  } else {                                   // newts / axolotl: tail wave, external gills sway
+    float w = s * s;
+    p.z += sin(s * (uWave + 2.5) - uPhase) * uAmp * 1.15 * w + uTurn * w * 0.3;
+    if (aPart > 0.5 && aPart < 1.5) p.z += sin(s * uWave - uPhase + 0.5) * uAmp * 0.8 * aUp;
+    else if (aPart > 3.5 && aPart < 4.5) {
+      p.y += sin(uTime * 2.0 + uSeed * 20.0 + aUp * 2.5) * 0.026 * aUp;
+      p.z += cos(uTime * 1.6 + uSeed * 13.0 + aUp * 2.0) * 0.02 * aUp;
+    }
+  }
+  vLocal = position; vPart = aPart; vUp = aUp; vEye = aEye;
+  vec4 wp = modelMatrix * vec4(p, 1.0);
+  vW = wp.xyz;
+  vN = normalize(mat3(modelMatrix) * normal);
+  gl_Position = projectionMatrix * viewMatrix * wp;
+}`;
+
+const REAL_FS = /* glsl */ `
+uniform vec3 uColA, uColB, uColC, uFinCol, uEyeCol, uFloor;
+uniform float uKind, uPat, uTime, uSeed, uFlash, uSel, uAlpha, uPuff, uGlow, uNeon, uFoil, uGhost, uIris;
+varying vec3 vLocal; varying vec3 vN; varying vec3 vW; varying float vPart; varying float vUp; varying vec2 vEye;
+${COMMON_GLSL}
+vec3 eyeColour(float irisK){
+  float rr = length(vEye);
+  float prot = ss(0.5, 0.64, rr);                         // dark pupil at the centre
+  float ring = ss(0.2, 0.36, rr) * (1.0 - ss(0.5, 0.64, rr));
+  vec3 e = mix(uColB * 0.3, uEyeCol, ring);
+  e = mix(vec3(0.015), e, ss(0.1, 0.24, rr));             // dark rim
+  return mix(e, vec3(0.012, 0.012, 0.016), prot);
+}
+void main(){
+  vec3 N = safeN(vN); vec3 V = safeN(cameraPosition - vW);
+  float fres = fresnel(N, V, 2.4);
+  float s = 0.5 - vLocal.x;
+  vec3 albedo = uColA; float gloss = 0.55; float rimK = 0.35; float transp = 1.0;
+  bool isFin = false, isEye = false;
+  float n1 = vnoise(vec3(vLocal.x * 7.0, vLocal.y * 7.0, vLocal.z * 5.0 + uSeed * 17.0));
+  float n2 = vnoise(vec3(vLocal.x * 15.0 + 3.0, vLocal.y * 13.0, uSeed * 29.0));
+
+  if (uKind < 9.5) {                       // ── 写实鱼
+    if (vPart > 1.5 && vPart < 2.5) { isEye = true; albedo = eyeColour(1.0); gloss = 1.0; rimK = 0.2; }
+    else if (vPart > 0.5 && vPart < 1.5) { isFin = true; albedo = mix(uFinCol, uColC, 0.18 + 0.32 * vUp); gloss = 0.4; rimK = 0.55; }
+    else if (vPart > 6.5) { albedo = mix(uColC, uColB, 0.3) * 0.95; gloss = 0.3; }
+    else if (vPart > 5.5) { albedo = mix(uFinCol, uColB, 0.3); gloss = 0.3; }
+    else {
+      vec3 c = uColA;
+      if (uPat > 30.5 && uPat < 31.5) {           // 波点（自然版）
+        vec2 cell = vec2(s * 9.0, vUp * 6.0);
+        cell.x += mod(floor(cell.y), 2.0) * 0.5;
+        vec2 id = floor(cell), f = fract(cell) - 0.5;
+        float r = 0.18 + 0.08 * hash21(id + uSeed * 7.0);
+        float dot2 = 1.0 - ss(r - 0.05, r + 0.05, length(f));
+        c = mix(uColA, mix(uColA, uColB, step(0.5, hash21(id + uSeed * 13.0))), dot2 * 0.9);
+      } else if (uPat > 31.5 && uPat < 32.5) {   // 环带（自然版）
+        float q = abs(fract(s * 4.5) - 0.5);
+        c = mix(uColA, uColB, ss(0.26, 0.42, q) * 0.85);
+      } else if (uPat > 32.5 && uPat < 33.5) {   // 斜纹（自然版）
+        float d = fract(s * 7.0 + vUp * 1.6);
+        c = mix(uColA, uColB, (1.0 - ss(0.22, 0.34, abs(d - 0.5))) * 0.8);
+      } else if (uPat > 33.5 && uPat < 34.5) {   // 星点（自然版）
+        vec2 cell = vec2(s * 13.0, vUp * 8.0);
+        vec2 id = floor(cell), f = fract(cell) - 0.5;
+        float star = (1.0 - ss(0.05, 0.18, length(f))) * step(0.5, hash21(id + uSeed * 17.0));
+        c = mix(uColA, uColB, star * 0.85);
+      } else if (uPat > 34.5 && uPat < 35.5) {   // 渐变（自然版）
+        float t = smoothstep(-0.2, 0.9, vUp) * 0.65 + smoothstep(0.2, 0.9, s) * 0.35;
+        c = mix(uColA, uColB, t);
+      } else if (uPat < 40.5) {                  // 40 自然渐变 / 反荫蔽
+        c = mix(uColA, uColB, 0.25 + 0.3 * n1);
+      } else if (uPat < 41.5) {                  // 41 竖带
+        float bar = smoothstep(0.42, 0.5, abs(fract(s * 6.0 + 0.2 + 0.08 * n1) - 0.5));
+        c = mix(uColA, uColB, bar * 0.8);
+      } else if (uPat < 42.5) {                  // 42 横纹
+        float st = smoothstep(0.34, 0.48, abs(fract(vUp * 4.5 + 0.15) - 0.5));
+        c = mix(uColA, uColB, st * 0.85);
+      } else if (uPat < 43.5) {                  // 43 斑点
+        vec2 cell = vec2(s * 9.0, vUp * 6.0);
+        vec2 id = floor(cell), f = fract(cell) - 0.5;
+        float r = 0.16 + 0.1 * hash21(id + uSeed * 7.0);
+        float sp = (1.0 - ss(r - 0.05, r + 0.05, length(f))) * step(0.35, hash21(id + 3.7 + uSeed * 11.0));
+        c = mix(uColA, uColB, sp * 0.9);
+      } else if (uPat < 44.5) {                  // 44 斑驳
+        float bl = ss(0.46, 0.62, vnoise(vec3(vLocal.x * 6.0, vLocal.y * 6.0, vLocal.z * 4.0 + uSeed * 23.0)));
+        c = mix(uColA, uColB, bl * 0.85);
+      } else if (uPat < 47.5) {                  // 47 月光蝶：白底橘带 + 黑眼罩
+        float band = smoothstep(0.36, 0.46, abs(fract(s * 2.6 - 0.25) - 0.5));
+        float mask = 1.0 - ss(0.03, 0.075, abs(s - 0.72));
+        c = mix(uColA, uColB, band * 0.75);
+        c = mix(c, vec3(0.03, 0.025, 0.02), mask * 0.92);
+      } else if (uPat < 48.5) {                  // 48 沙丁鱼：银腹蓝背 + 侧线银光
+        c = mix(uColC, uColA, smoothstep(-0.25, 0.55, vUp));
+        float line = 1.0 - ss(0.02, 0.12, abs(vUp - 0.08));
+        c = mix(c, uColB, line * 0.6);
+      } else if (uPat < 49.5) {                  // 49 蓝倒吊：宝蓝身体 + 深色斑块
+        vec2 q = vec2((s - 0.42) / 0.34, vUp / 0.55);
+        float pal = 1.0 - ss(0.2, 0.44, abs(length(q + vec2(0.35, 0.0)) - 0.55));
+        c = mix(uColA, uColB, pal * 0.9);
+      } else if (uPat < 90.5) {                  // 90 六角恐龙：粉白皮肤 + 淡褐小斑
+        c = mix(uColA, uColC, 0.4 - 0.3 * smoothstep(-0.4, 0.5, vUp));
+        c = mix(c, uColB, smoothstep(0.64, 0.78, n2) * 0.35);
+      } else if (uPat < 91.5) {                  // 91 蝾螈：深色背 + 橘红腹
+        c = mix(uColA, uColB, smoothstep(0.1, -0.25, vUp));
+        c = mix(c, uColA * 0.55, smoothstep(0.62, 0.78, n2) * smoothstep(0.05, 0.4, vUp) * 0.5);
+      } else { c = mix(uColA, uColB, 0.3 * n1); }
+      float belly = smoothstep(0.12, -0.62, vUp);
+      float bellyK = (uPat > 47.5 && uPat < 49.5) ? 0.12 : 0.58;
+      c = mix(c, uColC, belly * bellyK);
+      float scales = 0.5 + 0.5 * sin(vLocal.x * 64.0 + sin(vLocal.y * 44.0 + vLocal.z * 24.0) * 0.9);
+      albedo = c * (0.94 + 0.08 * scales);
+      gloss = 0.62; rimK = 0.38;
+    }
+  } else if (uKind < 10.5) {               // ── 螺
+    if (vPart > 1.5 && vPart < 2.5) { isEye = true; albedo = eyeColour(0.6); gloss = 1.0; rimK = 0.2; }
+    else if (vPart > 0.5 && vPart < 1.5) {
+      float ang = atan(vLocal.y - 0.12, vLocal.x + 0.02);
+      float spiral = sin(ang * 3.0 + vLocal.y * 18.0 + vLocal.z * 6.0 + uSeed * 6.0);
+      albedo = mix(uColA, uColB, ss(0.05, 0.45, spiral) * 0.8);
+      albedo = mix(albedo, uColC, 0.22 * (0.5 + 0.5 * sin(vLocal.y * 40.0 + uSeed * 5.0)));
+      gloss = 0.9; rimK = 0.5;
+    } else {
+      albedo = mix(uColC, uFinCol, 0.35 + 0.3 * n1);
+      gloss = 0.35; rimK = 0.3;
+    }
+  } else if (uKind < 11.5) {               // ── 贝类
+    if (vPart > 0.5 && vPart < 2.5) {
+      float ang = atan(vLocal.y + 0.1, vLocal.x + 0.25);
+      float rib = 0.5 + 0.5 * sin(ang * 9.0 + (vLocal.x + vLocal.y) * 8.0);
+      float growth = 0.5 + 0.5 * sin(length(vLocal.xy - vec2(-0.28, -0.1)) * 34.0 + uSeed * 4.0);
+      albedo = mix(uColA, uColB, 0.3 + 0.35 * rib);
+      albedo = mix(albedo, uColC, 0.22 * growth);
+      albedo *= 0.78 + 0.22 * vUp;
+      gloss = 0.72; rimK = 0.42;
+    } else if (vPart > 2.5 && vPart < 3.5) {
+      vec3 ir = 0.5 + 0.5 * cos(6.28318 * (length(vLocal.xy) * 14.0 + fres * 1.5 + vec3(0.0, 0.33, 0.67)));
+      albedo = mix(uColC, ir, 0.55) * 1.05;
+      gloss = 1.0; rimK = 0.85;
+    } else if (vPart > 3.5 && vPart < 4.5) {
+      albedo = vec3(0.02, 0.03, 0.04) + vec3(0.12, 0.2, 0.26) * fres;
+      gloss = 1.0;
+    } else {
+      albedo = mix(uColC, uFinCol, 0.45 + 0.3 * n1);
+      gloss = 0.5;
+    }
+  } else if (uKind < 12.5) {               // ── 虾
+    if (vPart > 1.5 && vPart < 2.5) { isEye = true; albedo = eyeColour(0.6); gloss = 1.0; rimK = 0.2; }
+    else if (vPart > 2.5 && vPart < 3.5) { albedo = mix(uFinCol, uColB, 0.3); gloss = 0.3; }
+    else if (vPart > 4.5) { albedo = mix(uColB, uFinCol, 0.4) * (0.92 + 0.1 * vUp); gloss = 0.45; }
+    else if (vPart > 3.5) { albedo = mix(uColC, uColB, 0.35); gloss = 0.3; }
+    else {
+      float seg = 0.5 + 0.5 * sin(vLocal.x * 26.0 + vLocal.y * 8.0);
+      float stripe = smoothstep(0.55, 0.8, seg);
+      albedo = mix(uColA, uColB, stripe * 0.55 + 0.2 * (1.0 - smoothstep(-0.05, 0.08, vUp)));
+      albedo = mix(albedo, uColC, 0.22 * smoothstep(0.02, 0.12, vUp));
+      gloss = 0.75; rimK = 0.5;
+    }
+  } else if (uKind < 13.5) {               // ── 招潮蟹 / 寄居蟹 / 鲎
+    if (vPart > 1.5 && vPart < 2.5) { isEye = true; albedo = eyeColour(0.6); gloss = 1.0; rimK = 0.2; }
+    else if (vPart > 5.5 && vPart < 6.5) {
+      float spiral = sin(atan(vLocal.y - 0.2, vLocal.x + 0.1) * 3.0 + vLocal.y * 26.0);
+      albedo = mix(uColA, uColB, ss(0.0, 0.5, spiral) * 0.8);
+      albedo = mix(albedo, uColC, 0.22);
+      gloss = 0.78; rimK = 0.45;
+    } else if (vPart > 6.5) { albedo = mix(uColB, uColA, 0.45); gloss = 0.5; }
+    else if (vPart > 3.5) { albedo = mix(uColA, uColC, 0.25 + 0.3 * smoothstep(-0.05, 0.1, vUp)); gloss = 0.72; rimK = 0.5; }
+    else if (vPart > 0.5 && vPart < 1.5) { albedo = mix(uColB, uColA, 0.5); gloss = 0.45; }
+    else {
+      float spots = smoothstep(0.58, 0.74, n2);
+      albedo = mix(uColA, uColB, 0.15 + 0.45 * spots);
+      albedo = mix(albedo, uColC, 0.35 * smoothstep(0.35, -0.25, vUp));
+      gloss = 0.82; rimK = 0.5;
+    }
+  } else if (uKind < 14.5) {               // ── 蛙类
+    if (vPart > 1.5 && vPart < 2.5) { isEye = true; albedo = eyeColour(1.0); gloss = 1.0; rimK = 0.2; }
+    else if (vPart > 3.5) { albedo = mix(uColC, uFinCol, 0.2); gloss = 0.6; }
+    else if (vPart > 2.5) { albedo = mix(uColA, uFinCol, 0.5); gloss = 0.5; }
+    else if (vPart > 0.5 && vPart < 1.5) {
+      albedo = mix(uColA, uFinCol, 0.3 + 0.45 * smoothstep(0.5, 1.0, vUp));
+      gloss = 0.5;
+    } else {
+      float spots = 0.0;
+      if (uPat > 42.5 && uPat < 43.5) {
+        vec2 cell = vec2(vLocal.x * 8.0, vLocal.y * 8.0 + vLocal.z * 5.0);
+        vec2 id = floor(cell), f = fract(cell) - 0.5;
+        spots = (1.0 - ss(0.2, 0.34, length(f))) * step(0.3, hash21(id + uSeed * 9.0));
+      }
+      albedo = mix(uColA, uColB, spots * 0.8 + 0.14 * n1);
+      albedo = mix(albedo, uColC, smoothstep(0.12, -0.45, vUp) * 0.62);
+      gloss = 0.62; rimK = 0.5;
+    }
+  } else {                                 // ── 蝾螈 / 六角恐龙
+    if (vPart > 1.5 && vPart < 2.5) { isEye = true; albedo = eyeColour(0.8); gloss = 1.0; rimK = 0.2; }
+    else if (vPart > 3.5 && vPart < 4.5) { albedo = mix(uFinCol, uColB, 0.5 + 0.3 * n1); gloss = 0.35; rimK = 0.6; }
+    else if (vPart > 2.5) { albedo = mix(uColA, uFinCol, 0.45); gloss = 0.45; }
+    else if (vPart > 0.5 && vPart < 1.5) { albedo = mix(uFinCol, uColA, 0.35 + 0.35 * vUp); gloss = 0.4; rimK = 0.55; }
+    else {
+      if (uPat > 90.5 && uPat < 91.5) {
+        float be = smoothstep(0.1, -0.2, vUp);
+        albedo = mix(uColA, uColB, be);
+        albedo = mix(albedo, uColA * 0.55, smoothstep(0.62, 0.78, n2) * (1.0 - be) * 0.5);
+      } else {
+        albedo = mix(uColA, uColC, 0.35 - 0.3 * smoothstep(-0.3, 0.4, vUp));
+        albedo = mix(albedo, uColB, smoothstep(0.66, 0.8, n2) * 0.4);
+      }
+      gloss = 0.65; rimK = 0.5;
+    }
+  }
+
+  // 自然光照：主光 + 补光 + 湿润高光 + 水色轮廓光，底部再叠一点缸底反光
+  vec3 L1 = normalize(vec3(0.35, 1.0, 0.55));
+  vec3 L2 = normalize(vec3(-0.55, 0.3, -0.75));
+  float d1 = max(dot(N, L1), 0.0), d2 = max(dot(N, L2), 0.0), ndv = max(dot(N, V), 0.0);
+  vec3 H = normalize(V + L1);
+  float spec = pow(max(dot(N, H), 0.0), 42.0) * gloss;
+  vec3 col;
+  if (isEye) {
+    col = albedo * (0.5 + 0.6 * d1) + vec3(1.0, 0.98, 0.95) * pow(max(dot(reflect(-L1, N), V), 0.0), 150.0) * 1.3;
+  } else {
+    col = albedo * (0.34 + 0.66 * d1 + 0.2 * d2);
+    col += vec3(1.0, 0.97, 0.9) * spec * 0.55;
+    col += vec3(0.35, 0.55, 0.85) * fres * rimK * 0.45;
+    col += uFinCol * fres * (isFin ? 0.35 : 0.0);
+    col += uFloor * 0.12 * max(-N.y, 0.0);
+  }
+  // 变异、选中、闪光：与经典 shader 同一套视觉语言
+  col += albedo * (uNeon * 0.7) + uColA * fres * (uNeon * 0.5);
+  float sheen = pow(max(0.0, sin(vLocal.x * 16.0 + vLocal.y * 7.0 - uTime * 1.8 + uSeed * 12.0)), 10.0);
+  col += vec3(1.0, 0.82, 0.35) * uFoil * (0.4 * sheen + 0.2 * fres + 0.08);
+  col += mix(uColA, vec3(0.6, 0.9, 1.0), 0.5) * uGhost * fres * 0.8;
+  vec3 iris = 0.5 + 0.5 * cos(6.28318 * (s * 1.15 + vUp * 0.22 + uTime * 0.11 + vec3(0.0, 0.33, 0.67)));
+  col = mix(col, iris * (0.35 + 0.65 * d1) * 1.1, uIris * 0.6);
+  col += uFlash * vec3(1.0, 0.85, 0.5) * 0.45;
+  col += uSel * vec3(0.8, 1.0, 1.0) * fres * 1.6;
+  col *= mix(0.72, 1.0, clamp(vW.y / 5.5, 0.0, 1.0));
+  float alpha = transp * uAlpha;
+  gl_FragColor = vec4(col, alpha);
+}`;
+
+function makeRealMaterial(sp, U, cols, mut, seed, pat) {
+  const c = (cols || sp.cols).map((h) => new THREE.Color(h));
+  const fin = new THREE.Color(sp.finCol || sp.cols[1]);
+  const eye = new THREE.Color(sp.eye || '#c9a24a');
+  const ghost = mut === 'ghost', neon = mut === 'neon', gold = mut === 'gold';
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: U.uTime, uPhase: { value: 0 }, uAmp: { value: 0.08 }, uTurn: { value: 0 },
+      uWave: { value: 4.6 }, uW0: { value: 0 },
+      uKind: { value: sp.kind }, uPat: { value: pat ?? sp.pat }, uSeed: { value: seed ?? Math.random() },
+      uColA: { value: c[0] }, uColB: { value: c[1] }, uColC: { value: c[2] },
+      uFinCol: { value: fin }, uEyeCol: { value: eye }, uFloor: U.uB,
+      uFlash: { value: 0 }, uSel: { value: 0 },
+      uAlpha: { value: ghost ? 0.45 : 1 },
+      uPuff: { value: 0 }, uGlow: { value: 0.4 },
+      uNeon: { value: neon ? 1 : 0 }, uFoil: { value: gold ? 1 : 0 }, uGhost: { value: ghost ? 1 : 0 },
+      uIris: { value: mut === 'rainbow' ? 1 : 0 },
+    },
+    vertexShader: REAL_VS, fragmentShader: REAL_FS,
+    side: THREE.DoubleSide, transparent: ghost, depthWrite: !ghost,
+  });
+}
+
 function textTexture(text, color, bubble) {
   const c = document.createElement('canvas');
   c.width = c.height = bubble ? 128 : 96;
@@ -1407,6 +2207,13 @@ export function createFishSystem(scene, U, hooks) {
       case 6: return mechShellGeometry(sp, v);
       case 7: return mechArmGeometry(sp, v);
       case 8: return mechDroneGeometry(v);
+      case 9: return realFishGeometry(sp, v);
+      case 10: return snailGeometry(sp, v);
+      case 11: return bivalveGeometry(sp, v);
+      case 12: return crustGeometry(sp, v);
+      case 13: return crabRealGeometry(sp, v);
+      case 14: return frogGeometry(sp, v);
+      case 15: return amphibGeometry(sp, v);
       default: return fishGeometry(sh ? shapeSpec(sp, sh) : sp);
     }
   };
@@ -1489,7 +2296,7 @@ export function createFishSystem(scene, U, hooks) {
     // 花纹的随机种子（存档字段 sd）：和以前一样在造材质时抽一次，读档时用存下来的值，花纹不会变
     const matSeed = Number.isFinite(o.sd) ? o.sd : Math.random();
     f.mseed = matSeed;
-    const mat = makeFishMaterial(sp, U, f.cols, mut, matSeed, patIdFor(sp, f.ph));
+    const mat = (sp.real ? makeRealMaterial : makeFishMaterial)(sp, U, f.cols, mut, matSeed, patIdFor(sp, f.ph));
     const block = geoBlock(sp, f.shape);
     const mesh = new THREE.Mesh(block.g, mat);
     f.fit = block.fit;
@@ -1867,7 +2674,7 @@ export function createFishSystem(scene, U, hooks) {
       gx = p.x; gy = p.y; gz = p.z; arrive = 0;
       f.excited = Math.min(1, f.excited + dt * 1.5);
       want = ks * (1.2 + 1.3 * f.excited) * clamp(d / 0.8, 0.45, 1.2) * (tr && tr.chase ? tr.chase : 1);
-      if (d < 0.14 + L * 0.3) { eat(f, p); }
+      if (d < 0.14 + L * 0.3 + (k.filter ? 0.7 : 0)) { eat(f, p); }      // 滤食的贝类不用追到嘴边
     } else {
       const at = env.attractor, follow = !!(at && at.active);
       const idleAt = env.idle && env.idle.active ? env.idle : null;
@@ -2409,7 +3216,7 @@ export function createFishSystem(scene, U, hooks) {
     const U2 = { uTime: { value: 0.9 }, uB: { value: new THREE.Color('#0b1830') } };
     // 预览的纹样种子是固定的，而且不消耗 Math.random，免得缩略图影响游戏里的随机序列
     const seed = (sp.seed * 0.137 + (mid ? (MUTATIONS.findIndex((m) => m.id === mid) + 1) * 0.173 : 0)) % 1;
-    const mat = makeFishMaterial(sp, U2, cols, mid, seed);
+    const mat = (sp.real ? makeRealMaterial : makeFishMaterial)(sp, U2, cols, mid, seed);
     mat.uniforms.uPhase.value = 0.9;
     mat.uniforms.uAmp.value = sp.eel ? 0.1 : 0.07;
     mat.uniforms.uGlow.value = 0.75;

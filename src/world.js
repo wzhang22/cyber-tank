@@ -176,7 +176,7 @@ export const ECON = {
   OFFER_MUTATION: 0.25,     // chance that a daily offer is a mutant
   GOAL_REWARD: 15, ALL_GOALS_REWARD: 30, ACH_REWARD: 40, TRICK_REWARD: 20,
   GUIDE_REWARD: 30,         // 完成第一次的新手引导
-  CODEX_REWARD: { sp: [10, 40, 150], decor: [5, 20, 60], mut: [30] },
+  CODEX_REWARD: { sp: [10, 40, 150], real: [20, 80, 250], decor: [5, 20, 60], mut: [30] },
   RARITY_NAME: ['普通', '稀有', '史诗'],
 };
 
@@ -189,10 +189,18 @@ export const CODEX_SETS = [
   { id: 'decor', kind: 'decor', name: '装饰集齐', reward: 150 },
   { id: 'mut', kind: 'mut', name: '变异集齐', reward: 120 },
   { id: 'combo', kind: 'combo', name: '装饰组合集齐', reward: 200 },
+  // 2.5：写实 35 种的收集套装（解锁后才可能纳入统计），以及把经典 + 写实全部算进去的「全图鉴」
+  { id: 'real0', kind: 'real', rarity: 0, name: '写实普通集齐', reward: 120 },
+  { id: 'real1', kind: 'real', rarity: 1, name: '写实稀有集齐', reward: 180 },
+  { id: 'real2', kind: 'real', rarity: 2, name: '写实史诗集齐', reward: 300 },
+  { id: 'realall', kind: 'real', name: '写实图鉴集齐', reward: 450 },
   { id: 'all', kind: 'all', name: '全图鉴', reward: 300 },
 ];
 
-export const APP = { version: '2.4' };
+export const APP = { version: '2.5' };
+
+// 2.5 写实物种：集齐 35 种经典鱼之后解锁。解锁奖励、鱼店追加的写实特供数量与史诗概率、漂流瓶抽中写实池的概率。
+export const REAL = { UNLOCK_REWARD: 200, OFFER_SLOTS: 2, OFFER_EPIC: 0.35, BOTTLE_CHANCE: 0.55 };
 
 // Rare individuals. A mutation changes the look (and the price), never the behaviour.
 // rarity: 0 普通, 1 稀有, 2 史诗 (shown on the codex card and used to weight the roll).

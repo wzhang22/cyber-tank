@@ -436,7 +436,7 @@ const art = await page.evaluate(() => {
   };
 });
 check('every species and mutation gets its own rendered preview picture',
-  art.n === 42 && art.keys === 42 && art.sp === 35 && art.mut === 7 && art.allPng && art.distinct === 42,
+  art.n === 77 && art.keys === 77 && art.sp === 35 && art.mut === 7 && art.allPng && art.distinct === 42,
   JSON.stringify(art));
 check('mutations carry a rarity and a description', art.rar.join() === '0,1,1,0,1,2,2' && art.tips, JSON.stringify(art));
 await page.click('#btnCodex');
@@ -792,6 +792,7 @@ const cuddle = await page.evaluate(() => {
   const t = window.__tank, f = window.__all.filter((x) => !x.sp.jelly && !x.sp.school).sort((a, b) => b.sp.speed - a.sp.speed)[0];
   t.fish.length = 0; t.fish.push(f);
   __reset(f); f.affection = 60; f.x = 1; f.y = 2.5; f.z = 0; f.heading = 0;
+  f.len = f.sp.len[0] * 0.85;                               // 固定身长，免得随机到最长时贴前玻璃的 z 上限刚好擦边
   t.fishSys.startCuddle(f, 0.5);
   const z0 = f.z, still = f.cuddleT;
   let top = 0;
@@ -1201,7 +1202,7 @@ const cat10 = await page.evaluate((ids) => {
   };
 }, NEW10);
 check('the ten 1.3 fish are still in the catalogue, and only the ordinary one is in the palette',
-  cat10.total === 35 && cat10.rows.every((r) => r && r.price > 0 && r.rarity >= 0 && r.rarity <= 2)
+  cat10.total === 70 && cat10.rows.every((r) => r && r.price > 0 && r.rarity >= 0 && r.rarity <= 2)
   && cat10.palette.includes('guppy') && !cat10.palette.includes('sword') && !cat10.palette.includes('mech-drone')
   && cat10.smallest === 'guppy' && cat10.codex === 35
   && cat10.first15 === 'neon,gold,koi,jelly,eel,betta,clown,puffer,ray,shark,flying,angel,seahorse,dragon,angler',
@@ -1216,14 +1217,14 @@ const cat14 = await page.evaluate((ids) => {
   return {
     total: sp.length, codex: t.codexData().sp.length,
     rows: raws, pats: raws.map((r) => r && r.pat),
-    tail: sp.slice(-10).map((x) => x.id).join(','),
+    tail: sp.filter((s) => !s.real).slice(-10).map((x) => x.id).join(','),
     palette: [...document.querySelectorAll('#palette [data-fish]')].map((b) => b.dataset.fish),
     smallest: sp.reduce((a, b) => (b.len[0] < a.len[0] ? b : a)).id,
     first15: sp.slice(0, 15).map((x) => x.id).join(','),
   };
 }, NEW14);
 check('ten more 1.4 species are appended with their own patterns and a spread of rarities',
-  cat14.total === 35 && cat14.codex === 35 && cat14.rows.every((r) => r && r.kind === 0 && r.price > 0 && r.rarity >= 0 && r.rarity <= 2)
+  cat14.total === 70 && cat14.codex === 35 && cat14.rows.every((r) => r && r.kind === 0 && r.price > 0 && r.rarity >= 0 && r.rarity <= 2)
   && new Set(cat14.pats).size === 10 && cat14.pats.every((p) => p >= 21 && p <= 30)
   && cat14.tail === NEW14.join(',')
   && cat14.palette.length === 12 && ['candy', 'goby', 'disc'].every((id) => cat14.palette.includes(id))
@@ -1706,7 +1707,7 @@ const feel = await page.evaluate(() => {
 check('1.5 fish species differ clearly in speed, and the bottom dwellers stay on the tank floor',
   feel.speed.sail > 1.55 && feel.speed.sword > 1.25 && feel.speed.flying > 1.4 && feel.speed.gold < 0.47 && feel.speed.catfish < 0.4 && feel.speed.jelly < 0.16
   && feel.speed.sail / feel.speed.gold > 3.5 && feel.speed.sail / feel.speed.catfish > 4.2
-  && feel.bottomIds.join() === 'catfish,eel,goby,mech-crab,salamander'
+  && feel.bottomIds.join() === 'axolotl,bichir,catfish,cherry,clam,cory,eel,fiddler,goby,hermit,horseshoe,mech-crab,mussel,mystery,nerite,newt,pacman,pearloyster,ramshorn,salamander,scallop,trumpet'
   && ['goby', 'mech-crab', 'catfish', 'salamander', 'eel'].every((id) => feel.bottom[id].bottom && feel.bottom[id].hi < 0.95 && feel.bottom[id].lo > 0.1 && feel.bottom[id].moved > 1)
   && feel.bottom.gold.bottom === false && feel.bottom.gold.hi > 2.0,
   JSON.stringify({ speed: feel.speed, bottom: feel.bottom, ids: feel.bottomIds }));
@@ -1786,8 +1787,8 @@ const cx0 = await page.evaluate(() => {
     wantGot: d.sp.filter((x) => x.got).length + d.decor.filter((x) => x.got).length + d.mut.filter((x) => x.got).length + (d.combo || []).filter((x) => x.got).length,
   };
 });
-check('1.5 the codex keeps its groups and gains progress bars, seven set rewards and a filter bar',
-  cx0.secs === 4 && cx0.pbars === 4 && cx0.sets === 7 && cx0.sets === cx0.wantSets && cx0.setsDone === cx0.wantDone
+check('1.5 the codex keeps its groups and gains progress bars, set rewards and a filter bar (2.5: 6 classic sets until the realistic codex unlocks)',
+  cx0.secs === 4 && cx0.pbars === 4 && cx0.sets === 6 && cx0.sets === cx0.wantSets && cx0.setsDone === cx0.wantDone
   && cx0.filter && cx0.search && cx0.cards === 65 && cx0.got === cx0.wantGot && cx0.got > 0,
   JSON.stringify(cx0));
 await page.click('#cxFilter [data-cxf="got"]');
@@ -1848,7 +1849,7 @@ check('1.5 Esc closes the codex again', !closedCx.codex && !closedCx.big, JSON.s
 const setChk = await page.evaluate(() => {
   const t = window.__tank;
   const c0 = t.state.coins;
-  const list = t.species.filter((s) => s.rarity === 0 && !t.state.codex.sp[s.id]);
+  const list = t.species.filter((s) => s.rarity === 0 && !s.real && !t.state.codex.sp[s.id]);
   for (const s of list) t.discover('sp', s.id, true);
   const d = t.codexData();
   const after = t.state.coins;
@@ -2044,7 +2045,8 @@ const set0 = await page.evaluate(() => {
 });
 check('1.5 settings gains a volume slider, an ambience switch and an 关于 block',
   set0.hasVol && set0.vol === String(Math.round(set0.settings.soundVol * 100)) && set0.label === set0.vol + '%'
-  && set0.ambient && /v2\.4/.test(set0.about) && /2\.4 新增/.test(set0.about) && /3D 模型/.test(set0.about) && /2\.3 调整/.test(set0.about) && /2\.2 新增/.test(set0.about) && /孟德尔/.test(set0.about) && /2\.1 调优/.test(set0.about) && /习性/.test(set0.about) && /浮游光尘/.test(set0.about) && /八音盒/.test(set0.about) && /图鉴/.test(set0.about) && /组合 \d+\/8/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
+  && set0.ambient && /v2\.5/.test(set0.about) && !/新增|调整|调优|美化/.test(set0.about) && !/写实/.test(set0.about)
+  && /图鉴 鱼 \d+\/35/.test(set0.about) && /装饰 \d+\/15/.test(set0.about) && /变异 \d+\/7/.test(set0.about) && /组合 \d+\/8/.test(set0.about) && /存档 \d+(\.\d+)? KB/.test(set0.about),
   JSON.stringify({ ...set0, audio: set0.audio }));
 await page.evaluate(() => { const el = document.getElementById('setVol'); el.value = '35'; el.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(200);
@@ -2870,7 +2872,7 @@ const musicBox = await page.evaluate(() => {
   for (let i = 0; i < 40; i++) t.frame(1 / 30);
   out.idleSpin = +(drum.rotation.x - r0).toFixed(3);
   out.noteHidden = ![...notes.children].some((n) => n.visible);
-  const f = t.addFish('neon', { instant: true, x: 0.5, y: 1.4, z: 0.2, gr: 100, sat: 95, aff: 30 });
+  const f = t.addFish('neon', { instant: true, x: 0.5, y: 1.4, z: 0.2, gr: 100, sat: 95, aff: 30, tr: 'lively' });   // 固定性格，舞步快慢不会随机飘
   out.gadget = t.gadget(mus);
   out.toast = document.getElementById('toast').textContent;
   out.until = +(mus.playUntil - t.state.time).toFixed(2);
@@ -3194,7 +3196,7 @@ check('2.0 the accessory row and the gift buttons are gone from the fish card an
   !goneTest.sys.accCfg && !goneTest.sys.setAcc && !goneTest.sys.giftCode && !goneTest.sys.giftShare && !goneTest.sys.giftTake && !goneTest.sys.giftDecode
   && goneTest.card.accNodes === 0 && goneTest.card.accBtn === 0 && goneTest.card.giftBtn === 0 && !/饰品|送朋友/.test(goneTest.card.text)
   && goneTest.noAcc && !('ac' in goneTest.snap) && !goneTest.snapKeys.includes('ac')
-  && goneTest.setting.giftIn === 0 && /2\.3 调整/.test(goneTest.setting.about) && !/2\.0 新增：鱼的小饰品|送朋友一条鱼，会生成|收下礼物/.test(goneTest.setting.about)
+  && goneTest.setting.giftIn === 0 && /v2\.5/.test(goneTest.setting.about) && !/饰品|送朋友|送礼物|收下礼物|新增|调整/.test(goneTest.setting.about)
   && goneTest.hunt && goneTest.hunt.sp === 'neon' && goneTest.hunt.mut === null && Object.keys(goneTest.hunt).sort().join() === 'mut,sp'
   && /^找出霓虹.+鱼$/.test(goneTest.huntText) && !/饰品/.test(goneTest.huntText),
   JSON.stringify(goneTest));
@@ -3841,7 +3843,7 @@ const diver21 = await page.evaluate(() => {
 });
 check('2.1 every species has a habit, speed falls into clear tiers that a personality can only nudge, and 好奇 / 淘气 join the weighted personalities',
   diver21.badHabit.length === 0 && Object.keys(diver21.count).length === 7
-  && diver21.count.calm >= 6 && diver21.count.play >= 5 && diver21.count.roam >= 6 && diver21.count.hunt >= 4 && diver21.count.school === 3 && diver21.count.drift === 2 && diver21.count.bottom === 5
+  && diver21.count.calm >= 6 && diver21.count.play >= 5 && diver21.count.roam >= 6 && diver21.count.hunt >= 4 && diver21.count.school === 5 && diver21.count.drift === 2 && diver21.count.bottom === 22
   && diver21.newTraits.join() === '好奇:true,淘气:true'
   && diver21.traitSpeed.max <= 1.1 && diver21.traitSpeed.max / diver21.traitSpeed.min <= 1.3
   && diver21.speed.sail > 1.7 && diver21.speed.flying > 1.5 && diver21.speed.sword > 1.35 && diver21.speed.pike > 1.28 && diver21.speed.candy > 1.2 && diver21.speed.neon > 1.1
@@ -4152,9 +4154,310 @@ check('2.2 the fish card shows 外观 and 基因 rows, and a bonded pair gets a 
 
 const help22 = await page.evaluate(() => {
   const h = document.getElementById('help').textContent || '';
-  return { help: /2\.4 新增/.test(h) && /3D 模型/.test(h) && /2\.3 调整/.test(h) && /2\.2 外观与孟德尔遗传/.test(h) && /波点/.test(h) && /环带/.test(h) && /斜纹/.test(h) && /星点/.test(h) && /渐变/.test(h) && /换彩/.test(h) && /小公鱼/.test(h) && /小母鱼/.test(h) && /孟德尔/.test(h) && /不完全显性/.test(h) };
+  return { help: /2\.5 新增/.test(h) && /写实物种/.test(h) && /2\.4 新增/.test(h) && /3D 模型/.test(h) && /2\.3 调整/.test(h) && /2\.2 外观与孟德尔遗传/.test(h) && /波点/.test(h) && /环带/.test(h) && /斜纹/.test(h) && /星点/.test(h) && /渐变/.test(h) && /换彩/.test(h) && /小公鱼/.test(h) && /小母鱼/.test(h) && /孟德尔/.test(h) && /不完全显性/.test(h) };
 });
-check('2.2 the help explains the appearance genes and Mendel breeding', help22.help, JSON.stringify(help22));
+check('2.2 the help explains the appearance genes and Mendel breeding (and the 2.5 realistic species)', help22.help, JSON.stringify(help22));
+
+// ════════════════════════════════════════════════════════════════════════════
+// 2.5: collecting all 35 classic species unlocks 35 realistic species
+// (11 sea fish, 8 freshwater fish, 4 snails, 4 bivalves, 4 arthropods, 4 amphibians)
+// ════════════════════════════════════════════════════════════════════════════
+const r25 = await page.evaluate(() => {
+  const t = window.__tank;
+  t.newGame();
+  const sp = t.species, classic = sp.filter((s) => !s.real), real = sp.filter((s) => s.real);
+  const rar = (arr) => [0, 1, 2].map((r) => arr.filter((s) => s.rarity === r).length);
+  const groups = {}; for (const s of real) groups[s.group] = (groups[s.group] || 0) + 1;
+  const d = t.codexData();
+  return {
+    total: sp.length, classic: classic.length, real: real.length,
+    classicRar: rar(classic), realRar: rar(real),
+    groups, groupN: Object.keys(groups).length, kinds: [...new Set(real.map((s) => s.kind))].sort((a, b) => a - b),
+    ids: new Set(sp.map((s) => s.id)).size,
+    classicIds: t.classicIds.length, realIds: t.realIds.length, lastClassic: t.classicIds[t.classicIds.length - 1],
+    classicHead: t.classicIds.slice(0, 15).join(','),
+    realAllHaveGroup: real.every((s) => typeof s.group === 'string' && s.group.length > 0 && s.pat >= 40),
+    locked: {
+      realOpen: t.realOpen(), allClassic: t.allClassicGot(), flag: t.state.realUnlocked, snap: t.snapshot().realUnlocked,
+      offers: t.state.offers.length, offerReal: t.state.offers.filter((o) => !!sp.find((s) => s.id === o.sp).real).length,
+      classicGot: d.classicGot, classicTotal: d.classicTotal, realGot: d.realGot, realTotal: d.realTotal, unlocked: d.realUnlocked,
+      spTotal: d.sp.length, sets: d.sets.length, setIds: d.sets.map((s) => s.id).join(','), hasReal: d.sp.some((x) => x.real),
+      classicInData: d.sp.filter((x) => !x.real).length,
+    },
+  };
+});
+check('2.5 the catalogue grows to 70 species: the 35 classic ones unchanged, 35 realistic ones across six groups appended',
+  r25.total === 70 && r25.classic === 35 && r25.real === 35 && r25.ids === 70
+  && r25.classicRar.join() === '12,12,11' && r25.realRar.join() === '13,11,11'
+  && r25.groupN === 6 && r25.groups['海鱼'] === 11 && r25.groups['淡水鱼'] === 8 && r25.groups['螺'] === 4 && r25.groups['贝类'] === 4
+  && r25.groups['节肢动物'] === 4 && r25.groups['两栖动物'] === 4 && r25.kinds.join() === '9,10,11,12,13,14,15' && r25.realAllHaveGroup
+  && r25.classicIds === 35 && r25.realIds === 35 && r25.lastClassic === 'aurora'
+  && r25.classicHead === 'neon,gold,koi,jelly,eel,betta,clown,puffer,ray,shark,flying,angel,seahorse,dragon,angler'
+  && !r25.locked.realOpen && !r25.locked.allClassic && !r25.locked.flag && r25.locked.snap === undefined && !r25.locked.unlocked
+  && r25.locked.offers === 3 && r25.locked.offerReal === 0 && r25.locked.classicGot === 1 && r25.locked.classicTotal === 35
+  && r25.locked.realGot === 0 && r25.locked.realTotal === 35 && !r25.locked.hasReal && r25.locked.classicInData === 35
+  && r25.locked.spTotal === 35 && r25.locked.sets === 6 && r25.locked.setIds === 'sp0,sp1,sp2,decor,mut,combo',
+  JSON.stringify(r25));
+
+await page.click('#modes [data-mode="fish"]');
+await sleep(200);
+const palLock = await page.evaluate(() => ({
+  mode: window.__tank.state.mode,
+  fish: [...document.querySelectorAll('#palette [data-fish]')].map((b) => b.dataset.fish),
+  tabs: [...document.querySelectorAll('#palette [data-paltab]')].map((b) => b.dataset.paltab),
+}));
+check('2.5 before the unlock the palette only lists the 12 classic ordinary fish and has no realistic tab',
+  palLock.mode === 'fish' && palLock.fish.length === 12 && palLock.fish.includes('guppy') && !palLock.fish.includes('tang') && palLock.tabs.length === 0, JSON.stringify(palLock));
+
+await page.click('#btnCodex');
+await sleep(250);
+const cxLock25 = await page.evaluate(() => ({
+  segs: [...document.querySelectorAll('#codex .sec > span')].map((s) => s.textContent).join(','),
+  cards: document.querySelectorAll('#codex .cx-card').length,
+  real: document.querySelectorAll('#codex .rar.rreal').length,
+  sets: document.querySelectorAll('#codex .cxset').length,
+  setNames: [...document.querySelectorAll('#codex .cxset b')].map((b) => b.textContent).join(','),
+  spoiler: /写实/.test(document.getElementById('codex').textContent),
+  lock: document.querySelectorAll('#codex .cxlock').length,
+}));
+check('2.5 before the unlock the realistic codex is not pre-unlocked at all: no group, no cards, no sets, no spoilers',
+  cxLock25.segs === '鱼种,装饰,变异,装饰组合' && !cxLock25.spoiler && cxLock25.lock === 0
+  && cxLock25.cards === 65 && cxLock25.real === 0 && cxLock25.sets === 6 && !/写实/.test(cxLock25.setNames) && !/全图鉴/.test(cxLock25.setNames),
+  JSON.stringify(cxLock25));
+await page.keyboard.press('Escape');
+await sleep(150);
+
+// 再多收集几种经典鱼也不会提前解锁：只有把 35 种全部集齐才开
+const stillLocked = await page.evaluate(() => {
+  const t = window.__tank, out = {};
+  for (const id of t.classicIds.slice(0, 20)) if (!t.state.codex.sp[id]) t.discover('sp', id, true);
+  const d = t.codexData();
+  out.got = d.classicGot; out.open = t.realOpen(); out.flag = t.state.realUnlocked; out.hasReal = d.sp.some((x) => x.real); out.sets = d.sets.length;
+  // 34 种（只差最后一种）也仍然锁着
+  for (const id of t.classicIds.slice(20, -1)) if (!t.state.codex.sp[id]) t.discover('sp', id, true);
+  const d2 = t.codexData();
+  out.near = { got: d2.classicGot, open: t.realOpen(), flag: t.state.realUnlocked, hasReal: d2.sp.some((x) => x.real), sets: d2.sets.length, spTotal: d2.sp.length };
+  return out;
+});
+check('2.5 collecting 20 or even 34 of the 35 classic fish still keeps the realistic codex locked',
+  stillLocked.got === 20 && !stillLocked.open && !stillLocked.flag && !stillLocked.hasReal && stillLocked.sets === 6
+  && stillLocked.near.got === 34 && !stillLocked.near.open && !stillLocked.near.flag && !stillLocked.near.hasReal && stillLocked.near.sets === 6 && stillLocked.near.spTotal === 35,
+  JSON.stringify(stillLocked));
+
+const lockPlace0 = await page.evaluate(() => {
+  const t = window.__tank;
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.state.pickFish = 'tang';
+  return { fish: t.fish.length, coins: t.state.coins };
+});
+await page.mouse.click(480, 330);
+await sleep(300);
+const lockPlace1 = await page.evaluate(() => ({ fish: window.__tank.fish.length, coins: window.__tank.state.coins, toast: document.getElementById('toast').textContent }));
+check('2.5 a realistic fish cannot be placed into the tank before the unlock',
+  lockPlace1.fish === 0 && lockPlace1.coins === lockPlace0.coins && /集齐 35 种经典鱼后解锁写实物种/.test(lockPlace1.toast),
+  JSON.stringify({ lockPlace0, lockPlace1 }));
+
+const bottleLock = await page.evaluate(() => {
+  const t = window.__tank, real = Math.random;
+  try {
+    Math.random = () => 0.1;
+    t.bottleClear(); t.bottleNow();
+    const n0 = t.fish.length;
+    t.openBottle();
+    const f = t.fish[t.fish.length - 1];
+    return { added: t.fish.length - n0, sp: f.sp.id, real: !!f.sp.real, rarity: f.sp.rarity };
+  } finally { Math.random = real; }
+});
+check('2.5 before the unlock a bottle never hands out a realistic species', bottleLock.added === 1 && !bottleLock.real && bottleLock.rarity === 2, JSON.stringify(bottleLock));
+
+const unlock25 = await page.evaluate(() => {
+  const t = window.__tank, out = {};
+  const last = t.classicIds[t.classicIds.length - 1];
+  const c0 = t.state.coins;
+  for (const id of t.classicIds.slice(0, -1)) if (!t.state.codex.sp[id]) t.discover('sp', id, true);
+  out.loop = {
+    got: t.classicIds.filter((id) => t.state.codex.sp[id]).length, open: t.realOpen(), flag: t.state.realUnlocked,
+    sets: Object.keys(t.state.codexSets).sort().join(','), offers: t.state.offers.length,
+  };
+  const c1 = t.state.coins;
+  out.last = { id: last, ret: t.discover('sp', last, false), delta: t.state.coins - c1 };
+  const sp = t.species;
+  out.after = {
+    open: t.realOpen(), flag: t.state.realUnlocked, snap: t.snapshot().realUnlocked === true,
+    toast: document.getElementById('toast').textContent,
+    offers: t.state.offers.map((o) => { const s = sp.find((x) => x.id === o.sp); return (s.real ? 'R' : 'C') + s.rarity; }).join(','),
+    sets: Object.keys(t.state.codexSets).sort().join(','),
+    classicGot: t.codexData().classicGot, realGot: t.codexData().realGot, realTotal: t.codexData().realTotal,
+    log: t.state.log.map((e) => e.s).join('|'),
+  };
+  return out;
+});
+check('2.5 discovering the 35th classic species unlocks the realistic ones: +200 coins, two extra shop offers, a toast and a diary line',
+  unlock25.last.id === 'aurora' && unlock25.last.ret === true
+  && unlock25.loop.got === 34 && unlock25.loop.open === false && unlock25.loop.flag === false && unlock25.loop.sets === 'sp0,sp1' && unlock25.loop.offers === 3
+  && unlock25.last.delta === 150 + 200 + 200
+  && unlock25.after.open && unlock25.after.flag && unlock25.after.snap
+  && /图鉴解锁：极光燕鱼 \+150 金币/.test(unlock25.after.toast) && /集齐「史诗鱼种集齐」\+200/.test(unlock25.after.toast)
+  && /解锁 35 种写实物种/.test(unlock25.after.toast) && /\+200 金币/.test(unlock25.after.toast)
+  && /^C0,C1,C[12],R1,R[12]$/.test(unlock25.after.offers)
+  && unlock25.after.sets === 'sp0,sp1,sp2' && unlock25.after.classicGot === 35 && unlock25.after.realGot === 0 && unlock25.after.realTotal === 35
+  && /解锁了 35 种写实物种/.test(unlock25.after.log),
+  JSON.stringify(unlock25));
+
+const pal2 = await page.evaluate(() => ({
+  tabs: [...document.querySelectorAll('#palette [data-paltab]')].map((b) => b.dataset.paltab).join(','),
+  on: (document.querySelector('#palette [data-paltab].on') || {}).dataset ? document.querySelector('#palette [data-paltab].on').dataset.paltab : '',
+  fish: [...document.querySelectorAll('#palette [data-fish]')].map((b) => b.dataset.fish),
+}));
+check('2.5 after the unlock the palette gains a classic / realistic tab switcher',
+  pal2.tabs === 'classic,real' && pal2.on === 'classic' && pal2.fish.length === 12 && !pal2.fish.includes('tang'), JSON.stringify(pal2));
+await page.click('#palette [data-paltab="real"]');
+await sleep(200);
+const pal3 = await page.evaluate(() => ({
+  on: document.querySelector('#palette [data-paltab].on').dataset.paltab,
+  fish: [...document.querySelectorAll('#palette [data-fish]')].map((b) => b.dataset.fish),
+  coins: [...document.querySelectorAll('#palette [data-fish] .coin')].map((c) => Number(c.textContent)),
+}));
+check('2.5 the realistic tab lists the 13 realistic ordinary species with their own prices',
+  pal3.on === 'real' && pal3.fish.join() === 'tang,yelltang,butterfly,sardine,zebra,molly,platy,cory,ramshorn,trumpet,mussel,clam,cherry'
+  && pal3.coins.length === 13 && pal3.coins.every((n) => n > 0), JSON.stringify(pal3));
+
+await page.click('#palette [data-fish="tang"]');
+await sleep(120);
+const pickTang = await page.evaluate(() => ({ pick: window.__tank.state.pickFish, on: (document.querySelector('#palette [data-fish].on') || {}).dataset ? document.querySelector('#palette [data-fish].on').dataset.fish : '' }));
+await page.evaluate(() => { const t = window.__tank, g = t.goals; for (const it of g.describe().items) if (!it.done) g.bump(it.kind, 99); g.checkAch({ fish: t.fish.length, decor: t.decor.length }); });
+const cPlace0 = await page.evaluate(() => window.__tank.state.coins);
+await page.mouse.click(480, 330);
+await sleep(350);
+const placeReal = await page.evaluate(() => {
+  const t = window.__tank, f = t.fish[t.fish.length - 1];
+  return { fish: t.fish.length, sp: f.sp.id, real: !!f.sp.real, uFin: !!f.mat.uniforms.uFinCol, uEye: !!f.mat.uniforms.uEyeCol, coins: t.state.coins, got: t.codexData().realGot, sel: t.state.sel === f, toast: document.getElementById('toast').textContent };
+});
+check('2.5 a realistic ordinary fish can be put in from the realistic tab, uses the realistic material and pays its 20-coin codex reward',
+  pickTang.pick === 'tang' && pickTang.on === 'tang' && placeReal.fish === 2 && placeReal.sp === 'tang' && placeReal.real
+  && placeReal.uFin && placeReal.uEye && placeReal.sel && placeReal.got === 1 && placeReal.coins === cPlace0 - 55 + 20
+  && /图鉴解锁：蓝倒吊 \+20 金币/.test(placeReal.toast),
+  JSON.stringify({ pickTang, cPlace0, placeReal }));
+
+await page.click('#btnCodex');
+await sleep(350);
+const cxReal = await page.evaluate(() => {
+  const cards = [...document.querySelectorAll('#codex .cx-card')];
+  const secs = [...document.querySelectorAll('#codex .sec')].map((s) => ({ name: s.querySelector('span').textContent, em: (s.querySelector('em') || {}).textContent || '' }));
+  return {
+    secs: secs.map((s) => s.name).join(','),
+    spSec: (secs.find((s) => s.name === '鱼种') || {}).em || '',
+    realEm: (secs.find((s) => s.name === '写实物种') || {}).em || '',
+    cards: cards.length, realCards: cards.filter((c) => c.querySelector('.rar.rreal')).length,
+    rars: document.querySelectorAll('#codex .rar.rreal').length,
+    lock: document.querySelectorAll('#codex .cxlock').length, sets: document.querySelectorAll('#codex .cxset').length,
+    setNames: [...document.querySelectorAll('#codex .cxset b')].map((b) => b.textContent).join(','),
+  };
+});
+check('2.5 after the unlock the codex shows 35 realistic cards with the 写实 badge, the 写实 sets and no lock note',
+  cxReal.secs === '鱼种,写实物种,装饰,变异,装饰组合' && cxReal.spSec === '35/35' && cxReal.realEm === '1/35'
+  && cxReal.cards === 100 && cxReal.realCards === 35 && cxReal.rars === 35 && cxReal.lock === 0 && cxReal.sets === 11
+  && /写实普通集齐/.test(cxReal.setNames) && /写实稀有集齐/.test(cxReal.setNames) && /写实史诗集齐/.test(cxReal.setNames) && /写实图鉴集齐/.test(cxReal.setNames) && /全图鉴/.test(cxReal.setNames),
+  JSON.stringify(cxReal));
+await page.click('#codex .cx-card[data-id="tang"]');
+await sleep(250);
+const bigReal = await page.evaluate(() => {
+  const el = document.getElementById('cxBig');
+  return { open: el.classList.contains('show'), name: document.getElementById('cxBigName').textContent, meta: (el.querySelector('.cxbmeta') || {}).textContent || '', how: (el.querySelector('.cxbhow') || {}).textContent || '', text: (el.querySelector('.cxbtext') || {}).textContent || '' };
+});
+check('2.5 a realistic codex card opens a big plate with its group and its realistic hint',
+  bigReal.open && bigReal.name === '蓝倒吊' && /写实/.test(bigReal.meta) && /海鱼/.test(bigReal.meta) && /鱼种/.test(bigReal.meta) && /写实/.test(bigReal.how) && bigReal.text.length > 6, JSON.stringify(bigReal));
+await page.keyboard.press('Escape');
+await sleep(120);
+await page.keyboard.press('Escape');
+await sleep(150);
+
+const bottleReal = await page.evaluate(() => {
+  const t = window.__tank, real = Math.random;
+  t.bottleClear(); t.bottleNow();
+  const n0 = t.fish.length, r0 = t.codexData().realGot;
+  try {
+    Math.random = () => 0.1;                         // 彩蛋鱼 → 史诗 → 写实池（55%）→ 池中第 2 种（金枪鱼）
+    const ok = t.openBottle();
+    const f = t.fish[t.fish.length - 1];
+    return { ok, added: t.fish.length - n0, sp: f.sp.id, real: !!f.sp.real, rarity: f.sp.rarity, mut: f.mut || null, gotDelta: t.codexData().realGot - r0, toast: document.getElementById('toast').textContent };
+  } finally { Math.random = real; }
+});
+check('2.5 after the unlock a bottle can hand out a realistic species and pays its realistic codex reward',
+  bottleReal.ok && bottleReal.added === 1 && bottleReal.sp === 'tuna' && bottleReal.real && bottleReal.rarity === 2
+  && bottleReal.gotDelta === 1 && /漂流瓶里游出/.test(bottleReal.toast), JSON.stringify(bottleReal));
+
+const realBreed = await page.evaluate(() => {
+  const t = window.__tank, real = Math.random;
+  const env = { food: [], decor: [], attractor: { active: false }, idle: { active: false }, poke: { active: false }, chasers: 0, leader: null, camera: t.camera };
+  t.select(null);
+  for (const g of t.fish.slice()) t.fishSys.remove(g);
+  t.fishSys.loadEggs([]);
+  const a = t.addFish('tang', { gr: 999, instant: true, aff: 60, sat: 90, tr: 'glutton', x: 0, y: 2.4, z: 0 });
+  const b = t.addFish('tang', { gr: 999, instant: true, aff: 60, sat: 90, tr: 'glutton', x: 0.6, y: 2.4, z: 0 });
+  const aAdult = t.fishSys.canBreed(a) && t.fishSys.canBreed(b);  // 产卵后会有冷却，先记下成鱼可繁殖
+  const egg = t.layEgg(a, b);
+  const out = { eggSp: egg.sp, eggGen: egg.gen, eggG: t.fishSys.genetics.genotypeStr(egg.g), eggCols: egg.cols.length, aAdult };
+  let baby = null;
+  try {
+    Math.random = () => 0.5;
+    egg.t = 0;
+    t.fishSys.update(1 / 30, 0, env);
+    baby = t.fish[t.fish.length - 1];
+  } finally { Math.random = real; }
+  out.hatch = baby ? { sp: baby.sp.id, real: !!baby.sp.real, gen: baby.gen, g: t.fishSys.genetics.genotypeStr(baby.g), eye: !!baby.mat.uniforms.uEyeCol, fin: !!baby.mat.uniforms.uFinCol, parents: (baby.parents || []).length, eggs: t.eggs.length, mut: baby.mut || null } : null;
+  const ghost = t.addFish('tuna', { gr: 999, instant: true, mut: 'ghost', x: 1, y: 2.4, z: 0 });
+  out.mut = { ghost: ghost.mat.uniforms.uGhost.value, alpha: ghost.mat.uniforms.uAlpha.value, transparent: ghost.mat.transparent, depthWrite: ghost.mat.depthWrite, iris: ghost.mat.uniforms.uIris.value, eye: !!ghost.mat.uniforms.uEyeCol, fin: !!ghost.mat.uniforms.uFinCol };
+  ghost.mut = null;
+  const base = t.sellPrice(ghost);
+  ghost.mut = 'ghost';
+  out.mutSell = t.sellPrice(ghost) / base;
+  return out;
+});
+check('2.5 realistic fish breed with Mendel inheritance, hatch into realistic babies and keep the realistic shader under mutations',
+  realBreed.eggSp === 'tang' && realBreed.eggGen === 2 && realBreed.eggG.split('|').length === 4 && realBreed.eggCols === 3 && realBreed.aAdult
+  && realBreed.hatch && realBreed.hatch.sp === 'tang' && realBreed.hatch.real && realBreed.hatch.gen === 2 && realBreed.hatch.g.split('|').length === 4
+  && realBreed.hatch.eye && realBreed.hatch.fin && realBreed.hatch.parents === 2 && realBreed.hatch.eggs === 0 && realBreed.hatch.mut === null
+  && realBreed.mut.ghost === 1 && Math.abs(realBreed.mut.alpha - 0.45) < 1e-6 && realBreed.mut.transparent && !realBreed.mut.depthWrite && realBreed.mut.iris === 0 && realBreed.mut.eye && realBreed.mut.fin
+  && Math.abs(realBreed.mutSell - 2) < 1e-6,
+  JSON.stringify(realBreed));
+
+const save25 = await page.evaluate(() => {
+  const t = window.__tank;
+  const snap = JSON.parse(JSON.stringify(t.snapshot()));
+  const out = { snapUnlocked: snap.realUnlocked === true, sets: Object.keys(snap.codexSets).sort().join(','), coins: snap.coins, realGot: t.codexData().realGot };
+  t.newGame();
+  out.fresh = { open: t.realOpen(), flag: t.state.realUnlocked, coins: t.state.coins };
+  t.applySave(snap);
+  out.loaded = {
+    open: t.realOpen(), flag: t.state.realUnlocked, coins: t.state.coins, realGot: t.codexData().realGot,
+    offers: t.state.offers.map((o) => { const s = t.species.find((x) => x.id === o.sp); return (s.real ? 'R' : 'C') + s.rarity; }).join(','),
+    fish: t.fish.map((f) => f.sp.id).join(','), sets: Object.keys(t.state.codexSets).sort().join(','),
+  };
+  // 旧存档：已集齐 35 种经典鱼，但没有 realUnlocked 字段，也没领过写实解锁奖励
+  const legacy = JSON.parse(JSON.stringify(snap));
+  delete legacy.realUnlocked;
+  legacy.coins = 500; legacy.offers = []; legacy.offerDay = '';
+  legacy.codexSets = { sp0: 1, sp1: 1, sp2: 1 };
+  t.newGame();
+  t.applySave(legacy);
+  out.legacy = {
+    open: t.realOpen(), flag: t.state.realUnlocked, snap: t.snapshot().realUnlocked === true,
+    coins: t.state.coins, offers: t.state.offers.length,
+    offerReal: t.state.offers.filter((o) => !!t.species.find((s) => s.id === o.sp).real).length,
+    log: t.state.log.map((e) => e.s).join('|'), sets: Object.keys(t.state.codexSets).sort().join(','),
+  };
+  return out;
+});
+check('2.5 the unlock flag survives a save and load, and an old save with all 35 classic fish unlocks silently once with the 200-coin reward',
+  save25.snapUnlocked && save25.sets === 'sp0,sp1,sp2' && save25.realGot === 2
+  && save25.fresh.open === false && save25.fresh.flag === false && save25.fresh.coins === 60
+  && save25.loaded.open && save25.loaded.flag && save25.loaded.coins === save25.coins && save25.loaded.realGot === save25.realGot
+  && /^C0,C1,C[12],R1,R[12]$/.test(save25.loaded.offers)
+  && /tang/.test(save25.loaded.fish) && /tuna/.test(save25.loaded.fish) && save25.loaded.sets === 'sp0,sp1,sp2'
+  && save25.legacy.open && save25.legacy.flag && save25.legacy.snap && save25.legacy.coins === 700
+  && save25.legacy.offers === 5 && save25.legacy.offerReal === 2 && /解锁了 35 种写实物种/.test(save25.legacy.log) && save25.legacy.sets === 'sp0,sp1,sp2',
+  JSON.stringify(save25));
 
 check('no console errors', errors.length === 0, errors.slice(0, 5).join(' | '));
 console.log(results.every(Boolean) ? 'ALL PASS' : 'SOME FAILED');

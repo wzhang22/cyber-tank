@@ -316,11 +316,14 @@ const codex = await page.evaluate(() => {
     want: d.sp.filter((x) => x.got).length + d.decor.filter((x) => x.got).length + d.mut.filter((x) => x.got).length + (d.combo || []).filter((x) => x.got).length,
     cards: cards.length, imgs: document.querySelectorAll('#codex .cx-card .thumb img').length,
     rars: document.querySelectorAll('#codex .cx-card .rar').length,
+    lock: document.querySelectorAll('#codex .cxlock').length,
+    sets: document.querySelectorAll('#codex .cxset').length,
+    spoiler: /写实/.test(document.getElementById('codex').textContent),
     over: cards.filter((c) => c.getBoundingClientRect().right > innerWidth + 0.5).length,
   };
 });
 check('the 图鉴 shows card thumbnails, rarities and descriptions and fits the phone screen',
-  bad.length === 0 && codex.secs === 4 && codex.got === codex.want && codex.cards === 65 && codex.imgs === 42 && codex.rars === 65 && codex.over === 0,
+  bad.length === 0 && codex.secs === 4 && codex.got === codex.want && codex.cards === 65 && codex.imgs === 42 && codex.rars === 65 && codex.lock === 0 && codex.sets === 6 && !codex.spoiler && codex.over === 0,
   `${JSON.stringify(codex)} ${bad.join(' | ')}`);
 // 图鉴的筛选和大图 on the phone
 await page.tap('#cxFilter [data-cxf="got"]');
@@ -508,7 +511,7 @@ const set15 = await page.evaluate(() => {
   const vr = v ? v.getBoundingClientRect() : null, ar = about ? about.getBoundingClientRect() : null;
   return { vol: !!v, volW: vr ? vr.width : 0, about: about ? about.textContent : '', aboutW: ar ? ar.right <= innerWidth + 0.5 && ar.left >= -0.5 : false, W: innerWidth };
 });
-check('settings shows the volume slider and the 关于 block on the phone', set15.vol && set15.volW > 40 && /v2\.4/.test(set15.about) && /2\.4 新增/.test(set15.about) && /3D 模型/.test(set15.about) && /2\.3 调整/.test(set15.about) && /2\.2 新增/.test(set15.about) && /孟德尔/.test(set15.about) && /2\.1 调优/.test(set15.about) && /浮游光尘/.test(set15.about) && /八音盒/.test(set15.about) && /图鉴/.test(set15.about) && /存档/.test(set15.about) && set15.aboutW, JSON.stringify(set15));
+check('settings shows the volume slider and the 关于 block on the phone', set15.vol && set15.volW > 40 && /v2\.5/.test(set15.about) && !/新增|调整|调优|美化/.test(set15.about) && !/写实/.test(set15.about) && /图鉴 鱼 \d+\/35/.test(set15.about) && /装饰 \d+\/15/.test(set15.about) && /存档/.test(set15.about) && set15.aboutW, JSON.stringify(set15));
 await page.evaluate(() => { const v = document.getElementById('setVol'); v.value = '30'; v.dispatchEvent(new Event('input', { bubbles: true })); });
 await sleep(150);
 const volPhone = await page.evaluate(() => ({ vol: window.__tank.audio().vol, label: document.getElementById('setVolV').textContent }));
